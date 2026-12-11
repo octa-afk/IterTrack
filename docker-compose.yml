@@ -69,6 +69,28 @@ services:
       web:
         condition: service_healthy
 
+  gateway:
+    <<: *app
+    # Recibe TCP de los equipos Teltonika (FMC125). Está detrás de un profile a
+    # propósito: publica un puerto a internet, así que sólo se levanta cuando se
+    # pide (`docker compose --profile gateway up -d`) y después de abrir el
+    # puerto en el firewall de la VM. Ver docs/DEPLOYMENT.md.
+    profiles: ["gateway"]
+    command:
+      - python
+      - -m
+      - source.gateway
+    environment:
+      RUN_MIGRATIONS: "false"
+    ports:
+      - "${GATEWAY_PORT:-5027}:${GATEWAY_PORT:-5027}"
+    # La imagen trae un HEALTHCHECK HTTP en :8000 y este contenedor habla TCP.
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_healthy
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

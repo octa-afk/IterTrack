@@ -266,6 +266,56 @@ ssh -L 5433:localhost:5432 -i <clave_ssh> <usuario>@<IP_VM>
 
 El login se limita por IP + usuario y por IP (`LOGIN_MAX_FAILURES_PER_USER`: 5 fallos por minuto, `LOGIN_MAX_FAILURES_PER_IP`: 20) y el registro por IP (`REGISTER_MAX_PER_HOUR`: 10). Los contadores viven en memoria y se pierden al reiniciar. Con más de un worker o réplica cada proceso contaría por separado, así que escalar exige moverlos a un almacén compartido. El servicio `web` no debe publicar puertos: uvicorn confía en `X-Forwarded-For`, y sólo Caddy puede alcanzarlo.
 
+## 7b. Gateway TCP para equipos Teltonika
+
+El gateway (`python -m source.gateway`) recibe por TCP las posiciones de los
+equipos Teltonika FMC125 y las ingresa por la misma lógica que `POST
+/devices/ingest`. Es opcional: sin él, la demo y los ESP32 siguen funcionando
+igual. Diseño y decisiones en `odd/tasks/teltonika-gateway.md`.
+
+**Antes de levantarlo** (acciones del responsable del deploy, no de un agente):
+
+1. Desplegar una imagen que incluya la migración `devices.protocol` (la rama
+   `feat/teltonika-gateway` o lo que se integre de ella en `main`).
+2. Abrir el puerto TCP en el firewall / grupo de seguridad de la VM
+   (`GATEWAY_PORT`, por defecto `5027`). Si se puede, restringir el origen al
+   rango de IPs del operador de las SIM.
+3. Revisar en el `.env` los límites `GATEWAY_*` (ver `.env.example`).
+
+```bash
+# En la VM
+docker compose --profile gateway up -d gateway
+docker compose logs -f gateway     # "Gateway Teltonika escuchando en ..."
+```
+
+**Alta de un equipo.** El identificador es el IMEI de 15 dígitos del equipo
+(impreso en su etiqueta) y el protocolo `teltonika`:
+
+```bash
+env/bin/python scripts/provision_device.py --identifier <IMEI> --truck-id <id_camion> --protocol teltonika
+# o POST /devices con {"identifier": "<IMEI>", "truck_id": N, "protocol": "teltonika"}
+```
+
+**Configuración del equipo** (Teltonika Configurator, por USB o Bluetooth):
+*System → Records* con el dominio público de la demo (`<DOMINIO>`) y el puerto
+del gateway, protocolo **TCP**, y *Codec* 8 o 8 Extended; el APN de la SIM lo
+da el operador.
+
+**Verificación:**
+
+- [ ] `docker compose logs gateway` no muestra «IMEI desconocido» para el equipo.
+- [ ] El camión aparece en el mapa y se mueve.
+- [ ] `GET /alerts` no muestra `tcp_rejected` ni `no_gps_fix` sostenidos.
+  `no_gps_fix` al arrancar en interiores es normal: el equipo aún no tiene fix.
+
+Sin cifrado en esta versión y el IMEI no es secreto: los límites del gateway y
+la restricción de origen en el firewall son la defensa. Una SIM con APN privado
+evita exponer el puerto a internet.
+
+**Simular sin hardware:**
+`env/bin/python scripts/simulate_trucks.py --transport teltonika --gateway-host <host> --force`.
+`--force` hace falta si el camión ya tiene el dispositivo simulado HTTP.
+
 ## 8. Rollback
 
 ```bash

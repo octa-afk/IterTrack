@@ -180,9 +180,12 @@ alcance** de esta iteración.
   socket real en `localhost` contra la base SQLite de los tests. Estado: hecho
   (`source/gateway/server.py`, entrada `python -m source.gateway`). El encoder de
   tramas vive en `codec.py` para que lo reuse el simulador (T5).
-- **T5** Modo `--transport teltonika` del simulador (S12). Estado: pendiente.
+- **T5** Modo `--transport teltonika` del simulador (S12). Estado: hecho. Cambiar de
+  transporte en un camión ya aprovisionado exige `--force`: revocar es definitivo
+  (el identificador es único) y el simulador no lo hace solo.
 - **T6** `docker-compose.yml`, `.env.example`, `docs/DEPLOYMENT.md` y
-  `AGENTS.md` (S11). Estado: pendiente.
+  `AGENTS.md` (S11). Estado: hecho. El servicio va detrás del profile `gateway`:
+  publica un puerto, así que no se levanta con un `up` común.
 - **T7** Verificación: `make check`, `make test`, simulador contra gateway
   local, y prueba con el equipo real cuando llegue (antes se lo puede apuntar al
   servidor de demo de Traccar para confirmar que reporta). Estado: pendiente.
