@@ -175,7 +175,7 @@ alcance** de esta iteración.
   de `422` por IMEI inválido. Estado: hecho.
 - **T3** Decodificador puro `source/gateway/codec.py` (bytes → registros), sin
   red ni base. Tests con tramas de ejemplo de Codec 8 y 8E, CRC inválido,
-  N inconsistente y paquete partido. Estado: pendiente.
+  N inconsistente y paquete partido. Estado: hecho; revisado por un juez contra los tests de Traccar (H1 y H2 corregidos).
 - **T4** Servidor `source/gateway/server.py` (S3, S4, S5, S7–S10). Tests con un
   socket real en `localhost` contra la base SQLite de los tests. Estado: hecho
   (`source/gateway/server.py`, entrada `python -m source.gateway`). El encoder de
