@@ -1,15 +1,17 @@
 import { FleetList } from '../components/FleetList';
 import { Mark } from '../components/Mark';
-import { TruckDetailFloating } from '../components/TruckDetailFloating';
 
 /*
- * Panel de escritorio: las tarjetas flotantes sobre el mapa en vivo. El mapa y
- * el shell (sidebar, provider) los aporta `DashboardLayout`, que los mantiene
- * montados entre secciones. Por debajo de 640 px el panel móvil lo resuelve
- * `MobileLayout`, así que esta página nunca se monta ahí.
+ * Panel de escritorio: la pastilla «Mapa en vivo» y el panel de flota flotando
+ * sobre el mapa. El mapa y el shell (sidebar, provider) los aporta
+ * `DashboardLayout`, que los mantiene montados entre secciones. En un
+ * dispositivo móvil el panel lo resuelve `MobileLayout`, así que esta página
+ * nunca se monta ahí.
  *
- * El encabezado lleva el logo sólo cuando el lateral está oculto: con el lateral
- * abierto la marca ya está a la vista y repetirla ensucia el mapa.
+ * La pastilla lleva el logo de IterTrack sólo con el lateral plegado (lo decide
+ * el CSS), para que la marca no aparezca dos veces. El detalle del camión
+ * elegido no es una tarjeta aparte: se despliega dentro de su fila en la lista
+ * (`FleetList`).
  */
 export default function MapPage() {
   return (
@@ -23,7 +25,6 @@ export default function MapPage() {
             <h3>Mapa en vivo</h3>
           </div>
         </div>
-        <TruckDetailFloating />
       </div>
       <div className="col">
         <FleetList />

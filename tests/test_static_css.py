@@ -83,8 +83,9 @@ def test_dashboard_glass_layer():
     assert "--g-bg:#ffffffe6" in text  # rgba(255,255,255,.90)
     assert ".content,.grid,.grid>.col:first-child,.mapcard{display:contents}" in text
     assert re.search(r"\.mapbox\{[^}]*position:absolute[^}]*inset:0", text)
-    for view in ("panel", "fleet", "map"):
-        assert f"data-mobile-view={view}]" in text
+    # El estilo heredado de `data-mobile-view` ya no existe: el shell móvil
+    # tiene sus propias clases `m-*` y no se activa por ancho.
+    assert "data-mobile-view" not in text
 
 
 @requires_build
@@ -96,19 +97,35 @@ def test_auth_styles_stay_scoped_to_the_auth_page():
 
 
 @requires_build
-def test_logo_del_encabezado_solo_con_el_lateral_oculto():
-    """El logo del encabezado del mapa aparece sólo con el lateral plegado.
+def test_el_acceso_usa_sus_propios_estilos_acotados():
+    """El login tiene hoja propia: no hereda de auth.css ni del dashboard.
 
-    Con el lateral abierto la marca ya está visible arriba a la izquierda; el
-    encabezado se queda con "Mapa en vivo" y nada más.
+    Anula el relleno que dashboard.css le pone al `body` y trae sus dos temas.
     """
     text = built_css()
-    oculto = re.search(r"\.mapcard \.card-h \.map-mark\{([^}]*)\}", text)
-    assert oculto and "display:none" in oculto.group(1)
-    visible = re.search(r"\.app\.nav-off \.mapcard \.card-h \.map-mark\{([^}]*)\}", text)
-    assert visible and "display:inline-flex" in visible.group(1)
-    # El mark pinta con sus tres tonos igual que en el lateral.
-    assert re.search(r"\.app\.nav-off \.mapcard \.card-h \.map-mark\{[^}]*--m1:#6a8cee", text)
+    assert re.search(r"body:has\(\.login-page\)\{[^}]*padding:0", text)
+    assert ".login-page .lg-card{" in text
+    assert "prefers-color-scheme:dark" in text
+
+
+@requires_build
+def test_pastilla_del_mapa_con_logo_y_sin_tarjeta_flotante():
+    """Sobre el mapa flotan la pastilla «Mapa en vivo» y el panel de flota.
+
+    La pastilla lleva el logo de IterTrack sólo con el lateral plegado: abierto,
+    la marca ya está en el lateral. La tarjeta del camión ya no existe: su
+    detalle se despliega dentro de la fila elegida (`.dc-embedded`).
+    """
+    text = built_css()
+    logo = re.search(r"\.mapcard \.card-h \.map-mark\{([^}]*)\}", text)
+    assert logo and "display:inline-flex" in logo.group(1)
+    assert re.search(
+        r"\.app:not\(\.nav-off\) \.mapcard \.card-h \.map-mark[^{}]*\{[^}]*display:none",
+        text,
+    ), "con el lateral abierto el logo no debe repetirse en la pastilla"
+    assert "truck-float" not in text
+    assert re.search(r"\.listcard li\.sel\{[^}]*background", text)
+    assert ".dc-embedded{" in text
 
 
 @requires_build
@@ -135,8 +152,9 @@ def test_panel_de_flota_se_comprime_hacia_arriba():
 def test_lateral_concentra_busqueda_y_perfil_sin_barra_superior():
     """La búsqueda y el perfil viven en el lateral, y los paneles arrancan arriba.
 
-    Sin barra superior el mapa recupera esa franja: el encabezado del panel y la
-    columna de flota empiezan a 16 px del borde, no a 97.
+    Sin barra superior el mapa recupera esa franja: la columna de flota empieza
+    a 16 px del borde, no a 97, y la pastilla del mapa se alinea con el botón
+    del lateral, que ocupa el mismo punto abierto o plegado (`--nav-y`).
     """
     text = built_css()
 
@@ -156,7 +174,11 @@ def test_lateral_concentra_busqueda_y_perfil_sin_barra_superior():
 
     # Los paneles flotantes arrancan en el borde superior, no debajo de una barra.
     chip = re.search(r"\.mapcard \.card-h\{([^}]*)\}", text)
-    assert chip and "top:16px" in chip.group(1)
+    assert chip and "top:var(--nav-y)" in chip.group(1)
+    assert "--nav-y:36px" in text
+    reabrir = re.search(r"\.side-reopen\{([^}]*)\}", text)
+    assert reabrir and "top:var(--nav-y)" in reabrir.group(1)
+    assert "left:var(--nav-x)" in reabrir.group(1)
     flota = re.search(r"\.grid>\.col:last-child\{([^}]*)\}", text)
     assert flota and "top:16px" in flota.group(1)
 
@@ -171,13 +193,6 @@ def test_fleet_panel_and_truck_panel_surfaces():
     assert ".dc-tiles{" in text
     assert ".dc-tile{" in text
     assert ".dc-trip{" in text
-    # Sobre el mapa la tarjeta del camión flota y se arrastra con el puntero.
-    flotante = re.search(r"\.truck-float\{([^}]*)\}", text)
-    assert flotante and "position:absolute" in flotante.group(1)
-    assert "cursor:grab" in flotante.group(1)
-    # `touch-action:none` deja que el arrastre no se lo coma el scroll táctil.
-    assert "touch-action:none" in flotante.group(1)
-    assert re.search(r"\.truck-float\.is-dragging\{[^}]*cursor:grabbing", text)
 
 
 @requires_build
@@ -289,14 +304,17 @@ def test_mobile_pinch_only_zooms_the_map():
 
 
 @requires_build
-def test_mobile_layout_only_below_phone_widths():
-    """La UI móvil no está curada: no debe aparecer al angostar una ventana de PC.
+def test_mobile_layout_no_depende_del_ancho_de_la_ventana():
+    """La UI móvil se elige por dispositivo, no por ancho de ventana.
 
-    El breakpoint tiene que quedar por debajo de una pantalla dividida típica
-    (720-960 px); si sube, la demo en PC se convierte en la versión móvil.
+    Achicar una ventana de PC tiene que dejar el dashboard con sus paneles
+    flotantes sobre el mapa: ningún corte por ancho (640, 944 ni 1265 px) puede
+    volver a apilar el lateral o a esconder la tarjeta del camión. El shell móvil
+    se monta en `App.tsx` con `(hover: none) and (pointer: coarse)`.
     """
     text = built_css()
-    assert "(width<=640px)" in text
-    assert "(width>=641px)" in text
-    assert "943px" not in text
-    assert "944px" not in text
+    for corte in ("640px", "641px", "943px", "944px", "1265px", "1266px"):
+        assert corte not in text, f"quedó un corte de ancho en {corte}"
+    app = (DIST.parent / "src" / "App.tsx").read_text(encoding="utf-8")
+    assert "(hover: none) and (pointer: coarse)" in app
+    assert "max-width" not in app

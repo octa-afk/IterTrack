@@ -838,9 +838,6 @@
   width: 34px;
   height: 34px;
   flex: none;
-  --m1: #6a8cee;
-  --m2: #3a58b4;
-  --m3: #5472d2;
 }
 
 .m-nav {
@@ -941,4 +938,17 @@
   .m-flota-lista {
     transition: none;
   }
+}
+
+/*
+ * La página que monta el shell móvil no es el dashboard de escritorio: sin
+ * relleno, sin scroll del documento y con el fondo del diseño. Se engancha en
+ * `:has(.m-app)` porque el shell se elige por dispositivo (puntero táctil), no
+ * por ancho, y ya no hay un corte de ancho que lo haga por nosotros.
+ */
+body:has(.m-app) {
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  background: #f4f6fb;
 }
