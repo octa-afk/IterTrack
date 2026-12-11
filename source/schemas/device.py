@@ -4,7 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-IMEI_RE = re.compile(r"^\d{15}$")
+# ASCII y fullmatch: \d acepta dígitos Unicode y $ tolera un \n final.
+IMEI_RE = re.compile(r"[0-9]{15}")
 
 
 class DeviceCreate(BaseModel):
@@ -16,7 +17,7 @@ class DeviceCreate(BaseModel):
 
     @model_validator(mode="after")
     def _teltonika_needs_imei(self) -> "DeviceCreate":
-        if self.protocol == "teltonika" and not IMEI_RE.match(self.identifier):
+        if self.protocol == "teltonika" and not IMEI_RE.fullmatch(self.identifier):
             raise ValueError("El identificador de un equipo Teltonika es un IMEI de 15 dígitos")
         return self
 

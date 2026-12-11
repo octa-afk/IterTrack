@@ -25,6 +25,8 @@ IMEI_REJECT = b"\x00"
 # Campo de datos mínimo: codec id + N + N final (cero registros).
 MIN_DATA_LENGTH = 3
 DEFAULT_MAX_DATA_LENGTH = 64 * 1024
+# Último instante que datetime representa (9999-12-31T23:59:59.999Z), en ms.
+_MAX_TIMESTAMP_MS = 253_402_300_799_999
 
 _MS_PER_DAY = 86_400_000
 
@@ -153,6 +155,10 @@ def _read_record(reader: _Reader, extended: bool) -> AvlRecord:
     timestamp_ms, priority, lng, lat, altitude, heading, satellites, speed = reader.unpack(
         ">QBiihHBH"
     )
+    # Un timestamp que datetime no puede representar rompería recorded_at fuera
+    # del parser: se corta acá, donde el error ya es de dominio.
+    if timestamp_ms > _MAX_TIMESTAMP_MS:
+        raise CodecError(f"timestamp fuera de rango: {timestamp_ms}")
     event_id, io = _read_io(reader, extended)
     return AvlRecord(
         timestamp_ms=timestamp_ms,

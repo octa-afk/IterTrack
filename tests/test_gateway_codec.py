@@ -474,3 +474,19 @@ def test_ida_y_vuelta(codec: int) -> None:
 def test_ida_y_vuelta_con_ids_de_dos_bytes_solo_en_8e() -> None:
     rec = _record(io={300: 7, 4000: 2**20})
     assert _packet(_encode([rec], CODEC_8E)).records == [rec]
+
+
+@pytest.mark.parametrize("timestamp_ms", [253_402_300_800_000, 2**63, 2**64 - 1])
+def test_timestamp_fuera_de_rango_es_error_de_dominio(timestamp_ms):
+    # Con CRC válido, un timestamp que datetime no representa debe cortarse en
+    # el parser con CodecError, no explotar después en recorded_at.
+    frame = _encode([_record(timestamp_ms=timestamp_ms)])
+    with pytest.raises(CodecError, match="timestamp"):
+        parse_avl_packet(frame)
+
+
+def test_timestamp_maximo_representable_se_acepta():
+    frame = _encode([_record(timestamp_ms=253_402_300_799_999)])
+    packet = parse_avl_packet(frame)
+    assert isinstance(packet, AvlPacket)
+    assert packet.records[0].recorded_at.year == 9999

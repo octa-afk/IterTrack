@@ -28,7 +28,16 @@ def test_teltonika_device_with_valid_imei(admin_client, db_session, test_truck):
 
 @pytest.mark.parametrize(
     "identifier",
-    ["12345", "35630704244101", "3563070424410134", "35630704244101A", "AA:BB:CC:DD:EE:11"],
+    [
+        "12345",
+        "35630704244101",
+        "3563070424410134",
+        "35630704244101A",
+        "AA:BB:CC:DD:EE:11",
+        # Dígitos Unicode: el gateway sólo recibe ASCII, así que nunca matchearían.
+        "\u0663" * 15,  # dígito arábigo-índico
+        "\uff11" * 15,  # dígito de ancho completo
+    ],
 )
 def test_teltonika_rejects_invalid_imei(admin_client, test_truck, identifier):
     response = admin_client.post(
