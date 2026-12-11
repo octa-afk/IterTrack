@@ -118,6 +118,8 @@ alcance** de esta iteración.
 - **S8 — Paquete malformado.** Preámbulo distinto de cero, largo fuera de rango,
   codec desconocido, N inicial ≠ N final o CRC inválido → se cierra la conexión
   sin ACK. El equipo reintenta; si persiste, queda en el log.
+- **S8b — Keepalive.** Un byte `0xFF` suelto (antes del saludo o entre paquetes)
+  es un latido del equipo: se ignora, igual que hace Traccar.
 - **S9 — Límites.** Configurables en `source/database/config.py` y
   `.env.example`:
   - `GATEWAY_PORT` (default `5027`);
@@ -168,14 +170,16 @@ alcance** de esta iteración.
 
 ## Tasks
 
-- **T1** Extraer `ingest_points` (S1). Tests existentes en verde. Estado: pendiente.
+- **T1** Extraer `ingest_points` (S1). Tests existentes en verde. Estado: hecho.
 - **T2** Columna `devices.protocol` + migración + `POST /devices` (S2), con tests
-  de `422` por IMEI inválido. Estado: pendiente.
+  de `422` por IMEI inválido. Estado: hecho.
 - **T3** Decodificador puro `source/gateway/codec.py` (bytes → registros), sin
   red ni base. Tests con tramas de ejemplo de Codec 8 y 8E, CRC inválido,
   N inconsistente y paquete partido. Estado: pendiente.
 - **T4** Servidor `source/gateway/server.py` (S3, S4, S5, S7–S10). Tests con un
-  socket real en `localhost` contra la base SQLite de los tests. Estado: pendiente.
+  socket real en `localhost` contra la base SQLite de los tests. Estado: hecho
+  (`source/gateway/server.py`, entrada `python -m source.gateway`). El encoder de
+  tramas vive en `codec.py` para que lo reuse el simulador (T5).
 - **T5** Modo `--transport teltonika` del simulador (S12). Estado: pendiente.
 - **T6** `docker-compose.yml`, `.env.example`, `docs/DEPLOYMENT.md` y
   `AGENTS.md` (S11). Estado: pendiente.

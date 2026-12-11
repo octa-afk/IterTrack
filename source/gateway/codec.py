@@ -237,3 +237,61 @@ def record_to_ingest_point(record: AvlRecord) -> dict[str, Any]:
         "heading": float(record.heading),
         "recorded_at": record.recorded_at,
     }
+
+
+# --- Encoder ---------------------------------------------------------------
+# Lo usan el simulador (`--transport teltonika`) y los tests: el equipo real
+# es quien codifica en producción, el servidor sólo decodifica.
+
+
+def frame_packet(data: bytes) -> bytes:
+    """Envuelve el campo de datos con preámbulo, largo y CRC."""
+    return (
+        b"\x00\x00\x00\x00"
+        + struct.pack(">I", len(data))
+        + data
+        + struct.pack(">I", crc16_ibm(data))
+    )
+
+
+def _size_of(value: int) -> int:
+    for size in (1, 2, 4, 8):
+        if value < 1 << (size * 8):
+            return size
+    raise ValueError(value)
+
+
+def encode_record(rec: AvlRecord, extended: bool) -> bytes:
+    out = struct.pack(
+        ">QBiihHBH",
+        rec.timestamp_ms,
+        rec.priority,
+        round(rec.longitude * 1e7),
+        round(rec.latitude * 1e7),
+        rec.altitude,
+        rec.heading,
+        rec.satellites,
+        rec.speed_kmh,
+    )
+    width = 2 if extended else 1
+    fixed = {
+        size: {k: v for k, v in rec.io.items() if isinstance(v, int) and _size_of(v) == size}
+        for size in (1, 2, 4, 8)
+    }
+    nx = {k: v for k, v in rec.io.items() if isinstance(v, bytes)}
+    total = sum(len(g) for g in fixed.values()) + len(nx)
+    out += rec.event_io_id.to_bytes(width, "big") + total.to_bytes(width, "big")
+    for size, group in fixed.items():
+        out += len(group).to_bytes(width, "big")
+        for io_id, value in group.items():
+            out += io_id.to_bytes(width, "big") + value.to_bytes(size, "big")
+    if extended:
+        out += struct.pack(">H", len(nx))
+        for io_id, blob in nx.items():
+            out += struct.pack(">HH", io_id, len(blob)) + blob
+    return out
+
+
+def encode_avl_packet(records: list[AvlRecord], codec: int = CODEC_8E) -> bytes:
+    body = b"".join(encode_record(r, codec == CODEC_8E) for r in records)
+    return frame_packet(bytes([codec, len(records)]) + body + bytes([len(records)]))

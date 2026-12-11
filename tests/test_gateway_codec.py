@@ -15,6 +15,9 @@ from source.gateway.codec import (
     Incomplete,
     build_ack,
     crc16_ibm,
+    encode_avl_packet,
+    encode_record,
+    frame_packet,
     parse_avl_packet,
     parse_imei,
     record_batch_id,
@@ -99,56 +102,10 @@ def _packet(buf: bytes) -> AvlPacket:
     return result
 
 
-# --- Encoder mínimo para las pruebas ---------------------------------------
-
-
-def _frame(data: bytes) -> bytes:
-    return b"\x00\x00\x00\x00" + struct.pack(">I", len(data)) + data + struct.pack(
-        ">I", crc16_ibm(data)
-    )
-
-
-def _encode_record(rec: AvlRecord, extended: bool) -> bytes:
-    out = struct.pack(
-        ">QBiihHBH",
-        rec.timestamp_ms,
-        rec.priority,
-        round(rec.longitude * 1e7),
-        round(rec.latitude * 1e7),
-        rec.altitude,
-        rec.heading,
-        rec.satellites,
-        rec.speed_kmh,
-    )
-    width = 2 if extended else 1
-    fixed = {
-        size: {k: v for k, v in rec.io.items() if isinstance(v, int) and _size_of(v) == size}
-        for size in (1, 2, 4, 8)
-    }
-    nx = {k: v for k, v in rec.io.items() if isinstance(v, bytes)}
-    total = sum(len(g) for g in fixed.values()) + len(nx)
-    out += rec.event_io_id.to_bytes(width, "big") + total.to_bytes(width, "big")
-    for size, group in fixed.items():
-        out += len(group).to_bytes(width, "big")
-        for io_id, value in group.items():
-            out += io_id.to_bytes(width, "big") + value.to_bytes(size, "big")
-    if extended:
-        out += struct.pack(">H", len(nx))
-        for io_id, blob in nx.items():
-            out += struct.pack(">HH", io_id, len(blob)) + blob
-    return out
-
-
-def _size_of(value: int) -> int:
-    for size in (1, 2, 4, 8):
-        if value < 1 << (size * 8):
-            return size
-    raise ValueError(value)
-
-
-def _encode(records: list[AvlRecord], codec: int = CODEC_8E) -> bytes:
-    body = b"".join(_encode_record(r, codec == CODEC_8E) for r in records)
-    return _frame(bytes([codec, len(records)]) + body + bytes([len(records)]))
+# El encoder vive en el módulo (lo usa también el simulador); acá sólo se alias.
+_frame = frame_packet
+_encode_record = encode_record
+_encode = encode_avl_packet
 
 
 def _record(**over: object) -> AvlRecord:

@@ -1,0 +1,307 @@
+"""Servidor TCP de Teltonika, con sockets reales contra la base de los tests."""
+
+import asyncio
+import struct
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import func
+from sqlalchemy.orm import sessionmaker
+
+from source.gateway.codec import (
+    CODEC_8E,
+    IMEI_ACCEPT,
+    IMEI_REJECT,
+    AvlRecord,
+    encode_avl_packet,
+)
+from source.gateway.server import GatewayLimits, serve
+from source.models.alert import Alert
+from source.models.ingestion import IngestedPoint, RejectedIngestPoint
+from source.services.devices import provision_device
+
+IMEI = "356307042441013"
+
+
+def _record(**over: object) -> AvlRecord:
+    base: dict[str, object] = {
+        "timestamp_ms": 1_700_000_000_123,
+        "priority": 1,
+        "longitude": -64.1888125,
+        "latitude": -31.4200833,
+        "altitude": 0,
+        "heading": 270,
+        "satellites": 9,
+        "speed_kmh": 47,
+        "event_io_id": 0,
+        "io": {239: 1, 66: 12345},
+    }
+    base.update(over)
+    return AvlRecord(**base)  # type: ignore[arg-type]
+
+
+_encode = encode_avl_packet
+
+
+def _greeting(imei: str = IMEI) -> bytes:
+    return struct.pack(">H", len(imei)) + imei.encode()
+
+
+def _now_ms(offset_s: int = 1) -> int:
+    # El punto debe caer dentro de la asignación (que arranca ahora) y no en el futuro.
+    return int((datetime.now(UTC) + timedelta(seconds=offset_s)).timestamp() * 1000)
+
+
+async def _run(limits: GatewayLimits, scenario, session_factory):
+    server = await serve("127.0.0.1", 0, session_factory=session_factory, limits=limits)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        return await scenario(port)
+    finally:
+        server.close()
+        await server.wait_closed()
+
+
+@pytest.fixture()
+def run(db_session):
+    """Corre un escenario contra un servidor real que usa la base de los tests."""
+    factory = sessionmaker(bind=db_session.get_bind())
+
+    def _go(scenario, **limits):
+        return asyncio.run(_run(GatewayLimits(**limits), scenario, factory))
+
+    return _go
+
+
+async def _connect(port: int):
+    return await asyncio.open_connection("127.0.0.1", port)
+
+
+async def _closed(reader: asyncio.StreamReader) -> bool:
+    return await asyncio.wait_for(reader.read(1), 2) == b""
+
+
+def _teltonika_device(db_session, truck, imei: str = IMEI) -> None:
+    provision_device(db_session, imei, truck.id, protocol="teltonika")
+    db_session.commit()
+
+
+def _count(db_session, model) -> int:
+    db_session.expire_all()
+    return db_session.query(func.count(model.id)).scalar()
+
+
+def test_flujo_feliz_guarda_los_puntos_y_responde_el_ack(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+    frame = _encode(
+        [_record(timestamp_ms=_now_ms(1)), _record(timestamp_ms=_now_ms(2), speed_kmh=60)]
+    )
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        assert await reader.readexactly(1) == IMEI_ACCEPT
+        writer.write(frame)
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario) == struct.pack(">I", 2)
+    assert _count(db_session, IngestedPoint) == 2
+
+
+def test_un_paquete_reenviado_no_duplica_puntos(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+    frame = _encode([_record(timestamp_ms=_now_ms())])
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        await reader.readexactly(1)
+        acks = []
+        for _ in range(2):
+            writer.write(frame)
+            acks.append(await reader.readexactly(4))
+        writer.close()
+        return acks
+
+    assert run(scenario) == [struct.pack(">I", 1)] * 2
+    assert _count(db_session, IngestedPoint) == 1
+
+
+def test_imei_desconocido_se_rechaza_y_se_cierra(db_session, test_truck, run):
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting("999999999999999"))
+        answer = await reader.readexactly(1)
+        closed = await _closed(reader)
+        writer.close()
+        return answer, closed
+
+    assert run(scenario) == (IMEI_REJECT, True)
+    assert _count(db_session, Alert) == 0
+
+
+def test_equipo_http_no_puede_usar_el_gateway_y_deja_alerta(db_session, test_truck, run):
+    provision_device(db_session, IMEI, test_truck.id)  # protocolo http
+    db_session.commit()
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        answer = await reader.readexactly(1)
+        writer.close()
+        return answer
+
+    assert run(scenario) == IMEI_REJECT
+    alert = db_session.query(Alert).one()
+    assert alert.problem_type == "tcp_rejected"
+
+
+def test_equipo_revocado_se_rechaza(db_session, test_truck, run):
+    from source.services.devices import revoke_device
+
+    _teltonika_device(db_session, test_truck)
+    from source.models.device import Device
+
+    revoke_device(db_session, db_session.query(Device).one().id)
+    db_session.commit()
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        answer = await reader.readexactly(1)
+        writer.close()
+        return answer
+
+    assert run(scenario) == IMEI_REJECT
+    assert db_session.query(Alert).one().problem_type == "tcp_rejected"
+
+
+def test_registro_sin_fix_se_rechaza_pero_se_confirma(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+    sin_fix = _record(timestamp_ms=_now_ms(), satellites=0, latitude=0.0, longitude=0.0)
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        await reader.readexactly(1)
+        writer.write(_encode([sin_fix]))
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario) == struct.pack(">I", 1)
+    assert _count(db_session, IngestedPoint) == 0
+    assert db_session.query(RejectedIngestPoint).one().reason == "no_gps_fix"
+    assert db_session.query(Alert).one().problem_type == "no_gps_fix"
+
+
+def test_coordenada_fuera_de_rango_es_rechazo_de_dominio_y_se_confirma(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+    # 0x7FFFFFFF en Traccar es «sin ubicación»: acá no puede llegar a la flota.
+    fuera = _record(timestamp_ms=_now_ms(), latitude=214.7483647)
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        await reader.readexactly(1)
+        writer.write(_encode([fuera]))
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario) == struct.pack(">I", 1)
+    assert _count(db_session, IngestedPoint) == 0
+    assert db_session.query(RejectedIngestPoint).one().reason == "invalid_point"
+
+
+def test_crc_invalido_cierra_sin_ack(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+    frame = bytearray(_encode([_record(timestamp_ms=_now_ms())]))
+    frame[-1] ^= 0xFF
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        await reader.readexactly(1)
+        writer.write(bytes(frame))
+        rest = await asyncio.wait_for(reader.read(), 2)
+        writer.close()
+        return rest
+
+    assert run(scenario) == b""
+    assert _count(db_session, IngestedPoint) == 0
+
+
+def test_keepalive_ff_antes_del_saludo_se_ignora(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(b"\xff" + _greeting())
+        answer = await reader.readexactly(1)
+        writer.close()
+        return answer
+
+    assert run(scenario) == IMEI_ACCEPT
+
+
+def test_paquete_partido_en_varios_segmentos(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+    frame = _encode([_record(timestamp_ms=_now_ms())], CODEC_8E)
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting()[:5])
+        await writer.drain()
+        await asyncio.sleep(0.05)
+        writer.write(_greeting()[5:])
+        await reader.readexactly(1)
+        for i in range(0, len(frame), 7):
+            writer.write(frame[i : i + 7])
+            await writer.drain()
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario) == struct.pack(">I", 1)
+    assert _count(db_session, IngestedPoint) == 1
+
+
+def test_limite_de_conexiones_por_ip(db_session, test_truck, run):
+    async def scenario(port):
+        _, first = await _connect(port)
+        await asyncio.sleep(0.05)
+        reader, second = await _connect(port)
+        closed = await _closed(reader)
+        first.close()
+        second.close()
+        return closed
+
+    assert run(scenario, max_connections_per_ip=1) is True
+
+
+def test_conexion_inactiva_se_corta(db_session, test_truck, run):
+    async def scenario(port):
+        reader, writer = await _connect(port)  # abre el socket y no saluda
+        closed = await _closed(reader)
+        writer.close()
+        return closed
+
+    assert run(scenario, idle_timeout_s=0.2) is True
+
+
+def test_paquete_mas_grande_que_el_limite_se_corta(db_session, test_truck, run):
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        await reader.readexactly(1)
+        writer.write(b"\x00\x00\x00\x00" + struct.pack(">I", 10_000_000))
+        closed = await _closed(reader)
+        writer.close()
+        return closed
+
+    assert run(scenario, max_packet_bytes=1024) is True

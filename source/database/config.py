@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     # solo para la demo.
     routing_provider: str = "none"
     routing_url: str = "https://router.project-osrm.org"
+
+    # Gateway TCP para equipos Teltonika (`python -m source.gateway`). Los
+    # límites existen porque el puerto queda expuesto a internet y el IMEI no es
+    # un secreto.
+    gateway_host: str = "0.0.0.0"
+    gateway_port: int = 5027
+    gateway_max_packet_bytes: int = 64 * 1024
+    gateway_idle_timeout_s: float = 300.0
+    gateway_max_connections: int = 500
+    gateway_max_connections_per_ip: int = 20
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("database_url")
