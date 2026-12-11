@@ -2,7 +2,7 @@ import hashlib
 import json
 import secrets
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -276,28 +276,30 @@ def persist_ingest_alert(
     )
 
 
-@router.post("/ingest")
-def ingest_device_batch(
-    batch: DeviceIngestBatch,
-    device: Device = Depends(get_authenticated_device),
-    db: Session = Depends(get_db),
-):
-    results = []
-    for raw_point in batch.points:
+def ingest_points(
+    db: Session, device: Device, batch_id: object, raw_points: list[Any]
+) -> list[dict]:
+    """Procesa los puntos de un lote de un equipo y devuelve el resultado de cada uno.
+
+    No conoce HTTP y no hace commit: la transacción es del llamador.
+    """
+    batch_key = str(batch_id)
+    results: list[dict] = []
+    for raw_point in raw_points:
         sequence = raw_point.get("sequence") if isinstance(raw_point, dict) else None
         try:
             point = DeviceIngestPoint.model_validate(raw_point)
         except ValidationError:
             reason = "invalid_point"
             duplicate = db.query(RejectedIngestPoint).filter_by(
-                device_id=device.id, batch_id=str(batch.batch_id), sequence=sequence
+                device_id=device.id, batch_id=batch_key, sequence=sequence
             ).first() if isinstance(sequence, int) else None
             if duplicate:
                 results.append({"sequence": sequence, "status": "rejected", "reason": duplicate.reason, "replayed": True})
                 continue
             rejected = RejectedIngestPoint(
                 device_id=device.id,
-                batch_id=str(batch.batch_id),
+                batch_id=batch_key,
                 sequence=sequence if isinstance(sequence, int) else None,
                 reason=reason,
                 raw_payload=_raw_payload(raw_point),
@@ -315,7 +317,7 @@ def ingest_device_batch(
             reason = "inactive_truck" if truck is not None else "no_truck"
         else:
             existing = db.query(IngestedPoint).filter_by(
-                assignment_id=assignment.id, batch_id=str(batch.batch_id), sequence=point.sequence
+                assignment_id=assignment.id, batch_id=batch_key, sequence=point.sequence
             ).first()
             if existing:
                 results.append({"sequence": point.sequence, "status": "accepted", "replayed": True})
@@ -324,7 +326,7 @@ def ingest_device_batch(
                 with db.begin_nested():
                     db.add(IngestedPoint(
                         device_id=device.id, assignment_id=assignment.id, truck_id=truck.id,
-                        batch_id=str(batch.batch_id), sequence=point.sequence, lat=point.lat,
+                        batch_id=batch_key, sequence=point.sequence, lat=point.lat,
                         long=point.long, speed=point.speed, heading=point.heading,
                         recorded_at=point.recorded_at,
                     ))
@@ -351,20 +353,30 @@ def ingest_device_batch(
 
         raw = _raw_payload(raw_point)
         duplicate = db.query(RejectedIngestPoint).filter_by(
-            device_id=device.id, batch_id=str(batch.batch_id), sequence=sequence
+            device_id=device.id, batch_id=batch_key, sequence=sequence
         ).first() if isinstance(sequence, int) else None
         if duplicate:
             results.append({"sequence": sequence, "status": "rejected", "reason": duplicate.reason, "replayed": True})
             continue
         rejected = RejectedIngestPoint(
             device_id=device.id, assignment_id=assignment.id if assignment else None,
-            batch_id=str(batch.batch_id), sequence=sequence if isinstance(sequence, int) else None,
+            batch_id=batch_key, sequence=sequence if isinstance(sequence, int) else None,
             reason=reason, raw_payload=raw,
         )
         db.add(rejected)
         persist_ingest_alert(db=db, device=device, reason=reason, rejected_point=rejected)
         results.append({"sequence": sequence, "status": "rejected", "reason": reason, "replayed": False})
 
+    return results
+
+
+@router.post("/ingest")
+def ingest_device_batch(
+    batch: DeviceIngestBatch,
+    device: Device = Depends(get_authenticated_device),
+    db: Session = Depends(get_db),
+):
+    results = ingest_points(db, device, batch.batch_id, batch.points)
     db.commit()
     return {"batch_id": str(batch.batch_id), "results": results}
 
