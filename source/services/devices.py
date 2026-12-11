@@ -76,7 +76,9 @@ def get_available_truck_or_raise(db: Session, truck_id: int) -> Truck:
     return truck
 
 
-def provision_device(db: Session, identifier: str, truck_id: int) -> str:
+def provision_device(
+    db: Session, identifier: str, truck_id: int, protocol: str = "http"
+) -> str:
     """Create a device, assign it to a truck and return its plaintext token."""
     identifier = identifier.strip()
     if not identifier:
@@ -97,6 +99,7 @@ def provision_device(db: Session, identifier: str, truck_id: int) -> str:
         identifier=identifier,
         token_hash=hash_device_token(token),
         organization_id=truck.organization_id,
+        protocol=protocol,
     )
     db.add(device)
     db.flush()
@@ -169,6 +172,7 @@ def device_response(db: Session, device: Device) -> DeviceResponse:
         id=device.id,
         identifier=device.identifier,
         active=device.active,
+        protocol=device.protocol,
         organization_id=device.organization_id,
         assignment=(
             DeviceAssignmentInfo(truck_id=assignment.truck_id, valid_from=assignment.valid_from)
@@ -414,7 +418,9 @@ def create_device(
             status_code=status.HTTP_404_NOT_FOUND, detail="Camión no encontrado"
         )
     try:
-        token = provision_device(db, payload.identifier, payload.truck_id)
+        token = provision_device(
+            db, payload.identifier, payload.truck_id, payload.protocol
+        )
     except DeviceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     device = db.query(Device).filter(Device.identifier == payload.identifier).one()
