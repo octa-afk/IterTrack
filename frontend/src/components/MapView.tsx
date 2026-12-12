@@ -10,7 +10,7 @@ import { createTruckPin, updateTruckPin, type TruckPin } from '../lib/truckIcon'
 import { createMovementController, type ActiveMove } from '../lib/movement';
 import { POLL_MS, haversineM, type TruckState } from '../lib/trucks';
 import { recortarRuta } from '../lib/route';
-import { registrarMapa } from '../lib/mapHandle';
+import { registrarBase, registrarMapa } from '../lib/mapHandle';
 import { seguimientoDe } from '../state/seguimientoViaje';
 
 /*
@@ -132,6 +132,7 @@ export default function MapView({
     const base = maplibreGL({ style: MAP_STYLE, attribution: ATTRIBUTION });
     base.addTo(map);
     const lib = base.getMaplibreMap();
+    registrarBase(lib);
 
     const originalRoadLineColors = new Map<string, string | undefined>();
     let showColoredRoads = false;
@@ -237,6 +238,7 @@ export default function MapView({
       lastPos.clear();
       moves.clear();
       registrarMapa(null);
+      registrarBase(null);
       map.remove();
       mapRef.current = null;
     };
