@@ -114,7 +114,7 @@ def test_pastilla_del_mapa_con_logo_y_sin_tarjeta_flotante():
 
     La pastilla lleva el logo de IterTrack sólo con el lateral plegado: abierto,
     la marca ya está en el lateral. La tarjeta del camión ya no existe: su
-    detalle se despliega dentro de la fila elegida (`.dc-embedded`).
+    detalle es una tarjeta debajo del listado (`.detailcard`).
     """
     text = built_css()
     logo = re.search(r"\.mapcard \.card-h \.map-mark\{([^}]*)\}", text)
@@ -125,7 +125,7 @@ def test_pastilla_del_mapa_con_logo_y_sin_tarjeta_flotante():
     ), "con el lateral abierto el logo no debe repetirse en la pastilla"
     assert "truck-float" not in text
     assert re.search(r"\.listcard li\.sel\{[^}]*background", text)
-    assert ".dc-embedded{" in text
+    assert ".detailcard{" in text
 
 
 @requires_build

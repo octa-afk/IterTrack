@@ -11,11 +11,9 @@ import { StateIcon } from './StateIcon';
  * mapa (`.detailcard` lo posiciona en el layout del panel) y también lo reusa la
  * sección Camiones dentro de una columna.
  *
- * Con `embedded` va dentro de la fila del camión elegido en el panel de flota:
- * sin tarjeta propia y sin encabezado, porque la fila ya muestra la patente y
- * el estado.
+ * En el panel va como tarjeta debajo del listado de flota (`MapPage`).
  */
-export function TruckDetail({ embedded = false }: { embedded?: boolean }) {
+export function TruckDetail() {
   const { selectedTruck: truck } = useDashboard();
   const nextStop = useNextStop(truck?.id ?? null, truck?.lat ?? null, truck?.lng ?? null);
   const estado = truck
@@ -32,17 +30,15 @@ export function TruckDetail({ embedded = false }: { embedded?: boolean }) {
           </div>
         ) : (
           <>
-            {!embedded && (
-              <div className="dc-h">
-                <b>{truck.plate}</b>
-                <span className="dc-estado">
-                  <StateIcon kind={truck.active ? truck.status : 'stop'} />
-                  <span>
-                    {estado.label} · {truck.updated ? ago(truck.updated) : 'Sin señal'}
-                  </span>
+            <div className="dc-h">
+              <b>{truck.plate}</b>
+              <span className="dc-estado">
+                <StateIcon kind={truck.active ? truck.status : 'stop'} />
+                <span>
+                  {estado.label} · {truck.updated ? ago(truck.updated) : 'Sin señal'}
                 </span>
-              </div>
-            )}
+              </span>
+            </div>
 
             <div className="dc-body">
               <div className="dc-tiles">
@@ -113,6 +109,5 @@ export function TruckDetail({ embedded = false }: { embedded?: boolean }) {
       </div>
   );
 
-  if (embedded) return <div className="dc-embedded">{cuerpo}</div>;
   return <div className="card detailcard">{cuerpo}</div>;
 }

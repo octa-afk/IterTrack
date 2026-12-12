@@ -252,7 +252,7 @@
     --g-sh:0 12px 39px rgba(25,45,95,.22);--g-fill:rgba(255,255,255,.13);
     --g-fill2:rgba(255,255,255,.2);--g-on:rgba(255,255,255,.18);
     --ink:#f8fbff;--muted:#d4e1f5;--line:rgba(255,255,255,.23);
-    --ac:#5a7ee6;--blur:blur(28px) saturate(180%);--rp:352px;--lx:271px;
+    --ac:#5a7ee6;--blur:blur(28px) saturate(180%);--rp:352px;--lx:251px;
     /* Esquina del botón que oculta y muestra el lateral: es la misma abierto o
      * plegado, así no salta. La pastilla del mapa se alinea con --nav-y. */
     --nav-x:32px;--nav-y:36px;
@@ -268,7 +268,7 @@
     background:var(--g-bg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
     border:1px solid var(--g-bd);box-shadow:var(--g-hi),var(--g-sh)
   }
-  .side{position:absolute;z-index:5;left:16px;top:16px;bottom:16px;width:235px;border-radius:30px;padding:0;transition:width .3s ease,opacity .2s ease}
+  .side{position:absolute;z-index:5;left:0;top:0;bottom:0;width:235px;border-radius:0;padding:0;transition:width .3s ease,opacity .2s ease}
   .side nav a{color:rgba(255,255,255,.9)}
   .side nav a.on{color:#fff}
   .side nav a:hover{background:rgba(255,255,255,.12)}
@@ -409,15 +409,6 @@
   /* Blanco puro opaco, igual que «Toda la flota» activo. */
   .listcard li.sel{background:#fff;border-radius:14px;box-shadow:0 2px 6px rgba(25,45,95,.10)}
   .listcard li.sel button,.listcard li.sel button:hover{background:none}
-  .dc-embedded{padding:0 14px 12px}
-  .dc-embedded .dc-body{grid-template-columns:minmax(0,1fr);gap:10px}
-  /* Datos en gris sólido: la pastilla elegida no deja pasar nada del fondo. */
-  .dc-embedded .dc-tile{padding:6px 10px;border-radius:10px;background:#f0f2f6}
-  .dc-embedded .dc-tile b.big{font-size:18px}
-  .dc-embedded .dc-trip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding-top:0}
-  .dc-embedded .dc-trip-h{text-align:left}
-  .dc-embedded .dc-trip-st,.dc-embedded .dc-trip-none{margin-top:0}
-  .dc-embedded .dc-trip .spark{grid-column:1/-1;height:34px;margin-top:6px}
   .listcard li button:focus-visible{outline:2.3px solid var(--green);outline-offset:-2.3px}
   .listcard .nm{grid-column:2;font-size:14px;font-weight:600}
   .listcard .sb{grid-column:2;font-size:12px}
@@ -595,3 +586,21 @@
   @media (prefers-reduced-motion:reduce){
     .fleet-collapse svg{transition:none}
   }
+
+  /* ===== Prueba: lateral acoplado al borde izquierdo y detalle bajo la flota =====
+     El lateral ocupa todo el alto de la app, sin esquinas ni margen, y sólo
+     lleva una línea fina del lado del mapa. Plegado se suelta por completo
+     (`.nav-off` ya lo lleva a ancho 0) y el botón flotante lo vuelve a abrir. */
+  .app .side{border-width:0 1px 0 0;box-shadow:none}
+  .app.nav-off .side{border-width:0}
+  /* El detalle del camión elegido es una tarjeta propia debajo del listado. La
+     lista cede el alto (su `ul` ya hace scroll) y la tarjeta mide lo que mide. */
+  .detailcard{flex:none;padding:16px 14px 14px}
+  .detailcard .dc-body{grid-template-columns:minmax(0,1fr);gap:10px}
+  .detailcard .dc-h{margin-bottom:10px}
+  .detailcard .dc-tile{padding:6px 10px;border-radius:10px}
+  .detailcard .dc-tile b.big{font-size:18px}
+  .detailcard .dc-trip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding-top:0}
+  .detailcard .dc-trip-h{text-align:left}
+  .detailcard .dc-trip-st,.detailcard .dc-trip-none{margin-top:0}
+  .detailcard .dc-trip .spark{grid-column:1/-1;height:34px;margin-top:6px}
