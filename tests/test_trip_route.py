@@ -7,6 +7,7 @@ resolver salteadas— y el aislamiento por organización.
 """
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -286,7 +287,7 @@ def test_osrm_router_parsea_geometria_y_respeta_lon_lat(monkeypatch):
         pedidas.append(url)
         return Respuesta()
 
-    monkeypatch.setattr("source.services.routing.httpx.get", get)
+    monkeypatch.setattr("source.services.routing._cliente", lambda: SimpleNamespace(get=get))
 
     resultado = OsrmRouter().route([(-31.40, -64.20), (-31.42, -64.18)])
 
@@ -301,14 +302,15 @@ def test_osrm_router_devuelve_none_si_el_proveedor_falla(monkeypatch):
     def caido(url, **kwargs):
         raise httpx.ConnectError("sin red")
 
-    monkeypatch.setattr("source.services.routing.httpx.get", caido)
+    monkeypatch.setattr("source.services.routing._cliente", lambda: SimpleNamespace(get=caido))
     assert OsrmRouter().route([(-31.40, -64.20), (-31.42, -64.18)]) is None
 
 
 def test_osrm_router_no_llama_con_un_solo_punto(monkeypatch):
     llamadas = []
     monkeypatch.setattr(
-        "source.services.routing.httpx.get", lambda *a, **k: llamadas.append(a)
+        "source.services.routing._cliente",
+        lambda: SimpleNamespace(get=lambda *a, **k: llamadas.append(a)),
     )
     assert OsrmRouter().route([(-31.40, -64.20)]) is None
     assert llamadas == []
@@ -323,6 +325,14 @@ def test_osrm_router_devuelve_none_si_responde_error(monkeypatch):
             return {}
 
     monkeypatch.setattr(
-        "source.services.routing.httpx.get", lambda *a, **k: Respuesta()
+        "source.services.routing._cliente",
+        lambda: SimpleNamespace(get=lambda *a, **k: Respuesta()),
     )
     assert OsrmRouter().route([(-31.40, -64.20), (-31.42, -64.18)]) is None
+
+
+def test_osrm_router_reutiliza_el_cliente_http():
+    """Un cliente compartido evita reabrir la conexión (DNS + TLS) en cada ruta."""
+    from source.services import routing
+
+    assert routing._cliente() is routing._cliente()
