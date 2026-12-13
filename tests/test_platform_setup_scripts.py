@@ -12,7 +12,7 @@ from scripts.bootstrap_platform import (
 from scripts.seed_demo import DemoSeedConfig, SeedError, renew_demo_trips, seed_demo
 from scripts.simulate_trucks import calcular_distancia_metros
 from source.models.alert import Alert, AlertOccurrence
-from source.models.destination import Trip
+from source.models.destination import Trip, TripStop
 from source.models.device import Device, DeviceAssignment
 from source.models.ingestion import RejectedIngestPoint
 from source.models.organization import Organization
@@ -151,6 +151,9 @@ def test_seed_creates_demo_tenant_with_its_roles_and_fleet(db_session, monkeypat
 
 def test_seed_converges_plates_when_the_fleet_list_changes(db_session, monkeypatch):
     """Renombrar la flota no puede exigir un reset: el reset borra el historial."""
+    # Sin calles conocidas la parada se rotula con la patente: es lo que tiene que
+    # actualizarse al renombrar. Con calles reales no depende de la patente.
+    monkeypatch.setattr("scripts.seed_demo._direcciones_demo", dict)
     seed_demo(db_session, demo_config())
 
     monkeypatch.setenv("TRUCK_PLATES", "AAA111,BBB222,CCC333")
@@ -396,3 +399,41 @@ def test_a_seeded_done_trip_has_its_stops_delivered(db_session):
     assert all(stop.status == "delivered" for stop in done.stops)
     assert all(stop.arrived_at is not None for stop in done.stops)
     assert all(stop.departed_at is not None for stop in done.stops)
+
+
+def test_seed_stops_use_real_street_addresses(db_session):
+    """Las paradas de demo muestran una calle, no «Parada 2 · patente»."""
+    seed_demo(db_session, demo_config())
+
+    paradas = db_session.query(TripStop).all()
+    assert paradas
+    assert not any(parada.address.startswith("Parada ") for parada in paradas)
+
+
+def test_every_demo_stop_has_an_address_in_the_generated_file():
+    """Si cambian los circuitos o el reparto, hay que regenerar `demo_addresses.json`."""
+    from scripts.seed_demo import _direcciones_demo, coordenada_clave, puntos_de_viaje
+    from scripts.simulate_trucks import build_truck_configs, truck_plates
+
+    configs = build_truck_configs(
+        base_id=1, base_plate="ABC123", count=3, plates=truck_plates()
+    )
+    faltantes = [
+        coordenada_clave(lat, lng)
+        for puntos in puntos_de_viaje(configs)
+        for lat, lng in puntos
+        if coordenada_clave(lat, lng) not in _direcciones_demo()
+    ]
+    assert faltantes == []
+
+
+def test_format_address_falls_back_to_the_place_without_a_street():
+    from scripts.generate_demo_addresses import formatear
+
+    assert formatear({"road": "Asturias", "house_number": "1852", "suburb": "Colón"}) == (
+        "Asturias 1852, Colón"
+    )
+    assert formatear({"quarter": "Country Campo de Vuelo", "suburb": "Jardines del Valle"}) == (
+        "Country Campo de Vuelo, Jardines del Valle"
+    )
+    assert formatear({"city": "Córdoba"}) is None
