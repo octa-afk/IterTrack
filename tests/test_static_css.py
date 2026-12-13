@@ -186,13 +186,29 @@ def test_lateral_concentra_busqueda_y_perfil_sin_barra_superior():
 @requires_build
 def test_fleet_panel_and_truck_panel_surfaces():
     text = built_css()
-    # Panel de flota: cada unidad es una tarjeta con dot, patente y velocidad.
-    assert re.search(r"\.listcard li button\{[^}]*grid-template-columns:10px", text)
+    # Panel de flota: cada unidad es una tarjeta con ícono, patente y velocidad.
+    assert re.search(r"\.listcard li button\{[^}]*grid-template-columns:18px", text)
     assert re.search(r"\.listcard \.sp\{[^}]*grid-(column:3|area:1/3)", text)
     # Panel del camión: grilla 2x2 de métricas y el resumen de la próxima parada.
     assert ".dc-tiles{" in text
     assert ".dc-tile{" in text
     assert ".dc-trip{" in text
+
+
+@requires_build
+def test_el_estado_va_en_el_icono_y_no_en_el_fondo():
+    """Estados y avisos: ícono de color, texto en tinta y sin fondo teñido."""
+    text = built_css()
+    icono = re.search(r"\.st-ico\{([^}]*)\}", text)
+    assert icono and "fill:none" in icono.group(1)
+    assert "background" not in icono.group(1)
+    for estado in ("move", "idle", "alert", "ok"):
+        assert re.search(rf"\.st-ico\[data-s=\"?{estado}\"?\]", text), estado
+    # El color no cambia el fondo del aviso: no quedan variantes teñidas.
+    for variante in (".aviso.ok", ".aviso.error", ".m-aviso--error"):
+        assert variante not in text
+    for punto in (r"\.m-dot\b", r"\.dot\{"):
+        assert not re.search(punto, text), "quedó el punto de color anterior"
 
 
 @requires_build
@@ -233,6 +249,28 @@ def test_mobile_design_is_scoped_to_the_mobile_shell():
     for selector in (".m-screen{", ".m-sheet{", ".m-drawer{", ".m-chip{"):
         assert selector in text
     assert ".m-app :where(button)" in text
+
+
+@requires_build
+def test_mobile_glass_va_en_la_capa_flotante_con_respaldo_opaco():
+    """Móvil: se desenfoca lo que flota; el contenido sólo es translúcido.
+
+    Desenfocar cada tarjeta de una lista cuesta rendimiento y sobre el fondo
+    suave no se nota. Con transparencia reducida todo pasa a opaco.
+    """
+    text = built_css()
+    for selector in ("m-searchbar", "m-appbar", "m-sheet", "m-drawer", "m-btn-round"):
+        reglas = re.findall(rf"\.{selector}\{{([^}}]*)\}}", text)
+        assert any("backdrop-filter:var(--m-blur)" in r for r in reglas), selector
+    for selector in ("m-card", "m-stat", "m-chart", "m-chip"):
+        reglas = re.findall(rf"\.{selector}\{{([^}}]*)\}}", text)
+        assert not any("backdrop-filter" in r for r in reglas), selector
+    reducido = re.search(
+        r"prefers-reduced-transparency:\s*reduce\)[^{]*\{\s*\.m-app\{([^}]*)\}", text
+    )
+    assert reducido, "falta el respaldo opaco con transparencia reducida"
+    assert re.search(r"--m-glass:\s*var\(--m-glass-solid\)", reducido.group(1))
+    assert re.search(r"--m-blur:\s*none", reducido.group(1))
 
 
 @requires_build
