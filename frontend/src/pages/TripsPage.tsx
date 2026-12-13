@@ -69,6 +69,11 @@ export default function TripsPage() {
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [creandoDador, setCreandoDador] = useState(false);
+  const abrirDador = () => setCreandoDador(true);
+  const cerrarDador = () => {
+    setCreandoDador(false);
+    setNuevoDador('');
+  };
   const [nuevoDador, setNuevoDador] = useState('');
 
   const [chargerId, setChargerId] = useState('');
@@ -136,8 +141,7 @@ export default function TripsPage() {
     setError('');
     try {
       const creado = await createCharger(nombre);
-      setNuevoDador('');
-      setCreandoDador(false);
+      cerrarDador();
       setChargerId(String(creado.id));
       setReloadKey((n) => n + 1);
     } catch (fallo) {
@@ -332,29 +336,15 @@ export default function TripsPage() {
               <span>Dador de carga</span>
               <div className="inline-add">
                 {creandoDador || !chargers.length ? (
-                  <>
-                    <input
-                      value={nuevoDador}
-                      onChange={(e) => setNuevoDador(e.target.value)}
-                      placeholder="Colchones Sur"
-                      aria-label="Nombre del dador de carga"
-                      required
-                      minLength={2}
-                      autoFocus={creandoDador}
-                    />
-                    <button
-                      type="button"
-                      className="btn-secondary btn-mas btn-ok"
-                      onClick={agregarDador}
-                      disabled={nuevoDador.trim().length < 2}
-                      title="Guardar dador de carga"
-                      aria-label="Guardar dador de carga"
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M5 12.5l4.5 4.5L19 7.5" />
-                      </svg>
-                    </button>
-                  </>
+                  <input
+                    value={nuevoDador}
+                    onChange={(e) => setNuevoDador(e.target.value)}
+                    placeholder="Colchones Sur"
+                    aria-label="Nombre del dador de carga"
+                    required
+                    minLength={2}
+                    autoFocus={creandoDador}
+                  />
                 ) : (
                   <Select
                     value={chargerSeleccionado}
@@ -363,22 +353,38 @@ export default function TripsPage() {
                     opciones={chargers.map((c) => ({ value: String(c.id), label: c.name }))}
                   />
                 )}
-                {chargers.length > 0 && (
+                {/* La tilde vive siempre bajo la «+/×» y sale de ahí al abrir el alta. */}
+                <div
+                  className="dador-acc"
+                  data-abierto={creandoDador || !chargers.length ? '' : undefined}
+                  data-solo={!chargers.length ? '' : undefined}
+                >
                   <button
                     type="button"
-                    className={creandoDador ? 'btn-secondary btn-mas is-x' : 'btn-secondary btn-mas'}
-                    title={creandoDador ? 'Cancelar' : 'Agregar dador de carga'}
-                    aria-label={creandoDador ? 'Cancelar alta de dador de carga' : 'Agregar dador de carga'}
-                    onClick={() => {
-                      setCreandoDador((v) => !v);
-                      setNuevoDador('');
-                    }}
+                    className="btn-secondary btn-mas btn-ok"
+                    onClick={agregarDador}
+                    disabled={nuevoDador.trim().length < 2}
+                    title="Guardar dador de carga"
+                    aria-label="Guardar dador de carga"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 5v14M5 12h14" />
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
                     </svg>
                   </button>
-                )}
+                  {chargers.length > 0 && (
+                    <button
+                      type="button"
+                      className={creandoDador ? 'btn-secondary btn-mas is-x' : 'btn-secondary btn-mas'}
+                      title={creandoDador ? 'Cancelar' : 'Agregar dador de carga'}
+                      aria-label={creandoDador ? 'Cancelar alta de dador de carga' : 'Agregar dador de carga'}
+                      onClick={() => (creandoDador ? cerrarDador() : abrirDador())}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

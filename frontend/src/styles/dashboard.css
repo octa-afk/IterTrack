@@ -762,8 +762,32 @@
   color:#0c7b6c;border-color:rgba(12,123,108,.4);background:rgba(12,123,108,.1);
 }
 .form-card .btn-secondary.btn-ok:focus-visible{outline:2.3px solid #0c7b6c;outline-offset:2px}
-.form-card .btn-secondary.btn-mas,.form-card .btn-secondary.btn-ok{transition:color .18s,background-color .18s,border-color .18s}
-@media (prefers-reduced-motion:reduce){.form-card .btn-mas svg{transition:none}}
+/* Acciones del alta de dador: la tilde y la «+/×» comparten un contenedor. Cerrado mide 46 px y
+   la tilde queda justo debajo de la «+»; abierto mide 46 + 8 + 46 y la tilde se corre a la
+   izquierda, mientras el campo se achica al mismo ritmo. Se anima sólo el ancho del contenedor:
+   la tilde está anclada a su borde izquierdo y la «+/×» al derecho, así que no hay `translate`
+   ni saltos de layout. La «+/×» va por encima (z-index y fondo de la superficie).
+   Abrir: sale rápido y frena (ease-out). Cerrar: arranca lento y se mete con empuje (ease-in). */
+.dador-acc{
+  position:relative;flex:none;width:46px;height:46px;
+  transition:width .32s cubic-bezier(.55,0,1,.45);
+}
+.dador-acc[data-abierto]{width:100px;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+.dador-acc[data-solo]{width:46px}
+.dador-acc .btn-secondary{position:absolute;top:0;margin:0}
+.dador-acc .btn-ok{
+  left:0;z-index:0;
+  transition:color .18s,background-color .18s,border-color .18s,opacity .12s linear .2s,visibility 0s linear .32s;
+  opacity:0;visibility:hidden;
+}
+.dador-acc[data-abierto] .btn-ok{
+  opacity:1;visibility:visible;
+  transition:color .18s,background-color .18s,border-color .18s,opacity .15s linear,visibility 0s;
+}
+.dador-acc[data-abierto] .btn-ok:disabled{opacity:.45}
+.dador-acc .btn-mas:not(.btn-ok){right:0;z-index:1;background:var(--surface);transition:color .18s,background-color .18s,border-color .18s}
+.form-card .btn-secondary.btn-mas:not(.is-x):not(.btn-ok):hover{background-image:linear-gradient(rgba(11,23,51,.05),rgba(11,23,51,.05))}
+@media (prefers-reduced-motion:reduce){.form-card .btn-mas svg{transition:none}.dador-acc,.dador-acc .btn-ok{transition:none}}
 /* Acción principal: el único relleno azul del formulario. */
 .form-card .btn-primary{
   width:100%;height:48px;border:0;border-radius:14px;background:#2a52c4;color:#fff;
