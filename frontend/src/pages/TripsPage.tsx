@@ -10,9 +10,12 @@ import {
 } from '../api/destinations';
 import { listTrucks } from '../api/trucks';
 import type { Charger, Trip } from '../api/types';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { DestinationInput } from '../components/DestinationInput';
 import { RowMenu } from '../components/RowMenu';
+import { Select } from '../components/Select';
+import { Toast } from '../components/Toast';
 import { StateIcon, type StateKind } from '../components/StateIcon';
 import { useDashboard } from '../state/useDashboard';
 
@@ -74,8 +77,9 @@ export default function TripsPage() {
   const [destino, setDestino] = useState('');
   // Sugerencia elegida del listado: viaja con su coordenada ya resuelta.
   const [elegido, setElegido] = useState<{ lat: number; lng: number } | null>(null);
-  // Viaje que espera la confirmación de borrado (dos pasos, sin diálogo del navegador).
+  // Viaje que espera la confirmación de borrado (ventana propia, no la del navegador).
   const [aBorrar, setABorrar] = useState<number | null>(null);
+  const [borrando, setBorrando] = useState(false);
   const [salida, setSalida] = useState(valorLocalPorDefecto);
 
   const [reloadKey, setReloadKey] = useState(0);
@@ -177,15 +181,21 @@ export default function TripsPage() {
   const borrar = async (tripId: number) => {
     setError('');
     setAviso('');
+    setBorrando(true);
     try {
       await deleteTrip(tripId);
       setABorrar(null);
       setAviso(`Viaje #${tripId} borrado.`);
       setReloadKey((n) => n + 1);
     } catch (fallo) {
+      setABorrar(null);
       setError(fallo instanceof ApiError ? fallo.message : 'No se pudo borrar el viaje');
+    } finally {
+      setBorrando(false);
     }
   };
+
+  const viajeABorrar = trips.find((t) => t.id === aBorrar);
 
   const nombreDador = (id: number) => chargers.find((c) => c.id === id)?.name ?? `#${id}`;
   const patente = (id: number | null) =>
@@ -205,18 +215,25 @@ export default function TripsPage() {
           <span className="tag">{trips.length}</span>
         </div>
 
-        {error && (
-          <p className="aviso">
-            <StateIcon kind="alert" />
-            {error}
-          </p>
-        )}
-        {aviso && (
-          <p className="aviso">
-            <StateIcon kind="ok" />
-            {aviso}
-          </p>
-        )}
+        <ConfirmDialog
+          abierto={viajeABorrar !== undefined}
+          titulo="¿Borrar esta ruta?"
+          accion="Borrar ruta"
+          ocupado={borrando}
+          onCancelar={() => setABorrar(null)}
+          onConfirmar={() => viajeABorrar && void borrar(viajeABorrar.id)}
+        >
+          {viajeABorrar && (
+            <>
+              Se eliminan el viaje de <b>{nombreDador(viajeABorrar.charger_id)}</b> (camión{' '}
+              <b>{patente(viajeABorrar.truck_id)}</b>, {HORA_LOCAL(viajeABorrar.departure_at)}) y{' '}
+              {viajeABorrar.stops.length === 1 ? 'su destino' : `sus ${viajeABorrar.stops.length} destinos`}.
+              No se puede deshacer.
+            </>
+          )}
+        </ConfirmDialog>
+        <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
+        <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
 
         <div className="trips-wrap">
           <table className="trips-table">
@@ -262,21 +279,6 @@ export default function TripsPage() {
                       )}
                     </td>
                     <td className="trip-actions">
-                      {aBorrar === trip.id ? (
-                        <span className="trip-confirm" role="group" aria-label="Confirmar borrado">
-                          ¿Borrar?
-                          <button
-                            type="button"
-                            className="trip-del trip-del--yes"
-                            onClick={() => void borrar(trip.id)}
-                          >
-                            Sí, borrar
-                          </button>
-                          <button type="button" className="trip-link" onClick={() => setABorrar(null)}>
-                            No
-                          </button>
-                        </span>
-                      ) : (
                         <RowMenu
                           etiqueta={`Más opciones del viaje ${trip.id}`}
                           opciones={[
@@ -299,7 +301,6 @@ export default function TripsPage() {
                               : []),
                           ]}
                         />
-                      )}
                     </td>
                   </tr>
                 );
@@ -310,7 +311,7 @@ export default function TripsPage() {
       </div>
 
       {!puedeEditar && (
-        <div className="card">
+        <div className="card form-card">
           <div className="card-h">
             <h3>Nuevo viaje</h3>
           </div>
@@ -322,7 +323,7 @@ export default function TripsPage() {
       )}
 
       {puedeEditar && (
-        <div className="card">
+        <div className="card form-card">
           <div className="card-h">
             <h3>Nuevo viaje</h3>
           </div>
@@ -350,17 +351,12 @@ export default function TripsPage() {
                 </div>
               ) : (
                 <div className="inline-add">
-                  <select
+                  <Select
                     value={chargerSeleccionado}
-                    onChange={(e) => setChargerId(e.target.value)}
-                    aria-label="Dador de carga"
-                  >
-                    {chargers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setChargerId}
+                    label="Dador de carga"
+                    opciones={chargers.map((c) => ({ value: String(c.id), label: c.name }))}
+                  />
                   <button
                     type="button"
                     className="btn-secondary"
@@ -376,19 +372,18 @@ export default function TripsPage() {
 
             <div className="field">
               <span>Camión del depósito</span>
-              <select
+              <Select
                 value={truckSeleccionado}
-                onChange={(e) => setTruckId(e.target.value)}
-                aria-label="Camión del depósito"
-              >
-                <option value="">Sin asignar</option>
-                {camiones.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.plate}
-                    {ocupados.has(t.id) ? ' · con viaje abierto' : ''}
-                  </option>
-                ))}
-              </select>
+                onChange={setTruckId}
+                label="Camión del depósito"
+                opciones={[
+                  { value: '', label: 'Sin asignar' },
+                  ...camiones.map((t) => ({
+                    value: String(t.id),
+                    label: `${t.plate}${ocupados.has(t.id) ? ' · con viaje abierto' : ''}`,
+                  })),
+                ]}
+              />
               {camionOcupado && (
                 <p className="hint">
                   {camiones.find((t) => String(t.id) === truckSeleccionado)?.plate} tiene un

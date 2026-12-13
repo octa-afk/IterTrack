@@ -119,9 +119,19 @@ export function DateTimePicker({ value, onChange, min, label, required, invalid 
       const r = campo.current?.getBoundingClientRect();
       if (!r) return;
       const ancho = panel.current?.offsetWidth ?? 440;
-      const top = r.bottom + 8;
-      if (r.left + ancho > window.innerWidth - 12) {
-        setPos({ top, right: Math.max(12, window.innerWidth - r.right) });
+      const alto = panel.current?.offsetHeight ?? 0;
+      const margen = 12;
+      const libreAbajo = window.innerHeight - margen - (r.bottom + 8);
+      const libreArriba = r.top - 8 - margen;
+      /* Cabe abajo: debajo del campo. Si no, y arriba hay más lugar, se
+         invierte. En ambos casos queda dentro de la ventana (el CSS le da
+         `max-height` y scroll si ni así entra). */
+      let top: number;
+      if (alto <= libreAbajo || libreAbajo >= libreArriba) top = r.bottom + 8;
+      else top = Math.max(margen, r.top - 8 - alto);
+      top = Math.max(margen, Math.min(top, window.innerHeight - margen - Math.min(alto, window.innerHeight - 2 * margen)));
+      if (r.left + ancho > window.innerWidth - margen) {
+        setPos({ top, right: Math.max(margen, window.innerWidth - r.right) });
       } else {
         setPos({ top, left: r.left });
       }
@@ -134,6 +144,13 @@ export function DateTimePicker({ value, onChange, min, label, required, invalid 
       window.removeEventListener('scroll', colocar, true);
     };
   }, [abierto]);
+
+  /* La altura del panel se conoce recién al montarse: se recoloca una vez. */
+  const montado = pos !== null;
+  useLayoutEffect(() => {
+    if (!abierto || !montado) return;
+    window.dispatchEvent(new Event('resize'));
+  }, [abierto, montado]);
 
   /* Clic fuera cierra sin guardar. */
   useEffect(() => {

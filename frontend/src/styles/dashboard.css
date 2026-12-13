@@ -311,7 +311,20 @@
     --g-sh:0 12px 39px rgba(25,45,95,.16);--g-fill:rgba(31,42,61,.06);
     --g-fill2:rgba(31,42,61,.11);--g-on:rgba(255,255,255,.95);
     --ink:#1f2a3d;--muted:#6b778c;--line:#e6eaf2;
+    /* Superficies: paneles grandes casi opacos; el cristal queda para lo
+     * pequeño que flota (controles) y para menús y calendario (denso). */
+    --panel-bg:rgba(255,255,255,.92);--glass-thin:rgba(255,255,255,.56);
+    --glass-thick:rgba(255,255,255,.9);--surface:#fff;--surface-line:rgba(11,23,51,.1);
   }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --panel-bg:rgba(16,30,62,.92);--glass-thin:rgba(16,30,62,.58);
+      --glass-thick:rgba(16,30,62,.9);--surface:#111a2e;--surface-line:rgba(255,255,255,.12);
+    }
+  }
+  :root{--g-bg:var(--panel-bg)}
+  /* Controles que flotan sobre el mapa: cristal fino, ícono en tinta. */
+  .mapcard .card-h,.leaflet-bar,.side-reopen{background:var(--glass-thin);border-color:var(--g-bd)}
   .side nav a{color:#3b4862}
   .side nav a.on{color:var(--ink)}
   .side nav a:hover{background:rgba(31,42,61,.05)}
@@ -375,7 +388,6 @@
   .it-bg-map img{display:block;width:100%;height:100%;object-fit:cover}
   /* Vidrio más translúcido sólo acá: contra el mapa ese ajuste no aplica. */
   .app.app-section{
-    --g-bg:rgba(255,255,255,.75);
     --g-bd:rgba(255,255,255,.66);
     --g-hi:inset 0 1px 0 rgba(255,255,255,.85);
   }
@@ -383,9 +395,9 @@
   /* ===== Panel de flota: tarjeta única, filtros y unidades como tarjetas ===== */
   .listcard{padding:16px 14px 14px}
   /* Panel de flota más translúcido (.90 → .65) para que resalte la fila elegida. */
-  .listcard{background:rgba(255,255,255,.65)}
+  .listcard{background:var(--panel-bg)}
   /* Lateral con la misma translucidez que el panel de flota. */
-  .side{background:rgba(255,255,255,.65)}
+  .side{background:var(--panel-bg)}
   /* Ítem activo del menú: blanco puro opaco, como la fila elegida del panel de flota. */
   .side nav a.on{background:#fff;box-shadow:0 2px 6px rgba(25,45,95,.10)}
   .listcard > *:not(ul){margin-left:0;margin-right:0}
@@ -393,7 +405,7 @@
   .listcard .seg button{padding:9px 8px;font-size:13px}
   .listcard .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 2px 6px rgba(25,45,95,.10)}
   .listcard .chips{gap:8px;margin-bottom:14px}
-  .listcard .chip{padding:7px 13px;font-size:12.5px;background:var(--g-fill)}
+  .listcard .chip{padding:7px 13px;font-size:12.5px;background:var(--glass-thin);box-shadow:inset 0 0 0 1px var(--surface-line)}
   .listcard .chip[aria-pressed="true"]{background:var(--g-fill2);color:var(--ink);font-weight:600}
   .listcard .sorts{gap:8px;margin-bottom:10px}
   .listcard select{padding:9px 10px;border-radius:11px;background:var(--g-fill);border-color:transparent;font-size:12.5px}
@@ -439,14 +451,39 @@
     border:1px solid var(--line);border-radius:8px;padding:4.6px 9.2px;
     background:rgba(31,42,61,.05);color:var(--ink);font:500 12.5px Poppins;cursor:pointer;
   }
-  /* Confirmación de borrado en la fila: la acción irreversible lleva su propio texto. */
-  .trip-del{
-    border:1px solid #b3261e;border-radius:999px;padding:3px 11px;background:#b3261e;color:#fff;
-    font:500 12px Poppins;cursor:pointer;
+  /* Ventana de confirmación: `AlertDialog` del design system. Velo `scrim`, tarjeta de
+     cristal denso (`glass-thick`, radio `radius-xl`) con filo de luz y sin borde, y
+     botones tonales: la acción destructiva va en `status-alert` sobre `fill`, no rellena. */
+  .dialogo-fondo{
+    position:fixed;inset:0;z-index:2500;display:grid;place-items:center;padding:16px;
+    background:rgba(11,23,51,.28);animation:dialogo-fondo .18s ease-out;
   }
-  .trip-del:hover{background:#8f1f19;border-color:#8f1f19}
-  .trip-del:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
-  .trip-confirm{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+  .dialogo{
+    width:328px;max-width:100%;box-sizing:border-box;padding:22px 20px 16px;border-radius:28px;
+    background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 20px 52px rgba(11,27,63,.24);
+    color:#0b1733;font-family:Poppins,system-ui,sans-serif;animation:dialogo-entra .22s cubic-bezier(.2,.8,.2,1);
+  }
+  .dialogo-titulo{margin:0;font-size:16px;line-height:22px;font-weight:650}
+  .dialogo-texto{margin-top:6px;font-size:13px;line-height:18px;color:#3a4762}
+  .dialogo-texto b{font-weight:650;color:#0b1733}
+  .dialogo-botones{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:20px}
+  .dialogo-btn{
+    display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 12px;
+    border:1px solid transparent;border-radius:999px;background:rgba(11,23,51,.05);
+    font:600 14px Poppins,system-ui,sans-serif;white-space:nowrap;cursor:pointer;
+    transition:background-color .18s cubic-bezier(.2,0,0,1),transform .18s cubic-bezier(.2,0,0,1);
+  }
+  .dialogo-btn:hover:not([disabled]){background:rgba(11,23,51,.1)}
+  .dialogo-btn:active:not([disabled]){transform:scale(.97)}
+  .dialogo-btn[disabled]{opacity:.45;cursor:not-allowed}
+  .dialogo-btn--cancelar{color:#0b1733}
+  .dialogo-btn--peligro{color:#c22b26}
+  .dialogo-btn:focus-visible{outline:2px solid #2a52c4;outline-offset:2px}
+  @keyframes dialogo-fondo{from{opacity:0}to{opacity:1}}
+  @keyframes dialogo-entra{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.dialogo,.dialogo-fondo{animation-duration:.01s}}
+  @media (prefers-reduced-transparency:reduce){.dialogo{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
   /* Menú de tres puntos de cada fila. El panel va en un portal, fuera de la tabla. */
   .row-menu-btn{
     display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;
@@ -457,7 +494,7 @@
   .row-menu-btn:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
   .row-menu{
     position:fixed;z-index:2000;display:flex;flex-direction:column;padding:5px;box-sizing:border-box;
-    background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
+    background:var(--glass-thick);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
     border:1px solid rgba(255,255,255,.8);border-radius:14px;
     box-shadow:0 14px 36px rgba(25,45,95,.24);font-family:Poppins,system-ui,sans-serif;
   }
@@ -518,12 +555,23 @@
   .btn-primary:disabled{opacity:.6;cursor:default}
   .btn-primary:focus-visible{outline:2.3px solid var(--green-d);outline-offset:2px}
   .hint{font-size:11.5px;color:var(--muted);line-height:1.35}
-  /* Aviso neutro: lo que cambia entre éxito y error es el ícono, no el fondo. */
-  .aviso{
-    display:flex;align-items:center;gap:8px;margin:0 0 9.2px;padding:10px 12px;border-radius:12px;font-size:12.5px;
-    background:rgba(255,255,255,.9);color:var(--ink);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 18px rgba(11,27,63,.12);
+  /* Aviso flotante (Toast): arriba, centrado, por encima de todo, y se va solo. */
+  .toast-zona{
+    position:fixed;z-index:3000;top:16px;left:0;right:0;display:flex;justify-content:center;
+    padding:0 16px;pointer-events:none;
   }
+  .toast{
+    display:flex;align-items:center;gap:12px;max-width:min(560px,100%);padding:12px 16px;border-radius:20px;
+    font:500 14px Poppins,system-ui,sans-serif;color:#0b1733;cursor:pointer;pointer-events:auto;border:0;
+    background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 32px rgba(11,27,63,.14),0 2px 6px rgba(11,27,63,.06);
+    animation:toast-entra .24s cubic-bezier(.2,.8,.2,1);
+  }
+  @media (prefers-reduced-transparency:reduce){.toast{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
+  .toast--sale{animation:toast-sale .22s ease-in forwards}
+  @keyframes toast-entra{from{opacity:0;transform:translateY(-16px) scale(.98)}to{opacity:1;transform:none}}
+  @keyframes toast-sale{to{opacity:0;transform:translateY(-12px)}}
+  @media (prefers-reduced-motion:reduce){.toast,.toast--sale{animation-duration:.01s}}
 
   /* Marcador de destino del viaje en curso (el número es el orden de parada).
      Todas las paradas son negras: el color no compite con la ruta azul. Lo
@@ -585,11 +633,11 @@
   .side .logout{margin:0 16px 0}
   .side-reopen{
     position:absolute;z-index:6;left:var(--nav-x);top:var(--nav-y);
-    background:var(--g-bg);border:1px solid var(--g-bd);color:var(--ink);
+    background:var(--glass-thin);border:1px solid var(--g-bd);color:var(--ink);
     -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
     box-shadow:var(--g-hi),var(--g-sh);border-radius:14px;
   }
-  .side-reopen:hover{color:var(--ink);background:var(--g-solid)}
+  .side-reopen:hover{color:var(--ink);background:var(--glass-thick)}
   .app:not(.nav-off) .side-reopen{display:none}
 
   /* ===== Pastilla «Mapa en vivo» =====
@@ -603,8 +651,8 @@
      `.search` (era la barra superior retirada): es su propia pieza, con el
      mismo vidrio que los chips del panel. */
   .fleet-search{
-    display:flex;align-items:center;gap:8px;flex:none;height:40px;
-    padding:0 12px;border-radius:12px;background:var(--g-fill);box-shadow:none;
+    display:flex;align-items:center;gap:8px;flex:none;height:36px;
+    padding:0 12px;border-radius:12px;background:var(--glass-thin);box-shadow:inset 0 0 0 1px var(--surface-line);
   }
   .fleet-search input{
     flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;
@@ -616,6 +664,7 @@
     stroke-width:2;stroke-linecap:round;
   }
   .fleet-search:focus-within{box-shadow:inset 0 0 0 1.5px rgba(31,42,61,.28)}
+  .fleet-search svg{stroke:var(--ink)}
   .listcard .fleet-search{margin-bottom:14px}
   .fleetcard .fleet-search{max-width:340px;margin-bottom:14px}
 
@@ -625,8 +674,8 @@
   .fleet-head{display:flex;align-items:center;gap:8px;flex:none}
   .fleet-head .fleet-search{flex:1;min-width:0;margin-bottom:0}
   .fleet-collapse{
-    width:40px;height:40px;flex:none;border:0;border-radius:12px;cursor:pointer;
-    display:grid;place-items:center;background:var(--g-fill);color:var(--muted);
+    width:36px;height:36px;flex:none;border:0;border-radius:12px;cursor:pointer;
+    display:grid;place-items:center;background:var(--glass-thin);color:var(--ink);box-shadow:inset 0 0 0 1px var(--surface-line);
   }
   .fleet-collapse:hover{background:var(--g-fill2);color:var(--ink)}
   .fleet-collapse:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
@@ -653,7 +702,7 @@
   .app.nav-off .side{border-width:0}
   /* El detalle del camión elegido es una tarjeta propia debajo del listado. La
      lista cede el alto (su `ul` ya hace scroll) y la tarjeta mide lo que mide. */
-  .detailcard{flex:none;margin-top:auto;padding:16px 14px 14px;background:rgba(255,255,255,.65)}
+  .detailcard{flex:none;margin-top:auto;padding:16px 14px 14px;background:var(--panel-bg)}
   .detailcard .dc-body{grid-template-columns:minmax(0,1fr);gap:10px}
   .detailcard .dc-h{margin-bottom:10px}
   .detailcard .dc-tile{padding:6px 10px;border-radius:10px}
@@ -662,3 +711,74 @@
   .detailcard .dc-trip-h{text-align:left}
   .detailcard .dc-trip-st,.detailcard .dc-trip-none{margin-top:0}
   .detailcard .dc-trip .spark{grid-column:1/-1;height:34px;margin-top:6px}
+
+/* ===== Formularios del design system ("Formularios" del README) =====
+   Contenedor opaco (`surface`) con borde fino y sin cristal, título `title-2`, etiqueta
+   `caption` a 6 px del campo, campos blancos de 46 px con borde fino, foco de
+   2,3 px en `accent` y una sola acción en azul, a todo el ancho. */
+.form-card{
+  padding:24px;border-radius:28px;
+  background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;
+  border:1px solid var(--surface-line);
+  box-shadow:0 10px 32px rgba(11,27,63,.14),0 2px 6px rgba(11,27,63,.06);
+  color:#0b1733;
+}
+.form-card .card-h{margin-bottom:16px}
+.form-card .card-h h3{font-size:20px;line-height:26px;font-weight:700;color:#0b1733}
+.form-card .trip-form{gap:16px}
+.form-card .field{gap:6px;font-size:12px;line-height:16px;font-weight:500;color:#3a4762}
+.form-card .field input,.form-card .field select{
+  height:46px;padding:0 14px;border:1px solid rgba(11,23,51,.18);border-radius:12px;
+  background:#fff;font:400 15px/22px Poppins,system-ui,sans-serif;color:#0b1733;
+}
+.form-card .field input::placeholder{color:#616e8a}
+.form-card .field input:focus-visible,.form-card .field select:focus-visible{outline:2.3px solid #2a52c4;outline-offset:1px}
+.form-card .hint{font-size:12px;line-height:16px;color:#3a4762}
+.form-card .inline-add{gap:8px}
+/* Acción secundaria: píldora con borde fino y sin relleno. */
+.form-card .btn-secondary{
+  height:46px;min-width:46px;padding:0 16px;border:1px solid rgba(11,23,51,.18);border-radius:999px;
+  background:transparent;color:#0b1733;font:500 14px Poppins,system-ui,sans-serif;
+}
+.form-card .btn-secondary:hover{background:rgba(11,23,51,.05)}
+/* Acción principal: el único relleno azul del formulario. */
+.form-card .btn-primary{
+  width:100%;height:48px;border:0;border-radius:14px;background:#2a52c4;color:#fff;
+  font:600 15px Poppins,system-ui,sans-serif;
+}
+.form-card .btn-primary:hover{background:#21429f}
+.form-card .btn-primary:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.form-card .btn-primary:disabled{opacity:.45}
+
+/* ===== Selector propio (`Select.tsx`): «Campo con menú» del design system ===== */
+.sel-campo{
+  display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 14px;box-sizing:border-box;
+  border:1px solid rgba(11,23,51,.18);border-radius:12px;background:#fff;color:#0b1733;
+  font:400 15px/22px Poppins,system-ui,sans-serif;text-align:left;cursor:pointer;min-width:0;
+}
+.sel-campo[aria-expanded='true']{border-color:#2a52c4;box-shadow:0 0 0 1px #2a52c4}
+/* Foco dentro del propio borde (sin anillo exterior que se corte en la tarjeta). */
+.sel-campo{margin:0;-webkit-appearance:none;appearance:none}
+.sel-campo:focus-visible{outline:none;border-color:#2a52c4;box-shadow:0 0 0 1px #2a52c4}
+.sel-valor{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-valor[data-vacio]{color:#616e8a}
+.sel-campo svg{
+  width:18px;height:18px;flex:none;fill:none;stroke:#3a4762;stroke-width:1.8;stroke-linecap:round;
+  stroke-linejoin:round;transition:transform .18s cubic-bezier(.2,0,0,1);
+}
+.sel-campo[aria-expanded='true'] svg{transform:rotate(180deg)}
+.inline-add .sel-campo{flex:1}
+.sel-menu{
+  position:fixed;z-index:2100;box-sizing:border-box;overflow-y:auto;padding:6px;
+  background:var(--glass-thick);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 36px rgba(11,27,63,.22),0 2px 6px rgba(11,27,63,.08);
+  font-family:Poppins,system-ui,sans-serif;scrollbar-width:thin;
+}
+@media (prefers-reduced-transparency:reduce){.sel-menu{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
+.sel-op{
+  display:flex;align-items:center;height:40px;padding:0 12px;border-radius:10px;
+  font-size:14px;color:#0b1733;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+/* Fila activa: `accent-soft` con el texto en `accent`, sin marca lateral. */
+.sel-op[data-activa]{background:#dfe8fd;color:#2a52c4}
+.sel-op[aria-selected='true']{font-weight:600}

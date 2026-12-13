@@ -143,6 +143,9 @@ export function RowMenu({ opciones, etiqueta }: Props) {
                 disabled={opcion.deshabilitada}
                 onClick={() => {
                   setAbierto(false);
+                  // El foco vuelve al botón antes de actuar: si la acción abre
+                  // una ventana, es ahí adonde regresa al cerrarla.
+                  boton.current?.focus();
                   opcion.onElegir();
                 }}
               >
