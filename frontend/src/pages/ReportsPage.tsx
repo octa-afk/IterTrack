@@ -339,16 +339,29 @@ export default function ReportsPage() {
             </>
           )}
           <div className="rep-acciones">
-            <button type="button" className="btn-secondary" onClick={() => setRecarga((n) => n + 1)}>
-              Actualizar
+            <button
+              type="button"
+              className="btn-secondary btn-icono"
+              onClick={() => setRecarga((n) => n + 1)}
+              title="Actualizar"
+              aria-label="Actualizar"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" />
+              </svg>
             </button>
             <button
               type="button"
-              className="btn-primary"
+              className="btn-primary btn-icono"
               onClick={descargar}
               disabled={bajando || !consulta || !tabla?.filas.length}
+              title={bajando ? 'Descargando…' : 'Descargar CSV'}
+              aria-label={bajando ? 'Descargando…' : 'Descargar CSV'}
+              aria-busy={bajando}
             >
-              {bajando ? 'Descargando…' : 'Descargar CSV'}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" />
+              </svg>
             </button>
           </div>
         </div>

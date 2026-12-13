@@ -10,6 +10,16 @@
 .reports-page .rep-acciones{display:flex;gap:8px;margin-left:auto}
 .reports-page .rep-acciones .btn-secondary{padding:10px 14px}
 .reports-page .rep-acciones .btn-primary{margin-top:0}
+/* Acciones sólo con ícono: cuadradas, centradas y con el ícono en la tinta del botón. */
+.reports-page .rep-acciones .btn-icono{
+  display:grid;place-items:center;width:44px;height:44px;min-width:0;padding:0;border-radius:14px;
+}
+.reports-page .rep-acciones .btn-icono svg{
+  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+}
+.reports-page .rep-acciones .btn-icono[aria-busy='true'] svg{animation:rep-baja .9s ease-in-out infinite}
+@keyframes rep-baja{50%{transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.reports-page .rep-acciones .btn-icono[aria-busy='true'] svg{animation:none}}
 .reports-page .rep-error{margin:0 0 10px;font-size:13px;color:var(--ink)}
 .reports-page .rep-table tbody tr{cursor:default}
 .reports-page .rep-data{
