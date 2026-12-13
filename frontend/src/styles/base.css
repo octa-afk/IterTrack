@@ -48,3 +48,18 @@ body,
 .st-ico[data-s='ok'] {
   color: #0c7b6c;
 }
+
+/* Logo de una sola tinta: la forma es una máscara (`--logo-src`) y el color sale
+   de `--logo-color` en <html> (Ctrl + , lo cambia). */
+.mark,
+.lg-logo {
+  display: inline-block;
+  background-color: var(--logo-color, #1b3a99);
+  -webkit-mask: var(--logo-src) center / contain no-repeat;
+  mask: var(--logo-src) center / contain no-repeat;
+}
+.mark { display: block; flex: none; }
+.mark[data-tono='blanco'] { background-color: #fff; }
+/* El isotipo de la curva trae margen interno y el del bloque no: se la agranda
+   para que ambas variantes se vean del mismo tamaño (Ctrl + . las alterna). */
+.mark[data-logo='curva'] { transform: scale(1.4); }

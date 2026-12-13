@@ -23,7 +23,7 @@ export default function MapPage() {
         <div className="card mapcard">
           <div className="card-h">
             <span className="map-mark">
-              <Mark decorative />
+              <Mark decorative compacto />
             </span>
             <h3>Mapa en vivo</h3>
           </div>

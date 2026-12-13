@@ -32,9 +32,10 @@ const NAV_ITEMS: {
     to: '/viajes',
     icon: (
       <>
-        <circle cx="6" cy="19" r="2" />
-        <circle cx="18" cy="5" r="2" />
-        <path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6" />
+        {/* Pin de destino (Lucide `map-pin`): la curva en «S» que había acá se
+            confundía con el logo, que ahora también es una «S». */}
+        <path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z" />
+        <circle cx="12" cy="11" r="2.2" />
       </>
     ),
   },

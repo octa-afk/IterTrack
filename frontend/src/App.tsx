@@ -10,6 +10,7 @@ import TripsPage from './pages/TripsPage';
 import MobileMapPage from './mobile/MobileMapPage';
 import MobileFleetPage from './mobile/MobileFleetPage';
 import MobileTripsPage from './mobile/MobileTripsPage';
+import { useAtajoLogo } from './lib/logoVariante';
 
 /*
  * Rutas espejo de los handlers de FastAPI (`source/main.py`): cada una
@@ -27,6 +28,7 @@ const MOBILE_DEVICE = '(hover: none) and (pointer: coarse)';
 
 export default function App() {
   const mobile = useMediaQuery(MOBILE_DEVICE);
+  useAtajoLogo();
 
   return (
     <Routes>
