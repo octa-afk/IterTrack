@@ -330,44 +330,56 @@ export default function TripsPage() {
           <form className="trip-form" onSubmit={enviar}>
             <div className="field">
               <span>Dador de carga</span>
-              {creandoDador || !chargers.length ? (
-                <div className="inline-add">
-                  <input
-                    value={nuevoDador}
-                    onChange={(e) => setNuevoDador(e.target.value)}
-                    placeholder="Colchones Sur"
-                    aria-label="Nombre del dador de carga"
-                    required
-                    minLength={2}
-                  />
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={agregarDador}
-                    disabled={nuevoDador.trim().length < 2}
-                  >
-                    Agregar
-                  </button>
-                </div>
-              ) : (
-                <div className="inline-add">
+              <div className="inline-add">
+                {creandoDador || !chargers.length ? (
+                  <>
+                    <input
+                      value={nuevoDador}
+                      onChange={(e) => setNuevoDador(e.target.value)}
+                      placeholder="Colchones Sur"
+                      aria-label="Nombre del dador de carga"
+                      required
+                      minLength={2}
+                      autoFocus={creandoDador}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary btn-mas btn-ok"
+                      onClick={agregarDador}
+                      disabled={nuevoDador.trim().length < 2}
+                      title="Guardar dador de carga"
+                      aria-label="Guardar dador de carga"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                    </button>
+                  </>
+                ) : (
                   <Select
                     value={chargerSeleccionado}
                     onChange={setChargerId}
                     label="Dador de carga"
                     opciones={chargers.map((c) => ({ value: String(c.id), label: c.name }))}
                   />
+                )}
+                {chargers.length > 0 && (
                   <button
                     type="button"
-                    className="btn-secondary"
-                    title="Agregar dador de carga"
-                    aria-label="Agregar dador de carga"
-                    onClick={() => setCreandoDador(true)}
+                    className={creandoDador ? 'btn-secondary btn-mas is-x' : 'btn-secondary btn-mas'}
+                    title={creandoDador ? 'Cancelar' : 'Agregar dador de carga'}
+                    aria-label={creandoDador ? 'Cancelar alta de dador de carga' : 'Agregar dador de carga'}
+                    onClick={() => {
+                      setCreandoDador((v) => !v);
+                      setNuevoDador('');
+                    }}
                   >
-                    +
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             <div className="field">

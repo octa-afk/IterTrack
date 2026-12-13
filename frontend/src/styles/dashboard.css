@@ -517,19 +517,22 @@
   @keyframes dest-giro{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.dest-busca{animation-duration:2s}}
   .dest-lista{
-    position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;
-    max-height:240px;overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:12px;
-    box-shadow:0 12px 32px rgba(25,45,95,.2);
+    position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:6px;list-style:none;
+    max-height:240px;overflow-y:auto;box-sizing:border-box;border-radius:14px;
+    background:var(--glass-thick);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 36px rgba(11,27,63,.22),0 2px 6px rgba(11,27,63,.08);
   }
+  @media (prefers-reduced-transparency:reduce){.dest-lista{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
   .dest-lista li{
-    display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;
+    display:flex;flex-direction:column;gap:1px;padding:8px 12px;border-radius:10px;
     font-size:12.5px;line-height:1.3;color:var(--ink);cursor:pointer;
   }
   .dest-lista li b{font-weight:700}
   .dest-main{font-weight:400}
   .dest-sub{font-size:11.5px;color:var(--muted)}
   /* La fila activa sólo se pone gris: la negrita queda para lo que coincide. */
-  .dest-lista li[aria-selected='true']{background:rgba(31,42,61,.08)}
+  /* Fila activa: la misma que la de los selectores (`.sel-op[data-activa]`). */
+  .dest-lista li[aria-selected='true']{background:#dfe8fd;color:#2a52c4}
   .trip-link:hover{background:rgba(90,126,230,.14)}
   .trip-link:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
   .trip-form{display:flex;flex-direction:column;gap:10px}
@@ -741,6 +744,26 @@
   background:transparent;color:#0b1733;font:500 14px Poppins,system-ui,sans-serif;
 }
 .form-card .btn-secondary:hover{background:rgba(11,23,51,.05)}
+/* «+» de agregar dador: ícono vectorial centrado (el glifo de texto queda corrido). */
+.form-card .btn-secondary.btn-mas{display:grid;place-items:center;width:46px;padding:0}
+.form-card .btn-mas svg{
+  display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
+  transition:transform .22s cubic-bezier(.2,0,0,1);
+}
+/* Al crear un dador el «+» gira 45° y queda como «×»: tocarlo vuelve a la lista. */
+.form-card .btn-mas.is-x svg{transform:rotate(45deg)}
+/* Neutros en reposo; sólo se tiñen (texto, borde y relleno) al pasar el mouse o con el foco.
+   «×» cancela: `status-alert` (#c22b26). Tilde guarda: `status-ok` (#0c7b6c, el verde de `StateIcon`). */
+.form-card .btn-secondary.btn-mas.is-x:hover,.form-card .btn-secondary.btn-mas.is-x:focus-visible{
+  color:#c22b26;border-color:rgba(194,43,38,.4);background:rgba(194,43,38,.1);
+}
+.form-card .btn-secondary.btn-mas.is-x:focus-visible{outline:2.3px solid #c22b26;outline-offset:2px}
+.form-card .btn-secondary.btn-ok:hover:not(:disabled),.form-card .btn-secondary.btn-ok:focus-visible{
+  color:#0c7b6c;border-color:rgba(12,123,108,.4);background:rgba(12,123,108,.1);
+}
+.form-card .btn-secondary.btn-ok:focus-visible{outline:2.3px solid #0c7b6c;outline-offset:2px}
+.form-card .btn-secondary.btn-mas,.form-card .btn-secondary.btn-ok{transition:color .18s,background-color .18s,border-color .18s}
+@media (prefers-reduced-motion:reduce){.form-card .btn-mas svg{transition:none}}
 /* Acción principal: el único relleno azul del formulario. */
 .form-card .btn-primary{
   width:100%;height:48px;border:0;border-radius:14px;background:#2a52c4;color:#fff;
