@@ -104,6 +104,10 @@ function crearSeguimiento(truckId: number): Seguimiento {
       sinRuta = false;
       hayQuePedir = true;
       reintentarEn = 0;
+      /* Las paradas ya están: se publican ahora y no después de la ruta. Pedirla al
+         proveedor de ruteo es lo lento (puede tardar segundos) y el panel del camión
+         no tiene por qué esperarla para mostrar el viaje. */
+      publicar({ cargado: true, viaje, ruta: null, sinRuta: false });
     }
 
     /* La ruta apunta a la primera parada pendiente, como el backend. */
