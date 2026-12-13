@@ -55,8 +55,8 @@ def test_selected_pin_label_is_deep_blue_with_white_text():
 
 
 @requires_build
-def test_stop_pins_are_neutral_and_only_the_target_pulses():
-    """Las paradas del viaje son negras; el destino se distingue por el halo.
+def test_stop_pins_share_one_style_and_only_the_target_pulses():
+    """Todas las paradas comparten el azul de la ruta; el destino lleva el halo.
 
     El color de las paradas competía con la ruta azul: se retiró el rojo de las
     pendientes y el gris de las entregadas (queda sólo la opacidad). La parada a
@@ -65,7 +65,8 @@ def test_stop_pins_are_neutral_and_only_the_target_pulses():
     """
     text = built_css()
     pin = re.search(r"\.stop-pin\{([^}]*)\}", text)
-    assert pin and "background:#1f2a3d" in pin.group(1)
+    assert pin and "background:#2a52c4" in pin.group(1)
+    assert "border:3px solid #1b3a99" in pin.group(1)
     assert not re.search(r"\.stop-pin\.pending\{", text)
     assert "stop-halo" in text
     # El minificador reescribe `::after` como `:after` y reordena las
@@ -79,8 +80,8 @@ def test_stop_pins_are_neutral_and_only_the_target_pulses():
 @requires_build
 def test_dashboard_glass_layer():
     text = built_css()
-    assert "--g-bg:#173674b8" in text  # rgba(23,54,116,.72)
-    assert "--g-bg:#ffffffe6" in text  # rgba(255,255,255,.90)
+    assert "--g-bg:#173674c4" in text  # rgba(23,54,116,.77)
+    assert "--g-bg:#fffffff2" in text  # rgba(255,255,255,.95)
     assert ".content,.grid,.grid>.col:first-child,.mapcard{display:contents}" in text
     assert re.search(r"\.mapbox\{[^}]*position:absolute[^}]*inset:0", text)
     # El estilo heredado de `data-mobile-view` ya no existe: el shell móvil

@@ -3,7 +3,7 @@ import truckWebp from '../assets/truck.webp';
 import type { TruckState } from './trucks';
 
 /*
- * Marcador del camión con imagen WebP recortada (72x140, sin márgenes).
+ * Marcador del camión con imagen WebP recortada (90x186, sin márgenes).
  * Se importa como asset para que Vite la emita en /assets, la única ruta de
  * archivos que sirve FastAPI en producción.
  * Gira con el rumbo del camión vía la variable CSS --heading;
