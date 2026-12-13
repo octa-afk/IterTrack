@@ -8,6 +8,7 @@ import './styles/mobile.css';
 import './styles/auth.css';
 import './styles/login.css';
 import './styles/datetime.css';
+import './styles/fleet.css';
 import './styles/scroll.css';
 
 createRoot(document.getElementById('root')!).render(

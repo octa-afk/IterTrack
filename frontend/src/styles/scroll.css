@@ -17,23 +17,23 @@
 @media (hover: hover) and (pointer: fine) {
   .listcard ul::-webkit-scrollbar, .fleet-wrap::-webkit-scrollbar, .trips-wrap::-webkit-scrollbar,
   .dest-lista::-webkit-scrollbar, .sel-menu::-webkit-scrollbar, .row-menu::-webkit-scrollbar,
-  .detailcard::-webkit-scrollbar, .dtp-pop::-webkit-scrollbar, .dtp-list::-webkit-scrollbar {
+  .detailcard::-webkit-scrollbar, .unit-body::-webkit-scrollbar, .dtp-pop::-webkit-scrollbar, .dtp-list::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   .listcard ul::-webkit-scrollbar-track, .fleet-wrap::-webkit-scrollbar-track, .trips-wrap::-webkit-scrollbar-track,
   .dest-lista::-webkit-scrollbar-track, .sel-menu::-webkit-scrollbar-track, .row-menu::-webkit-scrollbar-track,
-  .detailcard::-webkit-scrollbar-track, .dtp-pop::-webkit-scrollbar-track, .dtp-list::-webkit-scrollbar-track {
+  .detailcard::-webkit-scrollbar-track, .unit-body::-webkit-scrollbar-track, .dtp-pop::-webkit-scrollbar-track, .dtp-list::-webkit-scrollbar-track {
     background: transparent;
   }
   .listcard ul::-webkit-scrollbar-button, .fleet-wrap::-webkit-scrollbar-button, .trips-wrap::-webkit-scrollbar-button,
   .dest-lista::-webkit-scrollbar-button, .sel-menu::-webkit-scrollbar-button, .row-menu::-webkit-scrollbar-button,
-  .detailcard::-webkit-scrollbar-button, .dtp-pop::-webkit-scrollbar-button, .dtp-list::-webkit-scrollbar-button {
+  .detailcard::-webkit-scrollbar-button, .unit-body::-webkit-scrollbar-button, .dtp-pop::-webkit-scrollbar-button, .dtp-list::-webkit-scrollbar-button {
     display: none;
   }
   .listcard ul::-webkit-scrollbar-thumb, .fleet-wrap::-webkit-scrollbar-thumb, .trips-wrap::-webkit-scrollbar-thumb,
   .dest-lista::-webkit-scrollbar-thumb, .sel-menu::-webkit-scrollbar-thumb, .row-menu::-webkit-scrollbar-thumb,
-  .detailcard::-webkit-scrollbar-thumb, .dtp-pop::-webkit-scrollbar-thumb, .dtp-list::-webkit-scrollbar-thumb {
+  .detailcard::-webkit-scrollbar-thumb, .unit-body::-webkit-scrollbar-thumb, .dtp-pop::-webkit-scrollbar-thumb, .dtp-list::-webkit-scrollbar-thumb {
     background: var(--scroll-thumb);
     border: 2px solid transparent;
     border-radius: 999px;
@@ -41,10 +41,10 @@
   }
   .listcard ul:hover::-webkit-scrollbar-thumb, .fleet-wrap:hover::-webkit-scrollbar-thumb, .trips-wrap:hover::-webkit-scrollbar-thumb,
   .dest-lista:hover::-webkit-scrollbar-thumb, .sel-menu:hover::-webkit-scrollbar-thumb, .row-menu:hover::-webkit-scrollbar-thumb,
-  .detailcard:hover::-webkit-scrollbar-thumb, .dtp-pop:hover::-webkit-scrollbar-thumb, .dtp-list:hover::-webkit-scrollbar-thumb,
+  .detailcard:hover::-webkit-scrollbar-thumb, .unit-body:hover::-webkit-scrollbar-thumb, .dtp-pop:hover::-webkit-scrollbar-thumb, .dtp-list:hover::-webkit-scrollbar-thumb,
   .listcard ul:active::-webkit-scrollbar-thumb, .fleet-wrap:active::-webkit-scrollbar-thumb, .trips-wrap:active::-webkit-scrollbar-thumb,
   .dest-lista:active::-webkit-scrollbar-thumb, .sel-menu:active::-webkit-scrollbar-thumb, .row-menu:active::-webkit-scrollbar-thumb,
-  .detailcard:active::-webkit-scrollbar-thumb, .dtp-pop:active::-webkit-scrollbar-thumb, .dtp-list:active::-webkit-scrollbar-thumb {
+  .detailcard:active::-webkit-scrollbar-thumb, .unit-body:active::-webkit-scrollbar-thumb, .dtp-pop:active::-webkit-scrollbar-thumb, .dtp-list:active::-webkit-scrollbar-thumb {
     background: var(--scroll-thumb-on);
     background-clip: border-box;
     border-width: 0;
@@ -52,12 +52,12 @@
 
   @supports not selector(::-webkit-scrollbar) {
     .listcard ul, .fleet-wrap, .trips-wrap, .dest-lista, .sel-menu, .row-menu,
-    .detailcard, .dtp-pop, .dtp-list {
+    .detailcard, .unit-body, .dtp-pop, .dtp-list {
       scrollbar-width: thin;
       scrollbar-color: var(--scroll-thumb) transparent;
     }
     .listcard ul:hover, .fleet-wrap:hover, .trips-wrap:hover, .dest-lista:hover, .sel-menu:hover,
-    .row-menu:hover, .detailcard:hover, .dtp-pop:hover, .dtp-list:hover {
+    .row-menu:hover, .detailcard:hover, .unit-body:hover, .dtp-pop:hover, .dtp-list:hover {
       scrollbar-color: var(--scroll-thumb-on) transparent;
     }
   }

@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
-import { TruckDetail } from '../components/TruckDetail';
+import { UnitPanel } from '../components/UnitPanel';
 import { FleetSearch } from '../components/FleetSearch';
 import { StateIcon } from '../components/StateIcon';
 
@@ -31,6 +32,16 @@ export default function FleetPage() {
   const navigate = useNavigate();
   const { trucks, visibleTrucks, selectedId, filters, select, setFilter } = useDashboard();
 
+  const conteo = useMemo(() => {
+    const c = { move: 0, idle: 0, stop: 0 };
+    for (const t of trucks) {
+      if (t.status === 'move') c.move += 1;
+      else if (t.status === 'idle') c.idle += 1;
+      else if (t.status === 'stop') c.stop += 1;
+    }
+    return c;
+  }, [trucks]);
+
   const ordenar = (key: SortKey) => {
     if (filters.sort === key) {
       setFilter({ dir: filters.dir === 'asc' ? 'desc' : 'asc' });
@@ -45,8 +56,9 @@ export default function FleetPage() {
   };
 
   return (
-    <div className="section-page">
-      <div className="card fleetcard">
+    <div className="section-page solo">
+      <div className="card fleet-split">
+      <div className="fleetcard">
         <div className="card-h">
           <h3>Camiones</h3>
           <span className="tag">
@@ -54,19 +66,39 @@ export default function FleetPage() {
           </span>
         </div>
 
-        <FleetSearch />
-
-        <div className="chips">
+        <div className="kpis">
           {CHIP_OPTIONS.map((opt) => (
             <button
               key={opt.value}
-              className="chip"
+              type="button"
+              className="kpi"
+              data-k={opt.value}
               aria-pressed={filters.status === opt.value}
               onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
             >
-              {opt.label}
+              <span className="kpi-l">
+                <i className="kpi-dot" aria-hidden="true" />
+                {opt.label === 'Todos' ? 'Todos' : opt.label}
+              </span>
+              <b>{opt.value === 'all' ? trucks.length : conteo[opt.value]}</b>
             </button>
           ))}
+        </div>
+
+        <div className="fleet-bar">
+          <FleetSearch />
+          <div className="seg" role="group" aria-label="Filtrar por estado">
+            {CHIP_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={filters.status === opt.value}
+                onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="fleet-wrap">
@@ -154,8 +186,7 @@ export default function FleetPage() {
         </div>
       </div>
 
-      <div className="col">
-        <TruckDetail />
+      <UnitPanel />
       </div>
     </div>
   );
