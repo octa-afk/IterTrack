@@ -6,7 +6,8 @@ rechazado, progreso automático del viaje, flota en vivo). El motivo del cambio 
 hardware es evitar homologar un equipo propio ante ENACOM: el FMC125 llega
 certificado, y apuntarlo a nuestro servidor es configuración, no modificación.
 
-Estado: **diseño, sin implementar.** Rama sugerida `feat/teltonika-gateway`.
+Estado: **implementado (T1 a T6); T7 parcial, falta la prueba con el equipo real.**
+Rama: `feat/teltonika-gateway`.
 Test runner: `make test` (pytest, SQLite en memoria).
 
 ## Contexto
