@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from source.gateway.codec import (
     CODEC_8E,
@@ -305,3 +305,171 @@ def test_paquete_mas_grande_que_el_limite_se_corta(db_session, test_truck, run):
         return closed
 
     assert run(scenario, max_packet_bytes=1024) is True
+
+
+# --- Casos de borde: S3, S5, S7, S8b, S9 ---------------------------------------
+
+
+async def _saludar(port: int):
+    reader, writer = await _connect(port)
+    writer.write(_greeting())
+    assert await reader.readexactly(1) == IMEI_ACCEPT
+    return reader, writer
+
+
+def test_falla_de_base_cierra_sin_ack_y_hace_rollback(db_session, test_truck, run, monkeypatch):
+    """S7: si la base falla no hay ACK (el equipo reenvía) y la sesión se revierte.
+
+    Se verifica el `rollback` y no el contenido de la tabla: `ingest_points` usa
+    SAVEPOINT y `pysqlite` no los revierte como Postgres, así que en SQLite el
+    punto sobreviviría aunque el gateway haga lo correcto.
+    """
+    import source.gateway.server as server_module
+
+    def ingesta_que_falla(db, device, batch_id, raw_points):
+        raise RuntimeError("la base se cayó")
+
+    rollbacks: list[int] = []
+    real_rollback = Session.rollback
+
+    def contar_rollback(self):
+        rollbacks.append(1)
+        return real_rollback(self)
+
+    monkeypatch.setattr(server_module, "ingest_points", ingesta_que_falla)
+    monkeypatch.setattr(Session, "rollback", contar_rollback)
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _saludar(port)
+        writer.write(_encode([_record(timestamp_ms=_now_ms())]))
+        rest = await asyncio.wait_for(reader.read(), 2)
+        writer.close()
+        return rest
+
+    assert run(scenario) == b""  # cierra sin mandar el ACK
+    assert rollbacks, "la sesión de la conexión no se revirtió"
+
+
+def test_limite_total_de_conexiones(db_session, test_truck, run):
+    """S9: aunque cada IP esté dentro de su cupo, el total también tiene techo."""
+
+    async def scenario(port):
+        _, first = await _connect(port)
+        await asyncio.sleep(0.05)
+        reader, second = await _connect(port)
+        closed = await _closed(reader)
+        first.close()
+        second.close()
+        return closed
+
+    assert run(scenario, max_connections=1, max_connections_per_ip=20) is True
+
+
+def test_keepalive_ff_entre_paquetes_se_ignora(db_session, test_truck, run):
+    """S8b: el latido 0xFF también puede llegar con la sesión ya abierta."""
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _saludar(port)
+        writer.write(_encode([_record(timestamp_ms=_now_ms(1))]))
+        first = await reader.readexactly(4)
+        writer.write(b"\xff" + _encode([_record(timestamp_ms=_now_ms(2))]))
+        second = await reader.readexactly(4)
+        writer.close()
+        return first, second
+
+    assert run(scenario) == (struct.pack(">I", 1), struct.pack(">I", 1))
+    assert _count(db_session, IngestedPoint) == 2
+
+
+def test_punto_sin_asignacion_se_rechaza_y_se_confirma(db_session, test_truck, run):
+    """S5/S7: un punto anterior a la asignación es `no_assignment` y igual se confirma."""
+    _teltonika_device(db_session, test_truck)
+    antes_de_asignar = _record(timestamp_ms=1_700_000_000_123)
+
+    async def scenario(port):
+        reader, writer = await _saludar(port)
+        writer.write(_encode([antes_de_asignar]))
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario) == struct.pack(">I", 1)
+    assert _count(db_session, IngestedPoint) == 0
+    assert db_session.query(RejectedIngestPoint).one().reason == "no_assignment"
+    assert db_session.query(Alert).one().problem_type == "no_assignment"
+
+
+@pytest.mark.parametrize(
+    "timestamp_ms",
+    [_now_ms(3600), 0],
+    ids=["en el futuro", "1970 (reloj sin sincronizar)"],
+)
+def test_timestamp_inverosimil_no_entra_a_la_flota(db_session, test_truck, run, timestamp_ms):
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _saludar(port)
+        writer.write(_encode([_record(timestamp_ms=timestamp_ms)]))
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario) == struct.pack(">I", 1)
+    assert _count(db_session, IngestedPoint) == 0
+    assert _count(db_session, RejectedIngestPoint) == 1
+
+
+def test_rechazo_reenviado_no_se_duplica(db_session, test_truck, run):
+    """Un paquete sin fix reenviado tras perder el ACK deja un solo rechazo."""
+    _teltonika_device(db_session, test_truck)
+    sin_fix = _record(timestamp_ms=_now_ms(), satellites=0, latitude=0.0, longitude=0.0)
+    frame = _encode([sin_fix])
+
+    async def scenario(port):
+        reader, writer = await _saludar(port)
+        acks = []
+        for _ in range(2):
+            writer.write(frame)
+            acks.append(await reader.readexactly(4))
+        writer.close()
+        return acks
+
+    assert run(scenario) == [struct.pack(">I", 1)] * 2
+    assert _count(db_session, RejectedIngestPoint) == 1
+
+
+def test_equipo_revocado_a_mitad_de_conexion_se_corta_sin_ack(db_session, test_truck, run):
+    from source.models.device import Device
+    from source.services.devices import revoke_device
+
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _saludar(port)
+        revoke_device(db_session, db_session.query(Device).one().id)
+        db_session.commit()
+        writer.write(_encode([_record(timestamp_ms=_now_ms())]))
+        rest = await asyncio.wait_for(reader.read(), 2)
+        writer.close()
+        return rest
+
+    assert run(scenario) == b""
+    assert _count(db_session, IngestedPoint) == 0
+
+
+def test_paquete_con_cero_registros_se_confirma_con_ack_cero(db_session, test_truck, run):
+    from source.gateway.codec import frame_packet
+
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _saludar(port)
+        writer.write(frame_packet(bytes([8, 0, 0])))  # codec 8, N=0, N=0
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario) == struct.pack(">I", 0)
+    assert _count(db_session, IngestedPoint) == 0
