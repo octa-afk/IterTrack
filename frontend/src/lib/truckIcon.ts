@@ -16,8 +16,8 @@ import type { TruckState } from './trucks';
  */
 type IconTruck = Pick<TruckState, 'status' | 'heading' | 'plate' | 'active'>;
 
-const ICON_WIDTH = 32;
-const ICON_HEIGHT = 62;
+const ICON_WIDTH = 23;
+const ICON_HEIGHT = 45;
 
 export interface TruckPin {
   icon: L.DivIcon;

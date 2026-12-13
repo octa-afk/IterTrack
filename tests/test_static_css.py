@@ -26,15 +26,15 @@ def built_css() -> str:
 @requires_build
 def test_pin_geometry_and_heading_rotation():
     text = built_css()
-    assert re.search(r"\.pin\{[^}]*width:32px[^}]*height:62px", text)
-    assert re.search(r"\.pin \.truck-img\{[^}]*width:32px[^}]*height:62px", text)
+    assert re.search(r"\.pin\{[^}]*width:23px[^}]*height:45px", text)
+    assert re.search(r"\.pin \.truck-img\{[^}]*width:23px[^}]*height:45px", text)
     assert ".pin .lbl" in text
     assert ".pin.sel .truck-img" in text
     assert "rotate(var(--heading,0deg))" in text
     # El marcador se achica al alejar el zoom; el JS publica --pin-scale y el
     # CSS lo compone con el rumbo (y la etiqueta sigue el tamaño escalado).
     assert "scale(var(--pin-scale,1))" in text
-    assert re.search(r"\.pin \.lbl\{top:calc\(50% \+ 31px \* var\(--pin-scale,1\)", text)
+    assert re.search(r"\.pin \.lbl\{top:calc\(50% \+ 23px \* var\(--pin-scale,1\)", text)
 
 
 @requires_build

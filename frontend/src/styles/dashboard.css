@@ -53,10 +53,10 @@
   .mapbox,#map,.leaflet-container,.maplibregl-canvas{background:var(--map-bg,#f4f6fb)}
   .map-style-loading::before{content:'';position:absolute;inset:0;z-index:500;background:var(--map-bg,#f4f6fb);pointer-events:none}
   .leaflet-container{font-family:Poppins,sans-serif}
-  .pin{width:32px;height:62px;position:relative}
-  .pin .truck-img{display:block;width:32px;height:62px;transform:rotate(var(--heading,0deg)) scale(var(--pin-scale,1));transition:transform .2s,filter .2s}
+  .pin{width:23px;height:45px;position:relative}
+  .pin .truck-img{display:block;width:23px;height:45px;transform:rotate(var(--heading,0deg)) scale(var(--pin-scale,1));transition:transform .2s,filter .2s}
   .pin.sel .truck-img{transform:rotate(var(--heading,0deg)) scale(calc(var(--pin-scale,1) * 1.15));filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-  .pin .lbl{display:none;position:absolute;top:calc(50% + 31px * var(--pin-scale,1) + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--g-solid);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:500;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .pin .lbl{display:none;position:absolute;top:calc(50% + 23px * var(--pin-scale,1) + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--g-solid);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:500;box-shadow:0 1px 4px rgba(0,0,0,.2)}
   .pin.sel .lbl{display:block;background:var(--blue-deep);border-color:var(--blue-deep);color:#fff;font-weight:600}
 
   /* Resumen de la ruta del viaje abierto: ahora vive en el panel del camión. */
