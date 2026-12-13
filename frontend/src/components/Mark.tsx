@@ -1,32 +1,39 @@
+import bloqueIsotipo from '../assets/brand/bloque/isotipo.svg';
+import curvaIsotipo from '../assets/brand/curva/isotipo.svg';
+import curvaCompacto from '../assets/brand/curva/isotipo-compacto.svg';
+import { useLogoVariante } from '../lib/logoVariante';
+
 /*
- * Isotipo «Perímetro» de IterTrack, sin fondo, compartido por el lateral, la
- * pastilla del mapa, el menú móvil y el registro. Los colores son los de fondos
- * claros; sobre fondos oscuros se cambian con las variables `--mark-*`.
+ * Isotipo de IterTrack, sin fondo y a una tinta (archivos del design system).
+ * Hay dos variantes que se alternan con Ctrl + . y su color cambia con
+ * Ctrl + , (ver `lib/logoVariante.ts`): `bloque` y `curva` (la «S»). Lo
+ * comparten el lateral, la pastilla del mapa, el menú móvil y el registro.
+ *
+ * Se dibuja como máscara CSS pintada con `--logo-color`, para poder cambiar el
+ * color sin otro archivo. `blanco` va sobre fondos oscuros (el panel de marca
+ * del registro) y `compacto` por debajo de 32 px, donde el trazo de la curva
+ * completa se pierde; el bloque no tiene versión compacta. El tamaño lo fija
+ * el CSS de cada lugar; `data-logo` deja ajustar la escala de cada variante
+ * (la curva trae margen interno y el bloque no).
  */
-export function Mark({ decorative = false }: { decorative?: boolean }) {
+export function Mark({
+  decorative = false,
+  blanco = false,
+  compacto = false,
+}: {
+  decorative?: boolean;
+  blanco?: boolean;
+  compacto?: boolean;
+}) {
+  const variante = useLogoVariante();
+  const src = variante === 'bloque' ? bloqueIsotipo : compacto ? curvaCompacto : curvaIsotipo;
   return (
-    <svg
+    <span
       className="mark"
-      viewBox="12 12 176 176"
-      {...(decorative
-        ? { 'aria-hidden': true }
-        : { role: 'img', 'aria-label': 'IterTrack' })}
-    >
-      <circle cx="100" cy="100" r="19" style={{ fill: 'var(--mark-center, #0b1b3f)' }} />
-      <circle
-        cx="100"
-        cy="100"
-        r="43"
-        strokeWidth="13"
-        style={{ fill: 'none', stroke: 'var(--mark-inner, #2a52c4)' }}
-      />
-      <path
-        d="M115.39 172.38A74 74 0 1 1 172.38 115.39"
-        strokeWidth="13"
-        strokeLinecap="round"
-        style={{ fill: 'none', stroke: 'var(--mark-outer, #6a8cee)' }}
-      />
-      <circle cx="152.33" cy="152.33" r="15" style={{ fill: 'var(--mark-signal, #0f9c88)' }} />
-    </svg>
+      data-logo={variante}
+      data-tono={blanco ? 'blanco' : undefined}
+      style={{ ['--logo-src' as string]: `url("${src}")` }}
+      {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': 'IterTrack' })}
+    />
   );
 }

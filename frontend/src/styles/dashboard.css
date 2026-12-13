@@ -53,10 +53,10 @@
   .mapbox,#map,.leaflet-container,.maplibregl-canvas{background:var(--map-bg,#f4f6fb)}
   .map-style-loading::before{content:'';position:absolute;inset:0;z-index:500;background:var(--map-bg,#f4f6fb);pointer-events:none}
   .leaflet-container{font-family:Poppins,sans-serif}
-  .pin{width:32px;height:62px;position:relative}
-  .pin .truck-img{display:block;width:32px;height:62px;transform:rotate(var(--heading,0deg)) scale(var(--pin-scale,1));transition:transform .2s,filter .2s}
-  .pin.sel .truck-img{transform:rotate(var(--heading,0deg)) scale(calc(var(--pin-scale,1) * 1.15));filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-  .pin .lbl{display:none;position:absolute;top:calc(50% + 31px * var(--pin-scale,1) + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--g-solid);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:500;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .pin{width:23px;height:45px;position:relative}
+  .pin .truck-img{display:block;width:23px;height:45px;transform:rotate(var(--heading,0deg)) scale(var(--pin-scale,1));transition:transform .2s,filter .2s}
+  .pin.sel .truck-img{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+  .pin .lbl{display:none;position:absolute;top:calc(50% + 23px * var(--pin-scale,1) + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--g-solid);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:500;box-shadow:0 1px 4px rgba(0,0,0,.2)}
   .pin.sel .lbl{display:block;background:var(--blue-deep);border-color:var(--blue-deep);color:#fff;font-weight:600}
 
   /* Resumen de la ruta del viaje abierto: ahora vive en el panel del camión. */
@@ -74,10 +74,10 @@
   select{width:100%;padding:8.1px 9.2px;border:1px solid var(--line);border-radius:9.2px;background:#fff;font:inherit;font-size:13px;color:var(--ink)}
   .count{font-size:13px;color:var(--muted);margin-bottom:6.9px}
   ul{list-style:none;padding:0;overflow:auto;flex:1;border-top:1px solid var(--line)}
-  li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:12px 1fr auto;gap:1px 12px;align-items:center;width:100%;padding:12px 18px;border-bottom:1px solid var(--line);cursor:pointer}
+  li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:18px 1fr auto;gap:1px 12px;align-items:center;width:100%;padding:12px 18px;border-bottom:1px solid var(--line);cursor:pointer}
   li button:hover{background:#f7f8f6}
   li.sel button{background:var(--green-xl);box-shadow:inset 3.5px 0 0 var(--green)}
-  .dot{width:12px;height:12px;border-radius:50%;grid-row:span 2}
+  li button .st-ico{grid-column:1;grid-row:1 / span 2}
   .nm{font-weight:600;font-size:14px}
   .sb{font-size:12px;color:var(--muted);grid-column:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sp{font-weight:600;font-size:15px;text-align:right;color:var(--green)}
@@ -90,6 +90,7 @@
   .dc-h{display:flex;align-items:center;gap:9px;margin-bottom:11px;min-width:0}
   .dc-h b{font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap}
   .dc-h span{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dc-h .dc-estado{display:inline-flex;align-items:center;gap:6px;min-width:0;color:var(--ink)}
   .dc-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:stretch;min-width:0}
   .dc-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
   .dc-tile{background:var(--g-fill,#eef1f6);border-radius:12px;padding:8px 12px;min-width:0}
@@ -194,7 +195,7 @@
 
   /* ===== Logo IterTrack ===== */
   .logo{gap:13px;font-size:21px;letter-spacing:.2px}
-  .logo svg.mark{width:37px;height:37px;fill:none;stroke:none;flex:none}
+  .logo .mark{width:34px;height:34px;flex:none;display:block}
 
   /* ===== Selección plana (sin bordes de color, sin halos) ===== */
   nav{padding:0 14px;gap:2.3px}
@@ -246,12 +247,15 @@
      in the project markup and scripts below. Dimensions retain the C1 15%
      scale used by this page (example --rp/--lx: 360/236 -> 414/271). */
   :root{
-    --g-bg:rgba(23,54,116,.72);--g-solid:rgba(23,54,116,.97);
+    --g-bg:rgba(23,54,116,.77);--g-solid:rgba(23,54,116,.97);
     --g-bd:rgba(255,255,255,.32);--g-hi:inset 0 1px 0 rgba(255,255,255,.28);
     --g-sh:0 12px 39px rgba(25,45,95,.22);--g-fill:rgba(255,255,255,.13);
     --g-fill2:rgba(255,255,255,.2);--g-on:rgba(255,255,255,.18);
     --ink:#f8fbff;--muted:#d4e1f5;--line:rgba(255,255,255,.23);
-    --ac:#5a7ee6;--blur:blur(28px) saturate(180%);--rp:352px;--lx:271px;
+    --ac:#5a7ee6;--blur:blur(28px) saturate(180%);--rp:352px;--lx:251px;
+    /* Esquina del botón que oculta y muestra el lateral: es la misma abierto o
+     * plegado, así no salta. La pastilla del mapa se alinea con --nav-y. */
+    --nav-x:32px;--nav-y:36px;
     /* Aire entre los paneles flotantes y el borde de la app. Deja ver el
      * cartel de atribución del mapa (Leaflet a la izquierda, OpenFreeMap y
      * OpenStreetMap a la derecha), que vive pegado al borde inferior. */
@@ -264,12 +268,12 @@
     background:var(--g-bg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
     border:1px solid var(--g-bd);box-shadow:var(--g-hi),var(--g-sh)
   }
-  .side{position:absolute;z-index:5;left:16px;top:16px;bottom:16px;width:235px;border-radius:30px;padding:0;transition:width .3s ease,opacity .2s ease}
+  .side{position:absolute;z-index:5;left:0;top:0;bottom:0;width:235px;border-radius:0;padding:0;transition:width .3s ease,opacity .2s ease}
   .side nav a{color:rgba(255,255,255,.9)}
   .side nav a.on{color:#fff}
   .side nav a:hover{background:rgba(255,255,255,.12)}
   .side .logout{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff}
-  .side-in{width:100%;height:100%;padding:40px 0 23px}
+  .side-in{width:233px;height:100%;padding:calc(var(--nav-y) - 17px) 0 23px}
   .logo{margin-bottom:39px}
   .top{position:absolute;z-index:5;left:var(--lx);right:16px;top:16px;height:64px;padding:0 10px 0 9px;border-radius:32px;transition:left .3s ease}
   .search{background:var(--g-fill);box-shadow:none;height:44px}
@@ -277,13 +281,13 @@
   .pill{background:none;padding:0;height:auto;color:var(--ink)}
   .pill .al{background:var(--g-fill2);color:var(--ink)} .pill .bell{fill:var(--ink)}
   .avatar{background:var(--ac);color:#fff}
-  .mapcard .card-h{position:absolute;z-index:5;left:var(--lx);top:16px;margin:0;padding:6px 7px 6px 16px;border-radius:1149px;gap:12px;transition:left .3s ease}
+  .mapcard .card-h{position:absolute;z-index:5;left:var(--lx);top:var(--nav-y);height:44px;box-sizing:border-box;margin:0;padding:6px 7px 6px 16px;border-radius:1149px;gap:12px;transition:left .3s ease}
   .tag{background:var(--g-fill2);color:var(--ink);border-radius:1149px;padding:5px 13px}
   .grid>.col:last-child{position:absolute;z-index:5;right:16px;top:16px;bottom:var(--pb,39px);width:var(--rp);gap:14px}
   .card{border-radius:28px}
   .chip,select{background:var(--g-fill);border-color:transparent;color:var(--ink)}
   .seg{background:var(--g-fill)}.seg button[aria-pressed="true"]{background:var(--g-on);color:var(--ink)}
-  .leaflet-top.leaflet-left{left:var(--lx);top:66px;transition:left .3s ease}.leaflet-left .leaflet-control{margin-left:0}
+  .leaflet-top.leaflet-left{left:var(--lx);top:86px;transition:left .3s ease}.leaflet-left .leaflet-control{margin-left:0}
   .leaflet-bar,.leaflet-touch .leaflet-bar{border:1px solid var(--g-bd)!important;border-radius:18px;overflow:hidden}
   .leaflet-bar a{background:transparent;color:var(--ink);border-bottom:1px solid var(--g-bd);width:39px;height:39px;line-height:39px}
   .leaflet-bar a:hover{background:var(--g-fill)}
@@ -292,19 +296,35 @@
   .leaflet-control-attribution a{color:var(--green-d)}
   .app.nav-off .side{width:0;opacity:0;pointer-events:none;border:0}
   .app.nav-off{--lx:16px}
-  .app.nav-off .mapcard .card-h{left:calc(var(--lx) + 56px)}
+  .app.nav-off .mapcard .card-h{left:calc(var(--nav-x) + 54px)}
+  .app.nav-off .leaflet-top.leaflet-left{left:calc(var(--nav-x) + 1px)}
+  /* Camiones y Rutas dejan libre la columna del botón flotante. */
+  .app.nav-off .section-page{left:calc(var(--nav-x) + 58px)}
   .mobile-tabs{display:none}
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--g-bg:var(--g-solid)}}
   @media (prefers-reduced-transparency:reduce){:root{--g-bg:var(--g-solid);--blur:none}}
   /* Mobile surfaces follow the supplied glass treatment without changing desktop. */
   @media (prefers-reduced-motion:reduce){.side,.top,.mapcard .card-h,.section-page,.leaflet-top.leaflet-left,.leaflet-bottom.leaflet-right{transition:none!important}}
   :root{
-    --g-bg:rgba(255,255,255,.90);--g-solid:rgba(248,250,254,.97);
+    --g-bg:rgba(255,255,255,.95);--g-solid:rgba(248,250,254,.97);
     --g-bd:rgba(255,255,255,.78);--g-hi:inset 0 1px 0 rgba(255,255,255,.9);
     --g-sh:0 12px 39px rgba(25,45,95,.16);--g-fill:rgba(31,42,61,.06);
     --g-fill2:rgba(31,42,61,.11);--g-on:rgba(255,255,255,.95);
     --ink:#1f2a3d;--muted:#6b778c;--line:#e6eaf2;
+    /* Superficies: paneles grandes casi opacos; el cristal queda para lo
+     * pequeño que flota (controles) y para menús y calendario (denso). */
+    --panel-bg:rgba(255,255,255,.92);--glass-thin:rgba(255,255,255,.56);
+    --glass-thick:rgba(255,255,255,.9);--surface:#fff;--surface-line:rgba(11,23,51,.1);
   }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --panel-bg:rgba(16,30,62,.92);--glass-thin:rgba(16,27,52,.58);
+      --glass-thick:rgba(16,30,62,.9);--surface:#111a2e;--surface-line:rgba(255,255,255,.12);
+    }
+  }
+  :root{--g-bg:var(--panel-bg)}
+  /* Controles que flotan sobre el mapa: cristal fino, ícono en tinta. */
+  .mapcard .card-h,.leaflet-bar{background:var(--glass-thin);border-color:var(--g-bd)}
   .side nav a{color:#3b4862}
   .side nav a.on{color:var(--ink)}
   .side nav a:hover{background:rgba(31,42,61,.05)}
@@ -329,8 +349,7 @@
   .fleet-table tbody tr:hover{background:rgba(31,42,61,.04)}
   .fleet-table tbody tr.sel{background:rgba(90,126,230,.10)}
   .fleet-table .plate{font-weight:600}
-  .fleet-table .estado{display:inline-flex;align-items:center;gap:6.9px}
-  .fleet-table .dot{grid-row:auto;flex:none}
+  .fleet-table .estado{display:inline-flex;align-items:center;gap:6.9px;vertical-align:middle}
   .fleet-table .empty{cursor:default;text-align:center}
   .fleet-table .ir-mapa{
     width:30px;height:30px;border:0;border-radius:9px;display:grid;place-items:center;
@@ -361,9 +380,14 @@
      Un gradiente con manchas suaves le da material al `backdrop-filter` sin
      competir con el contenido: contrastes bajos y sin bordes duros. */
   .app.app-section{background:#dfe8f6}
+  /* El fondo es el mapa desenfocado (captura estática, ver `FondoMapa`): lo
+     desenfoca el `filter` de esta capa, no un `backdrop-filter`, así que no
+     suma costo al cristal de los paneles. `inset` negativo para que el borde
+     difuminado quede fuera de la app. */
+  .it-bg-map{position:absolute;inset:-24px;z-index:0;filter:blur(var(--map-blur,4px));pointer-events:none}
+  .it-bg-map img{display:block;width:100%;height:100%;object-fit:cover}
   /* Vidrio más translúcido sólo acá: contra el mapa ese ajuste no aplica. */
   .app.app-section{
-    --g-bg:rgba(255,255,255,.70);
     --g-bd:rgba(255,255,255,.66);
     --g-hi:inset 0 1px 0 rgba(255,255,255,.85);
   }
@@ -371,9 +395,9 @@
   /* ===== Panel de flota: tarjeta única, filtros y unidades como tarjetas ===== */
   .listcard{padding:16px 14px 14px}
   /* Panel de flota más translúcido (.90 → .65) para que resalte la fila elegida. */
-  .listcard{background:rgba(255,255,255,.65)}
+  .listcard{background:var(--panel-bg)}
   /* Lateral con la misma translucidez que el panel de flota. */
-  .side{background:rgba(255,255,255,.65)}
+  .side{background:var(--panel-bg)}
   /* Ítem activo del menú: blanco puro opaco, como la fila elegida del panel de flota. */
   .side nav a.on{background:#fff;box-shadow:0 2px 6px rgba(25,45,95,.10)}
   .listcard > *:not(ul){margin-left:0;margin-right:0}
@@ -381,7 +405,7 @@
   .listcard .seg button{padding:9px 8px;font-size:13px}
   .listcard .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 2px 6px rgba(25,45,95,.10)}
   .listcard .chips{gap:8px;margin-bottom:14px}
-  .listcard .chip{padding:7px 13px;font-size:12.5px;background:var(--g-fill)}
+  .listcard .chip{padding:7px 13px;font-size:12.5px;background:var(--glass-thin);box-shadow:inset 0 0 0 1px var(--surface-line)}
   .listcard .chip[aria-pressed="true"]{background:var(--g-fill2);color:var(--ink);font-weight:600}
   .listcard .sorts{gap:8px;margin-bottom:10px}
   .listcard select{padding:9px 10px;border-radius:11px;background:var(--g-fill);border-color:transparent;font-size:12.5px}
@@ -389,7 +413,7 @@
   .listcard ul{display:grid;gap:9px;align-content:start;padding:0;overflow:auto;border:0}
   .listcard li button{
     all:unset;box-sizing:border-box;display:grid;width:100%;
-    grid-template-columns:10px minmax(0,1fr) auto;gap:1px 12px;align-items:center;
+    grid-template-columns:18px minmax(0,1fr) auto;gap:1px 12px;align-items:center;
     padding:12px 14px;border-radius:14px;background:var(--g-fill);cursor:pointer;
   }
   .listcard li button:hover{background:var(--g-fill2)}
@@ -397,17 +421,7 @@
   /* Blanco puro opaco, igual que «Toda la flota» activo. */
   .listcard li.sel{background:#fff;border-radius:14px;box-shadow:0 2px 6px rgba(25,45,95,.10)}
   .listcard li.sel button,.listcard li.sel button:hover{background:none}
-  .dc-embedded{padding:0 14px 12px}
-  .dc-embedded .dc-body{grid-template-columns:minmax(0,1fr);gap:10px}
-  /* Datos en gris sólido: la pastilla elegida no deja pasar nada del fondo. */
-  .dc-embedded .dc-tile{padding:6px 10px;border-radius:10px;background:#f0f2f6}
-  .dc-embedded .dc-tile b.big{font-size:18px}
-  .dc-embedded .dc-trip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding-top:0}
-  .dc-embedded .dc-trip-h{text-align:left}
-  .dc-embedded .dc-trip-st,.dc-embedded .dc-trip-none{margin-top:0}
-  .dc-embedded .dc-trip .spark{grid-column:1/-1;height:34px;margin-top:6px}
   .listcard li button:focus-visible{outline:2.3px solid var(--green);outline-offset:-2.3px}
-  .listcard .dot{width:10px;height:10px;grid-row:1;box-shadow:0 0 0 2px rgba(255,255,255,.65)}
   .listcard .nm{grid-column:2;font-size:14px;font-weight:600}
   .listcard .sb{grid-column:2;font-size:12px}
   .listcard .sp{grid-column:3;grid-row:1 / span 2;font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap}
@@ -431,13 +445,94 @@
   }
   .trips-table td{padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
   .trips-table .plate{font-weight:600}
-  .trips-table .estado{display:inline-flex;align-items:center;gap:6.9px;max-width:100%}
-  .trips-table .estado .dot{grid-row:auto;flex:none}
+  .trips-table .estado{display:inline-flex;align-items:center;gap:6.9px;max-width:100%;vertical-align:middle}
   .trips-table .empty{cursor:default;text-align:center;color:var(--muted);white-space:normal}
   .trip-link{
     border:1px solid var(--line);border-radius:8px;padding:4.6px 9.2px;
     background:rgba(31,42,61,.05);color:var(--ink);font:500 12.5px Poppins;cursor:pointer;
   }
+  /* Ventana de confirmación: `AlertDialog` del design system. Velo `scrim`, tarjeta de
+     cristal denso (`glass-thick`, radio `radius-xl`) con filo de luz y sin borde, y
+     botones tonales: la acción destructiva va en `status-alert` sobre `fill`, no rellena. */
+  .dialogo-fondo{
+    position:fixed;inset:0;z-index:2500;display:grid;place-items:center;padding:16px;
+    background:rgba(11,23,51,.28);animation:dialogo-fondo .18s ease-out;
+  }
+  .dialogo{
+    width:328px;max-width:100%;box-sizing:border-box;padding:22px 20px 16px;border-radius:28px;
+    background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 20px 52px rgba(11,27,63,.24);
+    color:#0b1733;font-family:Poppins,system-ui,sans-serif;animation:dialogo-entra .22s cubic-bezier(.2,.8,.2,1);
+  }
+  .dialogo-titulo{margin:0;font-size:16px;line-height:22px;font-weight:650}
+  .dialogo-texto{margin-top:6px;font-size:13px;line-height:18px;color:#3a4762}
+  .dialogo-texto b{font-weight:650;color:#0b1733}
+  .dialogo-botones{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:20px}
+  .dialogo-btn{
+    display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 12px;
+    border:1px solid transparent;border-radius:999px;background:rgba(11,23,51,.05);
+    font:600 14px Poppins,system-ui,sans-serif;white-space:nowrap;cursor:pointer;
+    transition:background-color .18s cubic-bezier(.2,0,0,1),transform .18s cubic-bezier(.2,0,0,1);
+  }
+  .dialogo-btn:hover:not([disabled]){background:rgba(11,23,51,.1)}
+  .dialogo-btn:active:not([disabled]){transform:scale(.97)}
+  .dialogo-btn[disabled]{opacity:.45;cursor:not-allowed}
+  .dialogo-btn--cancelar{color:#0b1733}
+  .dialogo-btn--peligro{color:#c22b26}
+  .dialogo-btn:focus-visible{outline:2px solid #2a52c4;outline-offset:2px}
+  @keyframes dialogo-fondo{from{opacity:0}to{opacity:1}}
+  @keyframes dialogo-entra{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.dialogo,.dialogo-fondo{animation-duration:.01s}}
+  @media (prefers-reduced-transparency:reduce){.dialogo{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
+  /* Menú de tres puntos de cada fila. El panel va en un portal, fuera de la tabla. */
+  .row-menu-btn{
+    display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;
+    background:transparent;color:var(--muted);cursor:pointer;
+  }
+  .row-menu-btn svg{width:20px;height:20px;fill:currentColor}
+  .row-menu-btn:hover,.row-menu-btn[aria-expanded='true']{background:rgba(31,42,61,.08);color:var(--ink)}
+  .row-menu-btn:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
+  .row-menu{
+    position:fixed;z-index:2000;display:flex;flex-direction:column;padding:5px;box-sizing:border-box;
+    background:var(--glass-thick);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
+    border:1px solid rgba(255,255,255,.8);border-radius:14px;
+    box-shadow:0 14px 36px rgba(25,45,95,.24);font-family:Poppins,system-ui,sans-serif;
+  }
+  .row-menu-item{
+    border:0;border-radius:9px;padding:9px 12px;background:transparent;color:#1f2a3d;
+    font:500 13px Poppins,system-ui,sans-serif;text-align:left;cursor:pointer;
+  }
+  .row-menu-item:hover,.row-menu-item:focus-visible{background:rgba(31,42,61,.08);outline:none}
+  .row-menu-item--peligro{color:#b3261e}
+  .row-menu-item--peligro:hover,.row-menu-item--peligro:focus-visible{background:rgba(179,38,30,.1)}
+  .row-menu-item[disabled]{opacity:.4;cursor:not-allowed}
+  .trip-actions{text-align:right}
+  /* Sugerencias de destino (OpenStreetMap) bajo el campo. */
+  .dest{position:relative}
+  .dest-busca{
+    position:absolute;right:10px;top:50%;width:16px;height:16px;margin-top:-8px;box-sizing:border-box;
+    border:2px solid rgba(90,126,230,.25);border-top-color:var(--ac);border-radius:50%;
+    animation:dest-giro .7s linear infinite;pointer-events:none;
+  }
+  @keyframes dest-giro{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.dest-busca{animation-duration:2s}}
+  .dest-lista{
+    position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:6px;list-style:none;
+    max-height:240px;overflow-y:auto;box-sizing:border-box;border-radius:14px;
+    background:var(--glass-thick);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 36px rgba(11,27,63,.22),0 2px 6px rgba(11,27,63,.08);
+  }
+  @media (prefers-reduced-transparency:reduce){.dest-lista{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
+  .dest-lista li{
+    display:flex;flex-direction:column;gap:1px;padding:8px 12px;border-radius:10px;
+    font-size:12.5px;line-height:1.3;color:var(--ink);cursor:pointer;
+  }
+  .dest-lista li b{font-weight:700}
+  .dest-main{font-weight:400}
+  .dest-sub{font-size:11.5px;color:var(--muted)}
+  /* La fila activa sólo se pone gris: la negrita queda para lo que coincide. */
+  /* Fila activa: la misma que la de los selectores (`.sel-op[data-activa]`). */
+  .dest-lista li[aria-selected='true']{background:#dfe8fd;color:#2a52c4}
   .trip-link:hover{background:rgba(90,126,230,.14)}
   .trip-link:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
   .trip-form{display:flex;flex-direction:column;gap:10px}
@@ -463,29 +558,47 @@
   .btn-primary:disabled{opacity:.6;cursor:default}
   .btn-primary:focus-visible{outline:2.3px solid var(--green-d);outline-offset:2px}
   .hint{font-size:11.5px;color:var(--muted);line-height:1.35}
-  .aviso{margin:0 0 9.2px;padding:8px 10px;border-radius:9.2px;font-size:12.5px}
-  .aviso.ok{background:rgba(90,126,230,.10);color:var(--ink)}
-  .aviso.error{background:rgba(224,103,92,.14);color:#8c2f28}
+  /* Aviso flotante (Toast): arriba, centrado, por encima de todo, y se va solo. */
+  .toast-zona{
+    position:fixed;z-index:3000;top:16px;left:0;right:0;display:flex;justify-content:center;
+    padding:0 16px;pointer-events:none;
+  }
+  .toast{
+    display:flex;align-items:center;gap:12px;max-width:min(560px,100%);padding:12px 16px;border-radius:20px;
+    font:500 14px Poppins,system-ui,sans-serif;color:#0b1733;cursor:pointer;pointer-events:auto;border:0;
+    background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 32px rgba(11,27,63,.14),0 2px 6px rgba(11,27,63,.06);
+    animation:toast-entra .24s cubic-bezier(.2,.8,.2,1);
+  }
+  @media (prefers-reduced-transparency:reduce){.toast{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
+  .toast--sale{animation:toast-sale .22s ease-in forwards}
+  @keyframes toast-entra{from{opacity:0;transform:translateY(-16px) scale(.98)}to{opacity:1;transform:none}}
+  @keyframes toast-sale{to{opacity:0;transform:translateY(-12px)}}
+  @media (prefers-reduced-motion:reduce){.toast,.toast--sale{animation-duration:.01s}}
 
   /* Marcador de destino del viaje en curso (el número es el orden de parada).
      Todas las paradas son negras: el color no compite con la ruta azul. Lo
      único que se destaca es el halo de la parada a la que va el camión. */
   .stop-pin{
-    position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;
-    background:#1f2a3d;color:#fff;font:600 11px Poppins;
-    box-shadow:0 2px 6px rgba(15,25,50,.35);border:2px solid #fff;
+    position:relative;display:grid;place-items:center;box-sizing:border-box;width:26px;height:26px;border-radius:50%;
+    background:#2a52c4;color:#fff;font:700 14px/1 Poppins;
+    border:3px solid #1b3a99;
   }
+  /* Atajo del detalle del camión sin viaje hacia el formulario de Rutas. */
+  .dc-add-route{
+    align-self:flex-start;margin-top:8px;padding:7px 14px;border:0;border-radius:999px;
+    background:var(--blue-deep);color:#fff;font:600 12.5px Poppins;cursor:pointer;
+  }
+  .dc-add-route:hover{filter:brightness(1.12)}
+  .dc-add-route:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
   .stop-pin.done{opacity:.6}
-  .stop-pin.here{
-    background:var(--green);
-    box-shadow:0 0 0 4px rgba(90,126,230,.28),0 2px 6px rgba(15,25,50,.35);
-  }
+  .stop-pin.here{box-shadow:0 0 0 4px rgba(90,126,230,.28)}
   /* Parada activa: el halo late alrededor del pin, fuera del número para no
-     taparlo. Se dibuja con un pseudo-elemento centrado en el pin. */
-  .stop-pin.target{background:var(--green)}
+     taparlo. El pseudo-elemento cubre la caja completa del pin (inset igual al
+     borde de 3 px, border-box), así que el aro queda centrado. */
   .stop-pin.target::after{
-    content:'';position:absolute;left:50%;top:50%;width:100%;height:100%;
-    margin:-50% 0 0 -50%;border-radius:50%;pointer-events:none;
+    content:'';position:absolute;inset:-3px;box-sizing:border-box;
+    border-radius:50%;pointer-events:none;
     border:2px solid var(--green);background:rgba(90,126,230,.22);
     animation:stop-halo 1.8s ease-out infinite;
   }
@@ -504,9 +617,10 @@
      mapa, la lista de flota y la hoja móvil—, el contador de alertas y el
      perfil. Colores del lateral claro de esta variante: tinta oscura sobre
      vidrio blanco. */
-  .side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px 0 32px;margin-bottom:22px}
-  .side-head .logo{margin:0;padding:0}
-  .side-head .navtoggle{color:#6b778c}
+  .side-head{display:flex;align-items:center;gap:6px;padding:0 8px 0 calc(var(--nav-x) - 17px);margin-bottom:30px}
+  .side-head .logo{margin:0;padding:0;gap:9px;font-size:19px}
+  .side-head .logo .mark{width:28px;height:28px}
+  .side-head .navtoggle{color:#6b778c;border-radius:14px}
   .side-head .navtoggle:hover{color:var(--ink);background:rgba(31,42,61,.07)}
   .side-foot{
     display:flex;align-items:center;justify-content:space-between;gap:10px;
@@ -521,26 +635,27 @@
   .side-foot .avatar{width:32px;height:32px;font-size:12.5px;background:#4f6bed;color:#fff}
   .side .logout{margin:0 16px 0}
   .side-reopen{
-    position:absolute;z-index:6;left:16px;top:16px;
-    background:var(--g-bg);border:1px solid var(--g-bd);color:var(--ink);
+    position:absolute;z-index:6;left:var(--nav-x);top:var(--nav-y);
+    background:var(--glass-thin);border:1px solid var(--g-bd);color:var(--ink);
     -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
     box-shadow:var(--g-hi),var(--g-sh);border-radius:14px;
   }
-  .side-reopen:hover{color:var(--ink);background:var(--g-solid)}
+  .side-reopen:hover{color:var(--ink);background:var(--glass-thick)}
   .app:not(.nav-off) .side-reopen{display:none}
 
   /* ===== Pastilla «Mapa en vivo» =====
-     Lleva siempre el logo de IterTrack, con el lateral abierto o plegado. */
+     Lleva el logo sólo con el lateral plegado: abierto, la marca ya está ahí. */
   .mapcard .card-h .map-mark{display:inline-flex;align-items:center}
-  .mapcard .card-h .map-mark svg{width:23px;height:23px;stroke:none;flex:none}
+  .mapcard .card-h .map-mark .mark{width:22px;height:22px;flex:none;display:block}
+  .app:not(.nav-off) .mapcard .card-h .map-mark{display:none}
 
   /* ===== Buscador de flota =====
      Vive en el panel derecho del mapa y en la tabla de Camiones. No reusa
      `.search` (era la barra superior retirada): es su propia pieza, con el
      mismo vidrio que los chips del panel. */
   .fleet-search{
-    display:flex;align-items:center;gap:8px;flex:none;height:40px;
-    padding:0 12px;border-radius:12px;background:var(--g-fill);box-shadow:none;
+    display:flex;align-items:center;gap:8px;flex:none;height:36px;
+    padding:0 12px;border-radius:12px;background:var(--glass-thin);box-shadow:inset 0 0 0 1px var(--surface-line);
   }
   .fleet-search input{
     flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;
@@ -552,6 +667,7 @@
     stroke-width:2;stroke-linecap:round;
   }
   .fleet-search:focus-within{box-shadow:inset 0 0 0 1.5px rgba(31,42,61,.28)}
+  .fleet-search svg{stroke:var(--ink)}
   .listcard .fleet-search{margin-bottom:14px}
   .fleetcard .fleet-search{max-width:340px;margin-bottom:14px}
 
@@ -561,8 +677,8 @@
   .fleet-head{display:flex;align-items:center;gap:8px;flex:none}
   .fleet-head .fleet-search{flex:1;min-width:0;margin-bottom:0}
   .fleet-collapse{
-    width:40px;height:40px;flex:none;border:0;border-radius:12px;cursor:pointer;
-    display:grid;place-items:center;background:var(--g-fill);color:var(--muted);
+    width:36px;height:36px;flex:none;border:0;border-radius:12px;cursor:pointer;
+    display:grid;place-items:center;background:var(--glass-thin);color:var(--ink);box-shadow:inset 0 0 0 1px var(--surface-line);
   }
   .fleet-collapse:hover{background:var(--g-fill2);color:var(--ink)}
   .fleet-collapse:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
@@ -573,10 +689,143 @@
   .listcard .listcard-body{display:flex;flex-direction:column;flex:1;min-height:0;padding-top:14px}
   /* `display:flex` le gana al `[hidden]` del navegador: hay que apagarlo a mano. */
   .listcard .listcard-body[hidden]{display:none}
-  /* Comprimido: la columna del panel deja de estirarse hasta abajo. */
-  .grid>.col:last-child:has(.listcard.is-collapsed){bottom:auto;height:auto}
+  /* Comprimido: la lista se encoge pero la columna sigue anclada abajo, así que
+     el detalle del camión queda pegado al borde inferior. */
   .listcard.is-collapsed{flex:0 0 auto;padding-bottom:16px}
   .listcard.is-collapsed .fleet-collapse svg{transform:rotate(180deg)}
   @media (prefers-reduced-motion:reduce){
     .fleet-collapse svg{transition:none}
   }
+
+  /* ===== Prueba: lateral acoplado al borde izquierdo y detalle bajo la flota =====
+     El lateral ocupa todo el alto de la app, sin esquinas ni margen, y sólo
+     lleva una línea fina del lado del mapa. Plegado se suelta por completo
+     (`.nav-off` ya lo lleva a ancho 0) y el botón flotante lo vuelve a abrir. */
+  .app .side{border-width:0 1px 0 0;box-shadow:none}
+  .app.nav-off .side{border-width:0}
+  /* El detalle del camión elegido es una tarjeta propia debajo del listado. La
+     lista cede el alto (su `ul` ya hace scroll) y la tarjeta mide lo que mide. */
+  .detailcard{flex:none;margin-top:auto;padding:16px 14px 14px;background:var(--panel-bg)}
+  .detailcard .dc-body{grid-template-columns:minmax(0,1fr);gap:10px}
+  .detailcard .dc-h{margin-bottom:10px}
+  .detailcard .dc-tile{padding:6px 10px;border-radius:10px}
+  .detailcard .dc-tile b.big{font-size:18px}
+  .detailcard .dc-trip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding-top:0}
+  .detailcard .dc-trip-h{text-align:left}
+  .detailcard .dc-trip-st,.detailcard .dc-trip-none{margin-top:0}
+  .detailcard .dc-trip .spark{grid-column:1/-1;height:34px;margin-top:6px}
+
+/* ===== Formularios del design system ("Formularios" del README) =====
+   Contenedor opaco (`surface`) con borde fino y sin cristal, título `title-2`, etiqueta
+   `caption` a 6 px del campo, campos blancos de 46 px con borde fino, foco de
+   2,3 px en `accent` y una sola acción en azul, a todo el ancho. */
+.form-card{
+  padding:24px;border-radius:28px;
+  background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;
+  border:1px solid var(--surface-line);
+  box-shadow:0 10px 32px rgba(11,27,63,.14),0 2px 6px rgba(11,27,63,.06);
+  color:#0b1733;
+}
+.form-card .card-h{margin-bottom:16px}
+.form-card .card-h h3{font-size:20px;line-height:26px;font-weight:700;color:#0b1733}
+.form-card .trip-form{gap:16px}
+.form-card .field{gap:6px;font-size:12px;line-height:16px;font-weight:500;color:#3a4762}
+.form-card .field input,.form-card .field select{
+  height:46px;padding:0 14px;border:1px solid rgba(11,23,51,.18);border-radius:12px;
+  background:#fff;font:400 15px/22px Poppins,system-ui,sans-serif;color:#0b1733;
+}
+.form-card .field input::placeholder{color:#616e8a}
+.form-card .field input:focus-visible,.form-card .field select:focus-visible{outline:2.3px solid #2a52c4;outline-offset:1px}
+.form-card .hint{font-size:12px;line-height:16px;color:#3a4762}
+.form-card .inline-add{gap:8px}
+/* Acción secundaria: píldora con borde fino y sin relleno. */
+.form-card .btn-secondary{
+  height:46px;min-width:46px;padding:0 16px;border:1px solid rgba(11,23,51,.18);border-radius:999px;
+  background:transparent;color:#0b1733;font:500 14px Poppins,system-ui,sans-serif;
+}
+.form-card .btn-secondary:hover{background:rgba(11,23,51,.05)}
+/* «+» de agregar dador: ícono vectorial centrado (el glifo de texto queda corrido). */
+.form-card .btn-secondary.btn-mas{display:grid;place-items:center;width:46px;padding:0}
+.form-card .btn-mas svg{
+  display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
+  transition:transform .22s cubic-bezier(.2,0,0,1);
+}
+/* Al crear un dador el «+» gira 45° y queda como «×»: tocarlo vuelve a la lista. */
+.form-card .btn-mas.is-x svg{transform:rotate(45deg)}
+/* Neutros en reposo; sólo se tiñen (texto, borde y relleno) al pasar el mouse o con el foco.
+   «×» cancela: `status-alert` (#c22b26). Tilde guarda: `status-ok` (#0c7b6c, el verde de `StateIcon`). */
+.form-card .btn-secondary.btn-mas.is-x:hover,.form-card .btn-secondary.btn-mas.is-x:focus-visible{
+  color:#c22b26;border-color:rgba(194,43,38,.4);background:rgba(194,43,38,.1);
+}
+.form-card .btn-secondary.btn-mas.is-x:focus-visible{outline:2.3px solid #c22b26;outline-offset:2px}
+.form-card .btn-secondary.btn-ok:hover:not(:disabled),.form-card .btn-secondary.btn-ok:focus-visible{
+  color:#0c7b6c;border-color:rgba(12,123,108,.4);background:rgba(12,123,108,.1);
+}
+.form-card .btn-secondary.btn-ok:focus-visible{outline:2.3px solid #0c7b6c;outline-offset:2px}
+/* Acciones del alta de dador: la tilde y la «+/×» comparten un contenedor. Cerrado mide 46 px y
+   la tilde queda justo debajo de la «+»; abierto mide 46 + 8 + 46 y la tilde se corre a la
+   izquierda, mientras el campo se achica al mismo ritmo. Se anima sólo el ancho del contenedor:
+   la tilde está anclada a su borde izquierdo y la «+/×» al derecho, así que no hay `translate`
+   ni saltos de layout. La «+/×» va por encima (z-index y fondo de la superficie).
+   Abrir: sale rápido y frena (ease-out). Cerrar: arranca lento y se mete con empuje (ease-in). */
+.dador-acc{
+  position:relative;flex:none;width:46px;height:46px;
+  transition:width .32s cubic-bezier(.55,0,1,.45);
+}
+.dador-acc[data-abierto]{width:100px;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+.dador-acc[data-solo]{width:46px}
+.dador-acc .btn-secondary{position:absolute;top:0;margin:0}
+.dador-acc .btn-ok{
+  left:0;z-index:0;
+  transition:color .18s,background-color .18s,border-color .18s,opacity .12s linear .2s,visibility 0s linear .32s;
+  opacity:0;visibility:hidden;
+}
+.dador-acc[data-abierto] .btn-ok{
+  opacity:1;visibility:visible;
+  transition:color .18s,background-color .18s,border-color .18s,opacity .15s linear,visibility 0s;
+}
+.dador-acc[data-abierto] .btn-ok:disabled{opacity:.45}
+.dador-acc .btn-mas:not(.btn-ok){right:0;z-index:1;background:var(--surface);transition:color .18s,background-color .18s,border-color .18s}
+.form-card .btn-secondary.btn-mas:not(.is-x):not(.btn-ok):hover{background-image:linear-gradient(rgba(11,23,51,.05),rgba(11,23,51,.05))}
+@media (prefers-reduced-motion:reduce){.form-card .btn-mas svg{transition:none}.dador-acc,.dador-acc .btn-ok{transition:none}}
+/* Acción principal: el único relleno azul del formulario. */
+.form-card .btn-primary{
+  width:100%;height:48px;border:0;border-radius:14px;background:#2a52c4;color:#fff;
+  font:600 15px Poppins,system-ui,sans-serif;
+}
+.form-card .btn-primary:hover{background:#21429f}
+.form-card .btn-primary:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.form-card .btn-primary:disabled{opacity:.45}
+
+/* ===== Selector propio (`Select.tsx`): «Campo con menú» del design system ===== */
+.sel-campo{
+  display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 14px;box-sizing:border-box;
+  border:1px solid rgba(11,23,51,.18);border-radius:12px;background:#fff;color:#0b1733;
+  font:400 15px/22px Poppins,system-ui,sans-serif;text-align:left;cursor:pointer;min-width:0;
+}
+.sel-campo[aria-expanded='true']{border-color:#2a52c4;box-shadow:0 0 0 1px #2a52c4}
+/* Foco dentro del propio borde (sin anillo exterior que se corte en la tarjeta). */
+.sel-campo{margin:0;-webkit-appearance:none;appearance:none}
+.sel-campo:focus-visible{outline:none;border-color:#2a52c4;box-shadow:0 0 0 1px #2a52c4}
+.sel-valor{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-valor[data-vacio]{color:#616e8a}
+.sel-campo svg{
+  width:18px;height:18px;flex:none;fill:none;stroke:#3a4762;stroke-width:1.8;stroke-linecap:round;
+  stroke-linejoin:round;transition:transform .18s cubic-bezier(.2,0,0,1);
+}
+.sel-campo[aria-expanded='true'] svg{transform:rotate(180deg)}
+.inline-add .sel-campo{flex:1}
+.sel-menu{
+  position:fixed;z-index:2100;box-sizing:border-box;overflow-y:auto;padding:6px;
+  background:var(--glass-thick);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 36px rgba(11,27,63,.22),0 2px 6px rgba(11,27,63,.08);
+  font-family:Poppins,system-ui,sans-serif;
+}
+@media (prefers-reduced-transparency:reduce){.sel-menu{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
+.sel-op{
+  display:flex;align-items:center;height:40px;padding:0 12px;border-radius:10px;
+  font-size:14px;color:#0b1733;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+/* Fila activa: `accent-soft` con el texto en `accent`, sin marca lateral. */
+.sel-op[data-activa]{background:#dfe8fd;color:#2a52c4}
+.sel-op[aria-selected='true']{font-weight:600}

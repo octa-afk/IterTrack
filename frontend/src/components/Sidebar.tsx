@@ -32,13 +32,14 @@ const NAV_ITEMS: {
     to: '/viajes',
     icon: (
       <>
-        <circle cx="6" cy="19" r="2" />
-        <circle cx="18" cy="5" r="2" />
-        <path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6" />
+        {/* Pin de destino (Lucide `map-pin`): la curva en «S» que había acá se
+            confundía con el logo, que ahora también es una «S». */}
+        <path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z" />
+        <circle cx="12" cy="11" r="2.2" />
       </>
     ),
   },
-  { label: 'Reportes', icon: <path d="M3 12h4l3-8 4 16 3-8h4" /> },
+  { label: 'Reportes', to: '/reportes', icon: <path d="M3 12h4l3-8 4 16 3-8h4" /> },
   {
     label: 'Ajustes',
     // Engranaje de ocho dientes (Lucide `settings`). El path anterior tenía la
@@ -73,10 +74,6 @@ export function Sidebar({ navOpen, onToggleNav, onLogout }: SidebarProps) {
     <aside className="side" id="sidebar">
       <div className="side-in">
         <div className="side-head">
-          <div className="logo">
-            <Mark />
-            IterTrack
-          </div>
           <button
             className="navtoggle"
             id="navToggle"
@@ -92,6 +89,10 @@ export function Sidebar({ navOpen, onToggleNav, onLogout }: SidebarProps) {
               <path d="M9 4v16" />
             </svg>
           </button>
+          <div className="logo">
+            <Mark />
+            IterTrack
+          </div>
         </div>
 
         <nav aria-label="Principal">

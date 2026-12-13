@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # Valores: none | nominatim.
     geocoder_provider: str = "none"
     geocoder_url: str = "https://nominatim.openstreetmap.org"
+    photon_url: str = "https://photon.komoot.io"
     geocoder_user_agent: str = "IterTrack/1.0 (fleet telemetry; contacto@itertrack.local)"
 
     # Ruteo por calles entre la posición del camión y las paradas del viaje.

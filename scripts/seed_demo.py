@@ -13,14 +13,17 @@ Required environment variables (see .env.example):
 """
 
 import argparse
+import json
 import os
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from scripts.simulate_trucks import build_truck_configs, cargar_ruta, truck_plates
+from scripts.simulate_trucks import TruckConfig, build_truck_configs, cargar_ruta, truck_plates
 from source.database.database import SessionLocal
 from source.models.alert import Alert, AlertOccurrence
 from source.models.destination import (
@@ -128,6 +131,40 @@ def _demo_trip_indexes(
         int(route_offset + tramo * fraccion) % route_length
         for fraccion in (0.25, 0.5, 0.75)
     ]
+
+
+DEMO_ADDRESSES_FILE = Path(__file__).resolve().parent / "demo_addresses.json"
+
+
+def coordenada_clave(lat: float, lng: float) -> str:
+    """Clave estable de una coordenada en `demo_addresses.json`."""
+    return f"{lat:.6f},{lng:.6f}"
+
+
+@lru_cache(maxsize=1)
+def _direcciones_demo() -> dict[str, str]:
+    """Calles de las paradas de demo, generadas una vez con `generate_demo_addresses`."""
+    if not DEMO_ADDRESSES_FILE.exists():
+        return {}
+    return json.loads(DEMO_ADDRESSES_FILE.read_text(encoding="utf-8"))
+
+
+def direccion_parada(seq: int, patente: str, lat: float, lng: float) -> str:
+    """Dirección de la parada: la calle real si está en el archivo; si no, una etiqueta."""
+    return _direcciones_demo().get(coordenada_clave(lat, lng)) or f"Parada {seq} · {patente}"
+
+
+def puntos_de_viaje(truck_configs: list[TruckConfig]) -> list[list[tuple[float, float]]]:
+    """Las tres paradas de cada camión, tomadas del tramo de su circuito."""
+    todos: list[list[tuple[float, float]]] = []
+    for truck_config in truck_configs:
+        ruta = cargar_ruta(truck_config.route_file)
+        compartido = sum(
+            1 for otro in truck_configs if otro.route_file == truck_config.route_file
+        )
+        indices = _demo_trip_indexes(len(ruta), truck_config.route_offset, compartido)
+        todos.append([(ruta[i][0], ruta[i][1]) for i in indices])
+    return todos
 
 
 def config_from_env() -> DemoSeedConfig:
@@ -390,18 +427,10 @@ def seed_demo(db: Session, config: DemoSeedConfig, reset: bool = False) -> DemoS
     # reescribe sus paradas en lugar de dejar datos de una corrida anterior.
     trips_created = 0
     trips_rebuilt = 0
+    puntos_por_camion = puntos_de_viaje(truck_configs)
     for indice, truck_config in enumerate(truck_configs):
         referencia = f"DEMO-{indice + 1:03d}"
-        ruta = cargar_ruta(truck_config.route_file)
-        compartido = sum(
-            1 for otro in truck_configs if otro.route_file == truck_config.route_file
-        )
-        puntos = [
-            (ruta[posicion][0], ruta[posicion][1])
-            for posicion in _demo_trip_indexes(
-                len(ruta), truck_config.route_offset, compartido
-            )
-        ]
+        puntos = puntos_por_camion[indice]
         viaje = (
             db.query(Trip)
             .filter(
@@ -425,13 +454,13 @@ def seed_demo(db: Session, config: DemoSeedConfig, reset: bool = False) -> DemoS
             trips_created += 1
             reescribir = True
         else:
-            # La dirección incluye la patente, así que un renombre también cuenta
-            # como cambio: sin esto la parada diría la patente vieja.
+            # Sin calle conocida la dirección incluye la patente, así que un renombre
+            # también cuenta como cambio: sin esto la parada diría la patente vieja.
             actuales = [
                 (parada.address, parada.lat, parada.lng) for parada in viaje.stops
             ]
             reescribir = actuales != [
-                (f"Parada {seq} · {truck_config.plate}", lat, lng)
+                (direccion_parada(seq, truck_config.plate, lat, lng), lat, lng)
                 for seq, (lat, lng) in enumerate(puntos, start=1)
             ]
 
@@ -456,7 +485,7 @@ def seed_demo(db: Session, config: DemoSeedConfig, reset: bool = False) -> DemoS
             viaje.stops.append(
                 TripStop(
                     seq=seq,
-                    address=f"Parada {seq} · {truck_config.plate}",
+                    address=direccion_parada(seq, truck_config.plate, lat, lng),
                     lat=lat,
                     lng=lng,
                     geo_source="provided",

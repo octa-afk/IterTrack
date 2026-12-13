@@ -6,6 +6,7 @@ se puede ubicar queda `needs_review=true` y se resuelve con un pin manual, que a
 su vez escribe la caché para no volver a preguntar.
 """
 
+import time
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session
 from source import models, schemas
 from source.database.database import get_db
 from source.services.auth import get_current_user, require_org_admin
-from source.services.geocoding import Geocoder, get_geocoder, normalize_address
+from source.services.geocoding import Geocoder, GeoSuggestion, get_geocoder, normalize_address
 from source.services.routing import Router, get_router
 from source.services.tracking import MEASUREMENT_ORDER
 
@@ -449,6 +450,23 @@ def reset_trip(
     return trip
 
 
+@trips_router.delete("/{trip_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_trip(
+    trip_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_org_admin),
+):
+    """Borra el viaje y sus destinos. No se puede deshacer.
+
+    El camión queda libre: sin viaje abierto vuelve a figurar entre los
+    disponibles y se le puede asignar otra ruta. Sobre un viaje de otra
+    organización responde 404, igual que el resto de los endpoints.
+    """
+    trip = _get_trip(db, current_user.organization_id, trip_id)
+    db.delete(trip)
+    db.commit()
+
+
 @trips_router.get("/{trip_id}/route", response_model=schemas.TripRouteResponse)
 def get_trip_route(
     trip_id: int,
@@ -563,6 +581,39 @@ def resolve_stop(
     db.commit()
     db.refresh(stop)
     return stop
+
+
+# Sugerencias recientes por (proveedor, texto normalizado): quien tipea repite
+# prefijos y el proveedor es un servicio público con límite de pedidos.
+SUGGEST_TTL_S = 600.0
+SUGGEST_CACHE_MAX = 500
+_suggest_cache: dict[tuple[str, str], tuple[float, list[GeoSuggestion]]] = {}
+
+
+@destinations_router.get("/suggest", response_model=list[schemas.DestinationSuggestion])
+def suggest_destinations(
+    q: str = Query(..., min_length=3, max_length=120),
+    limit: int = Query(5, ge=1, le=8),
+    geocoder: Geocoder = Depends(get_geocoder),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Lugares reales que coinciden con lo escrito, para elegir un destino.
+
+    Lista vacía si no hay proveedor configurado (`GEOCODER_PROVIDER=none`) o si
+    el proveedor no responde: el destino se puede escribir igual y se ubica
+    después, como siempre.
+    """
+    clave = (geocoder.name, f"{normalize_address(q)}|{limit}")
+    ahora = time.monotonic()
+    guardado = _suggest_cache.get(clave)
+    if guardado is not None and ahora - guardado[0] < SUGGEST_TTL_S:
+        return guardado[1]
+    resultados = geocoder.search(q.strip(), limit)
+    if resultados:
+        if len(_suggest_cache) >= SUGGEST_CACHE_MAX:
+            _suggest_cache.pop(next(iter(_suggest_cache)))
+        _suggest_cache[clave] = (ahora, resultados)
+    return resultados
 
 
 @destinations_router.get("/pending", response_model=list[schemas.StopResponse])

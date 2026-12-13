@@ -110,7 +110,7 @@ export default function RegisterPage() {
       <main className="shell">
         <section className="brand" aria-hidden={false}>
           <div className="logo">
-            <Mark />
+            <Mark blanco />
             IterTrack
           </div>
           <h2>Empezá a controlar tu flota hoy.</h2>

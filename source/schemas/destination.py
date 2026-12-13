@@ -79,6 +79,17 @@ class TripCreate(BaseModel):
         return value
 
 
+class DestinationSuggestion(BaseModel):
+    """Un lugar real para elegir como destino, con su coordenada ya resuelta."""
+
+    label: str
+    lat: float
+    lng: float
+    # Para mostrarlo en dos renglones: el lugar o la calle y, debajo, la zona.
+    primary: str = ""
+    secondary: str = ""
+
+
 class StopResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

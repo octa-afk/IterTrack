@@ -1,4 +1,5 @@
 import type { Map as LeafletMap } from 'leaflet';
+import type { Map as MaplibreMap } from 'maplibre-gl';
 
 /*
  * Puente mínimo entre `MapView` y cualquier componente que necesite proyectar
@@ -16,4 +17,19 @@ export function registrarMapa(map: LeafletMap | null): void {
 
 export function mapaActual(): LeafletMap | null {
   return actual;
+}
+
+/*
+ * El mapa base de MapLibre, para tomar una captura de su canvas (ver
+ * `lib/fondoMapa.ts`). Se registra aparte del de Leaflet porque ése no expone
+ * el canvas WebGL.
+ */
+let base: MaplibreMap | null = null;
+
+export function registrarBase(map: MaplibreMap | null): void {
+  base = map;
+}
+
+export function baseActual(): MaplibreMap | null {
+  return base;
 }
