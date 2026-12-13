@@ -7,6 +7,7 @@ import './styles/dashboard.css';
 import './styles/mobile.css';
 import './styles/auth.css';
 import './styles/login.css';
+import './styles/datetime.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

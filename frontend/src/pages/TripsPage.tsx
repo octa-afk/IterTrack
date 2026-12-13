@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import {
   createCharger,
   createTrip,
+  deleteTrip,
   listChargers,
   listTrips,
 } from '../api/destinations';
 import { listTrucks } from '../api/trucks';
 import type { Charger, Trip } from '../api/types';
+import { DateTimePicker } from '../components/DateTimePicker';
+import { DestinationInput } from '../components/DestinationInput';
 import { StateIcon, type StateKind } from '../components/StateIcon';
 import { useDashboard } from '../state/useDashboard';
 
@@ -52,6 +55,7 @@ function valorLocalPorDefecto(): string {
 export default function TripsPage() {
   const { role, trucks: flota, verRecorrido } = useDashboard();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const puedeEditar = role === 'org_admin' || role === 'platform_admin';
 
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -64,8 +68,13 @@ export default function TripsPage() {
   const [nuevoDador, setNuevoDador] = useState('');
 
   const [chargerId, setChargerId] = useState('');
-  const [truckId, setTruckId] = useState('');
+  // `?camion=<id>` llega desde el detalle de un camión sin viaje: queda elegido.
+  const [truckId, setTruckId] = useState(() => params.get('camion') ?? '');
   const [destino, setDestino] = useState('');
+  // Sugerencia elegida del listado: viaja con su coordenada ya resuelta.
+  const [elegido, setElegido] = useState<{ lat: number; lng: number } | null>(null);
+  // Viaje que espera la confirmación de borrado (dos pasos, sin diálogo del navegador).
+  const [aBorrar, setABorrar] = useState<number | null>(null);
   const [salida, setSalida] = useState(valorLocalPorDefecto);
 
   const [reloadKey, setReloadKey] = useState(0);
@@ -146,7 +155,7 @@ export default function TripsPage() {
         // `datetime-local` no lleva zona: el ISO la agrega en UTC y el backend
         // la exige, así que "07:30" no se interpreta como UTC por accidente.
         departure_at: new Date(salida).toISOString(),
-        stops: [{ address: destino }],
+        stops: [elegido ? { address: destino, lat: elegido.lat, lng: elegido.lng } : { address: destino }],
       });
       const pendiente = viaje.stops.some((stop) => stop.needs_review);
       setAviso(
@@ -155,11 +164,25 @@ export default function TripsPage() {
           : `Viaje #${viaje.id} creado.`,
       );
       setDestino('');
+      setElegido(null);
       setReloadKey((n) => n + 1);
     } catch (fallo) {
       setError(fallo instanceof ApiError ? fallo.message : 'No se pudo crear el viaje');
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const borrar = async (tripId: number) => {
+    setError('');
+    setAviso('');
+    try {
+      await deleteTrip(tripId);
+      setABorrar(null);
+      setAviso(`Viaje #${tripId} borrado.`);
+      setReloadKey((n) => n + 1);
+    } catch (fallo) {
+      setError(fallo instanceof ApiError ? fallo.message : 'No se pudo borrar el viaje');
     }
   };
 
@@ -203,12 +226,13 @@ export default function TripsPage() {
                 <th>Camión</th>
                 <th>Destinos</th>
                 <th>Recorrido</th>
+                {puedeEditar && <th className="trip-actions-h">Ruta</th>}
               </tr>
             </thead>
             <tbody>
               {!trips.length && (
                 <tr>
-                  <td className="empty" colSpan={5}>
+                  <td className="empty" colSpan={puedeEditar ? 6 : 5}>
                     {puedeEditar
                       ? 'Todavía no hay viajes. Creá el primero desde el formulario.'
                       : 'Todavía no hay viajes cargados.'}
@@ -251,6 +275,35 @@ export default function TripsPage() {
                         </button>
                       )}
                     </td>
+                    {puedeEditar && (
+                      <td className="trip-actions">
+                        {aBorrar === trip.id ? (
+                          <span className="trip-confirm" role="group" aria-label="Confirmar borrado">
+                            ¿Borrar?
+                            <button
+                              type="button"
+                              className="trip-del trip-del--yes"
+                              onClick={() => void borrar(trip.id)}
+                            >
+                              Sí, borrar
+                            </button>
+                            <button type="button" className="trip-link" onClick={() => setABorrar(null)}>
+                              No
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="trip-del"
+                            title="Borrar esta ruta"
+                            aria-label={`Borrar el viaje ${trip.id}`}
+                            onClick={() => setABorrar(trip.id)}
+                          >
+                            Borrar
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -349,23 +402,20 @@ export default function TripsPage() {
 
             <div className="field">
               <span>Destino</span>
-              <input
+              <DestinationInput
                 value={destino}
-                onChange={(e) => setDestino(e.target.value)}
-                placeholder="Av. Colón 1234, Córdoba"
-                aria-label="Destino"
-                required
-                minLength={3}
+                onChange={setDestino}
+                onPick={(sugerencia) => setElegido(sugerencia)}
               />
             </div>
 
             <div className="field">
               <span>Salida</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 value={salida}
-                onChange={(e) => setSalida(e.target.value)}
-                aria-label="Hora de salida"
+                onChange={setSalida}
+                min={valorLocalPorDefecto().slice(0, 10) + 'T00:00'}
+                label="Hora de salida"
                 required
               />
             </div>

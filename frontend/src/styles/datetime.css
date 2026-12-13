@@ -1,0 +1,96 @@
+/*
+ * Selector de fecha y hora (`DateTimePicker.tsx`). El panel vive en un portal
+ * al final del <body>, fuera de `.app`, así que no hereda nada de ahí: toma las
+ * variables globales con respaldo para no depender de dónde se monte.
+ */
+.dtp { position: relative; }
+.dtp-trigger {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 38px;
+  padding: 0 10px; border: 1px solid var(--line, rgba(31, 42, 61, 0.18)); border-radius: 9.2px;
+  background: #fff; color: var(--ink, #1f2a3d); font: inherit; font-size: 13.5px;
+  text-align: left; cursor: pointer;
+}
+.dtp-trigger[aria-expanded='true'] { border-color: var(--ac, #5a7ee6); box-shadow: 0 0 0 1px var(--ac, #5a7ee6); }
+.dtp-trigger[aria-invalid='true'] { border-color: #b3261e; box-shadow: 0 0 0 1px #b3261e; }
+.dtp-trigger:focus-visible { outline: 2.3px solid var(--ac, #5a7ee6); outline-offset: 1px; }
+.dtp-value { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.dtp-value[data-empty] { color: var(--muted, #6b778c); }
+.dtp-trigger svg {
+  width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted, #6b778c);
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.dtp-pop {
+  position: fixed; z-index: 2000; width: max-content; max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column; gap: 12px; padding: 14px; box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.78); border-radius: 22px;
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 18px 48px rgba(25, 45, 95, 0.22);
+  color: var(--ink, #1f2a3d); font-family: Poppins, system-ui, sans-serif;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .dtp-pop { background: rgb(248, 250, 254); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.dtp-body { display: flex; gap: 14px; }
+.dtp-cal { width: 280px; }
+.dtp-head { display: flex; align-items: center; justify-content: space-between; height: 40px; }
+.dtp-month { font-size: 15px; font-weight: 600; text-transform: capitalize; }
+.dtp-nav { display: flex; gap: 4px; }
+.dtp-nav button {
+  width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(31, 42, 61, 0.07);
+  color: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.dtp-nav button:hover { background: rgba(31, 42, 61, 0.13); }
+.dtp-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.dtp-dow { height: 32px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--muted, #6b778c); }
+.dtp-day {
+  position: relative; width: 100%; height: 40px; border: 1px solid transparent; border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; font-size: 14px;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.dtp-day:hover { background: rgba(31, 42, 61, 0.06); }
+.dtp-day[data-out] { color: var(--muted, #6b778c); }
+.dtp-day[aria-current='date']::after {
+  content: ''; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px;
+  margin-left: -2px; border-radius: 50%; background: currentColor;
+}
+.dtp-day[aria-selected='true'],
+.dtp-opt[aria-selected='true'] { background: rgba(90, 126, 230, 0.16); border-color: var(--ac, #5a7ee6); font-weight: 700; }
+.dtp-day[disabled] { opacity: 0.35; cursor: not-allowed; background: transparent; }
+.dtp-day:focus-visible, .dtp-opt:focus-visible, .dtp-nav button:focus-visible, .dtp-btn:focus-visible {
+  outline: 2px solid var(--ac, #5a7ee6); outline-offset: 1px;
+}
+.dtp-time { display: flex; gap: 8px; padding-left: 14px; border-left: 1px solid rgba(31, 42, 61, 0.12); }
+.dtp-col { width: 60px; display: flex; flex-direction: column; }
+.dtp-col-h { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--muted, #6b778c); }
+.dtp-list {
+  position: relative; height: 272px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  scroll-snap-type: y proximity; scrollbar-width: thin; padding-right: 2px;
+}
+.dtp-opt {
+  flex: none; height: 38px; border: 1px solid transparent; border-radius: 10px; background: transparent;
+  color: inherit; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums;
+  scroll-snap-align: center; cursor: pointer;
+}
+.dtp-opt:hover { background: rgba(31, 42, 61, 0.06); }
+.dtp-foot { display: flex; align-items: center; gap: 8px; }
+.dtp-sp { flex: 1; }
+.dtp-btn { height: 34px; padding: 0 14px; border-radius: 999px; font: 600 12.5px Poppins, sans-serif; cursor: pointer; border: 1px solid transparent; }
+.dtp-btn--tonal { background: rgba(31, 42, 61, 0.07); color: inherit; }
+.dtp-btn--outline { background: transparent; border-color: rgba(31, 42, 61, 0.25); color: inherit; }
+.dtp-btn--primary { background: var(--blue-deep, #2b46a8); color: #fff; }
+.dtp-btn:hover { filter: brightness(0.96); }
+.dtp-btn--primary:hover { filter: brightness(1.12); }
+
+/* Angosto: el calendario ocupa el ancho y la hora pasa abajo, en dos columnas. */
+@media (max-width: 560px) {
+  .dtp-pop { left: 12px !important; right: 12px !important; width: auto; }
+  .dtp-body { flex-direction: column; gap: 10px; }
+  .dtp-cal { width: 100%; }
+  .dtp-day { height: 44px; }
+  .dtp-time { padding: 10px 0 0; border-left: 0; border-top: 1px solid rgba(31, 42, 61, 0.12); }
+  .dtp-col { flex: 1; width: auto; }
+  .dtp-col-h { height: 28px; }
+  .dtp-list { height: 132px; }
+}

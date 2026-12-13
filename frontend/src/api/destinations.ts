@@ -46,3 +46,31 @@ export function getTripRoute(tripId: number): Promise<TripRoute> {
   // Cambia con cada entrega y con cada metro del camión: nunca reusar caché.
   return apiRequest<TripRoute>(`/trips/${tripId}/route`, { cache: 'no-store' });
 }
+
+/** Un lugar real (OpenStreetMap) para elegir como destino. */
+export interface DestinationSuggestion {
+  /** Lugar y zona juntos, separados por coma: es lo que queda en el campo. */
+  label: string;
+  /** El lugar o la calle con número. */
+  primary?: string;
+  /** Barrio, ciudad y provincia. */
+  secondary?: string;
+  lat: number;
+  lng: number;
+}
+
+/** GET /destinations/suggest — lugares que coinciden con lo escrito. */
+export function suggestDestinations(
+  q: string,
+  signal?: AbortSignal,
+): Promise<DestinationSuggestion[]> {
+  return apiRequest<DestinationSuggestion[]>(
+    `/destinations/suggest?q=${encodeURIComponent(q)}&limit=6`,
+    { signal },
+  );
+}
+
+/** DELETE /trips/{id} — borra el viaje y sus destinos (no se puede deshacer). */
+export function deleteTrip(tripId: number): Promise<void> {
+  return apiRequest<void>(`/trips/${tripId}`, { method: 'DELETE' });
+}

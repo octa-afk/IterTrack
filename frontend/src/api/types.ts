@@ -146,7 +146,13 @@ export interface TripCreatePayload {
   replace_open_trip?: boolean;
   driver_name?: string | null;
   external_ref?: string | null;
-  stops: { address: string; receiver?: string | null }[];
+  stops: {
+    address: string;
+    receiver?: string | null;
+    /** Si el destino se eligió de las sugerencias, llegan resueltas. */
+    lat?: number;
+    lng?: number;
+  }[];
 }
 
 /** GET /trips/{id}/route — ruta por calles del tramo que falta. */

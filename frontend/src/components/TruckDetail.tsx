@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { STATUS, ago, formatDistance, formatMinutes, rumboCardinal } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import { useNextStop } from '../state/useNextStop';
@@ -14,7 +15,9 @@ import { StateIcon } from './StateIcon';
  * En el panel va como tarjeta debajo del listado de flota (`MapPage`).
  */
 export function TruckDetail() {
-  const { selectedTruck: truck } = useDashboard();
+  const { selectedTruck: truck, role } = useDashboard();
+  const navigate = useNavigate();
+  const puedeAsignar = role === 'org_admin' || role === 'platform_admin';
   const nextStop = useNextStop(truck?.id ?? null, truck?.lat ?? null, truck?.lng ?? null);
   const estado = truck
     ? truck.active
@@ -100,6 +103,17 @@ export function TruckDetail() {
                         ? 'Sin ruta disponible'
                         : ''}
                   </p>
+                )}
+                {nextStop?.state === 'no-trip' && puedeAsignar && (
+                  /* Un camión que todavía no salió: lleva directo al formulario
+                     de Rutas con este camión ya elegido. */
+                  <button
+                    type="button"
+                    className="dc-add-route"
+                    onClick={() => navigate(`/viajes?camion=${truck.id}`)}
+                  >
+                    Agregar ruta
+                  </button>
                 )}
                 {truck.history.length > 1 && <Sparkline data={truck.history} />}
               </div>
