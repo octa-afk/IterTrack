@@ -1,0 +1,73 @@
+/* ===== Línea de paradas de un viaje (Camiones y Rutas) =====
+   Marcador a la izquierda y un hilo que une cada parada con la siguiente: sólido y verde hasta
+   la próxima, punteado y gris después. La próxima lleva un pin, una etiqueta y lo que falta. */
+.tl-lista{list-style:none;margin:0;padding:0}
+.tl-lista li{position:relative;display:grid;grid-template-columns:29px minmax(0,1fr);column-gap:13px;padding-bottom:21px}
+.tl-lista li:last-child{padding-bottom:3px}
+.tl-lista li:not(:last-child)::after{
+  content:'';position:absolute;left:14px;top:32px;bottom:0;width:0;border-left:2px solid #d3d9e6;
+}
+.tl-lista li[data-e='done']:not(:last-child)::after{border-left-color:#02ad11}
+.tl-lista li[data-e='next']:not(:last-child)::after{border-left-style:dashed}
+
+.tl-mk{position:relative;z-index:1;display:grid;place-items:center;width:29px;height:32px}
+.tl-lista li[data-e='done'] .tl-mk::before,
+.tl-lista li[data-e='next'] .tl-mk::before,
+.tl-lista li[data-e='todo'] .tl-mk::before{
+  content:'';position:absolute;left:0;top:2px;width:29px;height:29px;box-sizing:border-box;border-radius:50%;
+}
+.tl-lista li[data-e='done'] .tl-mk::before{background:#02ad11}
+.tl-lista li[data-e='next'] .tl-mk::before{border:2px solid #02ad11;background:var(--surface,#fff)}
+/* Próxima: aro verde con un punto al centro. */
+.tl-lista li[data-e='next'] .tl-mk::after{content:'';position:absolute;left:9px;top:11px;width:11px;height:11px;border-radius:50%;background:#02ad11}
+.tl-lista li[data-e='todo'] .tl-mk::before{border:2px solid #cfd5e3;background:var(--surface,#fff)}
+.tl-mk svg{position:relative}
+.tl-lista li[data-e='done'] .tl-mk svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+.tl-st{display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:2px}
+.tl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:3px}
+.tl-chip{display:inline-block;padding:2px 10px;border-radius:999px;background:#e6f7e7;color:#02ad11;font-size:10.5px;font-weight:500}
+.tl-min{font-size:13px;font-weight:700;color:#02ad11;white-space:nowrap}
+.tl-dir{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+  overflow-wrap:anywhere;font-size:13.5px;line-height:20px;font-weight:500;color:var(--ink);
+}
+.tl-lista li[data-e='next'] .tl-dir{font-weight:700}
+.tl-rec{font-size:10.5px;color:var(--muted)}
+.tl-sub{font-size:11px;color:var(--muted)}
+.tl-estado{display:inline-flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;color:var(--muted)}
+.tl-estado i{width:7px;height:7px;border-radius:50%;background:#cfd5e3;box-shadow:inset 0 0 0 2px #fff,0 0 0 1px #cfd5e3}
+.tl-lista li[data-e='done'] .tl-estado{color:#02ad11}
+.tl-lista li[data-e='done'] .tl-estado i{background:#02ad11;box-shadow:0 0 0 2px #c0ebc4}
+
+/* Fila que pliega las paradas completadas cuando son muchas. */
+.tl-colapsa{
+  all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;min-height:29px;cursor:pointer;border-radius:8px;
+}
+.tl-colapsa b{font-size:13px;font-weight:500;color:var(--ink)}
+.tl-colapsa svg{width:14px;height:14px;flex:none;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s cubic-bezier(.2,0,0,1)}
+.tl-colapsa[aria-expanded='true'] svg{transform:rotate(180deg)}
+.tl-colapsa:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.tl-colapsa svg{transition:none}}
+
+/* Recorrido de un viaje en Rutas: ocupa el lugar del formulario mientras hay un viaje elegido. */
+.trip-detail{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+.trip-detail-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 22px 16px;border-bottom:1px solid var(--surface-line)}
+.trip-detail-h > div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.trip-detail-cap{font-size:13px;color:var(--muted)}
+.trip-detail-h h3{margin:0;font-size:20px;line-height:26px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.trip-detail-sub{font-size:13px;color:var(--muted)}
+.trip-detail-x{
+  flex:none;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:12px;cursor:pointer;
+  background:var(--g-fill);color:var(--ink);
+}
+.trip-detail-x:hover{background:var(--g-fill2)}
+.trip-detail-x:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.trip-detail-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.trip-detail-body{flex:1;min-height:0;overflow-y:auto;padding:22px 22px 20px}
+.trips-table tbody tr{cursor:pointer}
+.trips-table tbody tr:hover{background:rgba(31,42,61,.04)}
+.trips-table tbody tr.sel{background:#eef3fe}
+.trips-table tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 #2a52c4}
+.trips-table tbody tr:focus-visible{outline:2.3px solid #2a52c4;outline-offset:-2.3px}

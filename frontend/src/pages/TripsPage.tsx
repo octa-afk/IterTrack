@@ -17,6 +17,7 @@ import { RowMenu } from '../components/RowMenu';
 import { Select } from '../components/Select';
 import { Toast } from '../components/Toast';
 import { StateIcon, type StateKind } from '../components/StateIcon';
+import { StopTimeline } from '../components/StopTimeline';
 import { useDashboard } from '../state/useDashboard';
 
 /*
@@ -68,6 +69,7 @@ export default function TripsPage() {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [viajeAbierto, setViajeAbierto] = useState<number | null>(null);
   const [creandoDador, setCreandoDador] = useState(false);
   const abrirDador = () => setCreandoDador(true);
   const cerrarDador = () => {
@@ -200,6 +202,12 @@ export default function TripsPage() {
   };
 
   const viajeABorrar = trips.find((t) => t.id === aBorrar);
+  const viajeSel = trips.find((t) => t.id === viajeAbierto);
+  /* La distancia y el tiempo a la próxima parada sólo existen si ese camión lleva este viaje. */
+  const camionDelViaje =
+    viajeSel && viajeSel.truck_id !== null && ['planned', 'in_progress'].includes(viajeSel.status)
+      ? flota.find((t) => t.id === viajeSel.truck_id)
+      : undefined;
 
   const nombreDador = (id: number) => chargers.find((c) => c.id === id)?.name ?? `#${id}`;
   const patente = (id: number | null) =>
@@ -212,7 +220,7 @@ export default function TripsPage() {
   };
 
   return (
-    <div className={puedeEditar ? 'section-page' : 'section-page solo'}>
+    <div className={puedeEditar || viajeSel ? 'section-page' : 'section-page solo'}>
       <div className="card trips-card">
         <div className="card-h">
           <h3>Viajes</h3>
@@ -264,7 +272,20 @@ export default function TripsPage() {
                 const pendientes = trip.stops.filter((s) => s.needs_review).length;
                 const truckId = trip.truck_id;
                 return (
-                  <tr key={trip.id}>
+                  <tr
+                    key={trip.id}
+                    className={trip.id === viajeAbierto ? 'sel' : undefined}
+                    tabIndex={0}
+                    aria-selected={trip.id === viajeAbierto}
+                    onClick={() => setViajeAbierto(trip.id === viajeAbierto ? null : trip.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setViajeAbierto(trip.id === viajeAbierto ? null : trip.id);
+                      }
+                    }}
+                  >
                     <td>{HORA_LOCAL(trip.departure_at)}</td>
                     <td className="plate" title={nombreDador(trip.charger_id)}>
                       <span className="estado">
@@ -282,7 +303,7 @@ export default function TripsPage() {
                         <span className="badge-off">{pendientes} sin ubicar</span>
                       )}
                     </td>
-                    <td className="trip-actions">
+                    <td className="trip-actions" onClick={(e) => e.stopPropagation()}>
                         <RowMenu
                           etiqueta={`Más opciones del viaje ${trip.id}`}
                           opciones={[
@@ -314,7 +335,40 @@ export default function TripsPage() {
         </div>
       </div>
 
-      {!puedeEditar && (
+      {viajeSel && (
+        <aside className="card trip-detail" aria-label="Recorrido del viaje">
+          <header className="trip-detail-h">
+            <div>
+              <span className="trip-detail-cap">Recorrido</span>
+              <h3>{nombreDador(viajeSel.charger_id)}</h3>
+              <span className="trip-detail-sub">
+                {viajeSel.truck_id !== null ? `Camión ${patente(viajeSel.truck_id)} · ` : ''}
+                salida {HORA_LOCAL(viajeSel.departure_at)} · {ESTADOS[viajeSel.status] ?? viajeSel.status}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="trip-detail-x"
+              aria-label="Cerrar el recorrido"
+              title="Cerrar"
+              onClick={() => setViajeAbierto(null)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </header>
+          <div className="trip-detail-body">
+            {viajeSel.stops.length ? (
+              <StopTimeline key={viajeSel.id} stops={viajeSel.stops} truck={camionDelViaje ?? null} />
+            ) : (
+              <p className="noSel">Este viaje todavía no tiene destinos.</p>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {!viajeSel && !puedeEditar && (
         <div className="card form-card">
           <div className="card-h">
             <h3>Nuevo viaje</h3>
@@ -326,7 +380,7 @@ export default function TripsPage() {
         </div>
       )}
 
-      {puedeEditar && (
+      {!viajeSel && puedeEditar && (
         <div className="card form-card">
           <div className="card-h">
             <h3>Nuevo viaje</h3>
