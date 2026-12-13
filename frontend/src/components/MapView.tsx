@@ -441,13 +441,19 @@ export default function MapView({
       L.polyline(puntos, { ...base, color: ROUTE_COLOR, weight: ROUTE_WEIGHT }).addTo(capaRuta);
     };
 
-    const dibujarRuta = (origen: [number, number] | null, tramo: [number, number][]) => {
+    const dibujarRuta = (
+      origen: [number, number] | null,
+      tramo: [number, number][],
+      sinRuta: boolean,
+    ) => {
       capaRuta.clearLayers();
       if (origen === null || destino === null) return;
 
       if (tramo.length < 2) {
-        /* Sin proveedor de ruteo: recta punteada hasta la parada que toca. */
-        trazar([origen, destino], '9 7');
+        /* Sólo si el ruteo falló o no hay proveedor: recta punteada hasta la parada que
+         * toca. Mientras la ruta se calcula no se dibuja nada: esa recta cruzaría las
+         * manzanas y parecería la ruta. */
+        if (sinRuta) trazar([origen, destino], '9 7');
         return;
       }
 
@@ -499,7 +505,7 @@ export default function MapView({
       ) {
         seguimiento.solicitarRuta();
       }
-      dibujarRuta(origen, tramo);
+      dibujarRuta(origen, tramo, estado.sinRuta);
       encuadrar(origen);
     };
 
