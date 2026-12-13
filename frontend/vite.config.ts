@@ -34,6 +34,7 @@ export default defineConfig({
       '/trucks': 'http://localhost:8000',
       '/devices': 'http://localhost:8000',
       '/trips': 'http://localhost:8000',
+      '/reports': 'http://localhost:8000',
       '/chargers': 'http://localhost:8000',
       '/depots': 'http://localhost:8000',
       '/health': 'http://localhost:8000',

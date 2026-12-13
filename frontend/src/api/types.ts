@@ -167,3 +167,74 @@ export interface TripRoute {
   /** Pares [lat, lng] en orden de recorrido, listos para dibujar. */
   geometry: [number, number][];
 }
+
+/* Reportes. Contract: source/schemas/report.py. */
+export interface PositionRow {
+  id: number;
+  truck_id: number;
+  plate: string;
+  recorded_at: string;
+  lat: number;
+  long: number;
+  speed: number;
+  heading: number;
+}
+
+export interface PositionsReport {
+  items: PositionRow[];
+  truncated: boolean;
+}
+
+export interface DriveRow {
+  truck_id: number;
+  plate: string;
+  start_at: string;
+  end_at: string;
+  duration_s: number;
+  distance_m: number;
+  avg_speed_kmh: number;
+  max_speed_kmh: number;
+  start_lat: number;
+  start_long: number;
+  end_lat: number;
+  end_long: number;
+}
+
+export interface StopRow {
+  truck_id: number;
+  plate: string;
+  start_at: string;
+  end_at: string;
+  duration_s: number;
+  lat: number;
+  long: number;
+}
+
+export interface SummaryRow {
+  truck_id: number;
+  plate: string;
+  points: number;
+  first_at: string | null;
+  last_at: string | null;
+  distance_m: number;
+  avg_speed_kmh: number;
+  max_speed_kmh: number;
+  moving_s: number;
+  stopped_s: number;
+  drives: number;
+  stops: number;
+}
+
+export interface LogRow {
+  at: string;
+  device: string;
+  plate: string | null;
+  result: 'accepted' | 'rejected';
+  reason: string | null;
+  data: string;
+}
+
+export interface LogsReport {
+  items: LogRow[];
+  truncated: boolean;
+}
