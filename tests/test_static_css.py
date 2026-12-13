@@ -142,8 +142,10 @@ def test_panel_de_flota_se_comprime_hacia_arriba():
     assert re.search(r"\.fleet-collapse\{[^}]*cursor:pointer", text)
     # El cuerpo se apaga: `display:flex` le gana al `[hidden]` del navegador.
     assert re.search(r"\.listcard \.listcard-body\[hidden\]\{display:none\}", text)
-    # Comprimido, la columna deja de estirarse hasta abajo.
-    assert re.search(r":has\(\.listcard\.is-collapsed\)\{[^}]*bottom:auto", text)
+    # Comprimido, la columna sigue anclada abajo: la tarjeta de detalle va pegada
+    # al borde inferior y no sube junto al panel plegado.
+    assert not re.search(r":has\(\.listcard\.is-collapsed\)", text)
+    assert re.search(r"\.detailcard\{[^}]*margin-top:auto", text)
     # El minificador escribe `flex:none`, que es exactamente `0 0 auto`.
     assert re.search(r"\.listcard\.is-collapsed\{[^}]*flex:(none|0 0 auto)", text)
 

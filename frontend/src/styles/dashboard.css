@@ -579,8 +579,8 @@
   .listcard .listcard-body{display:flex;flex-direction:column;flex:1;min-height:0;padding-top:14px}
   /* `display:flex` le gana al `[hidden]` del navegador: hay que apagarlo a mano. */
   .listcard .listcard-body[hidden]{display:none}
-  /* Comprimido: la columna del panel deja de estirarse hasta abajo. */
-  .grid>.col:last-child:has(.listcard.is-collapsed){bottom:auto;height:auto}
+  /* Comprimido: la lista se encoge pero la columna sigue anclada abajo, así que
+     el detalle del camión queda pegado al borde inferior. */
   .listcard.is-collapsed{flex:0 0 auto;padding-bottom:16px}
   .listcard.is-collapsed .fleet-collapse svg{transform:rotate(180deg)}
   @media (prefers-reduced-motion:reduce){
@@ -595,7 +595,7 @@
   .app.nav-off .side{border-width:0}
   /* El detalle del camión elegido es una tarjeta propia debajo del listado. La
      lista cede el alto (su `ul` ya hace scroll) y la tarjeta mide lo que mide. */
-  .detailcard{flex:none;padding:16px 14px 14px;background:rgba(255,255,255,.65)}
+  .detailcard{flex:none;margin-top:auto;padding:16px 14px 14px;background:rgba(255,255,255,.65)}
   .detailcard .dc-body{grid-template-columns:minmax(0,1fr);gap:10px}
   .detailcard .dc-h{margin-bottom:10px}
   .detailcard .dc-tile{padding:6px 10px;border-radius:10px}
