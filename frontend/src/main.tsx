@@ -9,6 +9,7 @@ import './styles/auth.css';
 import './styles/login.css';
 import './styles/datetime.css';
 import './styles/scroll.css';
+import './styles/reports.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

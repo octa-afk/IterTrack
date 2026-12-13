@@ -1,0 +1,18 @@
+/* Reportes: una sola tarjeta con filtros arriba y la tabla ocupando el resto. */
+.section-page.reports-page{grid-template-columns:minmax(0,1fr)}
+.reports-page .fleetcard{display:flex;flex-direction:column;min-height:0}
+.reports-page .rep-help{margin:-4px 0 12px}
+.reports-page .rep-filtros{
+  display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin-bottom:12px;
+}
+.reports-page .rep-filtros .field{min-width:190px}
+.reports-page .rep-periodos{margin-bottom:0}
+.reports-page .rep-acciones{display:flex;gap:8px;margin-left:auto}
+.reports-page .rep-acciones .btn-secondary{padding:10px 14px}
+.reports-page .rep-acciones .btn-primary{margin-top:0}
+.reports-page .rep-error{margin:0 0 10px;font-size:13px;color:var(--ink)}
+.reports-page .rep-table tbody tr{cursor:default}
+.reports-page .rep-data{
+  display:inline-block;max-width:420px;overflow:hidden;text-overflow:ellipsis;
+  vertical-align:bottom;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);
+}

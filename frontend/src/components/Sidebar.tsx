@@ -39,7 +39,7 @@ const NAV_ITEMS: {
       </>
     ),
   },
-  { label: 'Reportes', icon: <path d="M3 12h4l3-8 4 16 3-8h4" /> },
+  { label: 'Reportes', to: '/reportes', icon: <path d="M3 12h4l3-8 4 16 3-8h4" /> },
   {
     label: 'Ajustes',
     // Engranaje de ocho dientes (Lucide `settings`). El path anterior tenía la
