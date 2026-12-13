@@ -439,16 +439,36 @@
     border:1px solid var(--line);border-radius:8px;padding:4.6px 9.2px;
     background:rgba(31,42,61,.05);color:var(--ink);font:500 12.5px Poppins;cursor:pointer;
   }
-  /* Borrar ruta: acción destructiva, en rojo apagado y con confirmación en la fila. */
+  /* Confirmación de borrado en la fila: la acción irreversible lleva su propio texto. */
   .trip-del{
-    border:1px solid rgba(179,38,30,.35);border-radius:999px;padding:3px 11px;background:transparent;
-    color:#b3261e;font:500 12px Poppins;cursor:pointer;
+    border:1px solid #b3261e;border-radius:999px;padding:3px 11px;background:#b3261e;color:#fff;
+    font:500 12px Poppins;cursor:pointer;
   }
-  .trip-del:hover{background:rgba(179,38,30,.1)}
-  .trip-del--yes{background:#b3261e;border-color:#b3261e;color:#fff}
-  .trip-del--yes:hover{background:#8f1f19}
+  .trip-del:hover{background:#8f1f19;border-color:#8f1f19}
   .trip-del:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
   .trip-confirm{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+  /* Menú de tres puntos de cada fila. El panel va en un portal, fuera de la tabla. */
+  .row-menu-btn{
+    display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;
+    background:transparent;color:var(--muted);cursor:pointer;
+  }
+  .row-menu-btn svg{width:20px;height:20px;fill:currentColor}
+  .row-menu-btn:hover,.row-menu-btn[aria-expanded='true']{background:rgba(31,42,61,.08);color:var(--ink)}
+  .row-menu-btn:focus-visible{outline:2.3px solid var(--green);outline-offset:2px}
+  .row-menu{
+    position:fixed;z-index:2000;display:flex;flex-direction:column;padding:5px;box-sizing:border-box;
+    background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
+    border:1px solid rgba(255,255,255,.8);border-radius:14px;
+    box-shadow:0 14px 36px rgba(25,45,95,.24);font-family:Poppins,system-ui,sans-serif;
+  }
+  .row-menu-item{
+    border:0;border-radius:9px;padding:9px 12px;background:transparent;color:#1f2a3d;
+    font:500 13px Poppins,system-ui,sans-serif;text-align:left;cursor:pointer;
+  }
+  .row-menu-item:hover,.row-menu-item:focus-visible{background:rgba(31,42,61,.08);outline:none}
+  .row-menu-item--peligro{color:#b3261e}
+  .row-menu-item--peligro:hover,.row-menu-item--peligro:focus-visible{background:rgba(179,38,30,.1)}
+  .row-menu-item[disabled]{opacity:.4;cursor:not-allowed}
   .trip-actions{text-align:right}
   /* Sugerencias de destino (OpenStreetMap) bajo el campo. */
   .dest{position:relative}

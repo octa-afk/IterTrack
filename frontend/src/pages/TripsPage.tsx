@@ -12,6 +12,7 @@ import { listTrucks } from '../api/trucks';
 import type { Charger, Trip } from '../api/types';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { DestinationInput } from '../components/DestinationInput';
+import { RowMenu } from '../components/RowMenu';
 import { StateIcon, type StateKind } from '../components/StateIcon';
 import { useDashboard } from '../state/useDashboard';
 
@@ -225,14 +226,13 @@ export default function TripsPage() {
                 <th>Dador de carga</th>
                 <th>Camión</th>
                 <th>Destinos</th>
-                <th>Recorrido</th>
-                {puedeEditar && <th className="trip-actions-h">Ruta</th>}
+                <th className="trip-actions-h" aria-label="Más opciones"></th>
               </tr>
             </thead>
             <tbody>
               {!trips.length && (
                 <tr>
-                  <td className="empty" colSpan={puedeEditar ? 6 : 5}>
+                  <td className="empty" colSpan={5}>
                     {puedeEditar
                       ? 'Todavía no hay viajes. Creá el primero desde el formulario.'
                       : 'Todavía no hay viajes cargados.'}
@@ -261,49 +261,46 @@ export default function TripsPage() {
                         <span className="badge-off">{pendientes} sin ubicar</span>
                       )}
                     </td>
-                    <td>
-                      {truckId === null ? (
-                        '—'
-                      ) : (
-                        <button
-                          type="button"
-                          className="trip-link"
-                          title={`Ver el recorrido hecho de ${patente(truckId)}`}
-                          onClick={() => verRecorridoDelViaje(truckId)}
-                        >
-                          Ver recorrido
-                        </button>
-                      )}
-                    </td>
-                    {puedeEditar && (
-                      <td className="trip-actions">
-                        {aBorrar === trip.id ? (
-                          <span className="trip-confirm" role="group" aria-label="Confirmar borrado">
-                            ¿Borrar?
-                            <button
-                              type="button"
-                              className="trip-del trip-del--yes"
-                              onClick={() => void borrar(trip.id)}
-                            >
-                              Sí, borrar
-                            </button>
-                            <button type="button" className="trip-link" onClick={() => setABorrar(null)}>
-                              No
-                            </button>
-                          </span>
-                        ) : (
+                    <td className="trip-actions">
+                      {aBorrar === trip.id ? (
+                        <span className="trip-confirm" role="group" aria-label="Confirmar borrado">
+                          ¿Borrar?
                           <button
                             type="button"
-                            className="trip-del"
-                            title="Borrar esta ruta"
-                            aria-label={`Borrar el viaje ${trip.id}`}
-                            onClick={() => setABorrar(trip.id)}
+                            className="trip-del trip-del--yes"
+                            onClick={() => void borrar(trip.id)}
                           >
-                            Borrar
+                            Sí, borrar
                           </button>
-                        )}
-                      </td>
-                    )}
+                          <button type="button" className="trip-link" onClick={() => setABorrar(null)}>
+                            No
+                          </button>
+                        </span>
+                      ) : (
+                        <RowMenu
+                          etiqueta={`Más opciones del viaje ${trip.id}`}
+                          opciones={[
+                            ...(truckId !== null
+                              ? [
+                                  {
+                                    etiqueta: 'Ver recorrido',
+                                    onElegir: () => verRecorridoDelViaje(truckId),
+                                  },
+                                ]
+                              : []),
+                            ...(puedeEditar
+                              ? [
+                                  {
+                                    etiqueta: 'Borrar ruta',
+                                    peligro: true,
+                                    onElegir: () => setABorrar(trip.id),
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                      )}
+                    </td>
                   </tr>
                 );
               })}
