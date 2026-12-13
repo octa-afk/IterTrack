@@ -103,6 +103,25 @@ def test_register_rejects_password_with_numbers_only(auth_client):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "campo, valor",
+    [
+        ("username", "u" * 151),
+        ("full_name", "n" * 201),
+        ("password", "Clave1234567" + "a" * 117),
+        ("invitation_code", "C" * 65),
+    ],
+)
+def test_register_rejects_oversized_fields(auth_client, campo, valor):
+    response = register(auth_client, {**REGISTER_PAYLOAD, campo: valor})
+    assert response.status_code == 422
+
+
+def test_register_rejects_empty_username_and_full_name(auth_client):
+    assert register(auth_client, {**REGISTER_PAYLOAD, "username": ""}).status_code == 422
+    assert register(auth_client, {**REGISTER_PAYLOAD, "full_name": ""}).status_code == 422
+
+
 def test_register_accepts_valid_password(auth_client):
     response = register(auth_client, {**REGISTER_PAYLOAD, "password": "SeguraABC1234"})
     assert response.status_code == 201
