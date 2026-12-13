@@ -68,7 +68,7 @@
 .dtp-col-h { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--muted, #6b778c); }
 .dtp-list {
   position: relative; height: 272px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
-  scroll-snap-type: y proximity; scrollbar-width: thin; padding-right: 2px;
+  scroll-snap-type: y proximity; padding-right: 2px;
 }
 .dtp-opt {
   flex: none; height: 38px; border: 1px solid transparent; border-radius: 10px; background: transparent;
