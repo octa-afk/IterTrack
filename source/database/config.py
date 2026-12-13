@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     login_max_failures_per_ip: int = 20
     register_max_per_hour: int = 10
 
+    # Swagger (`/docs`), ReDoc y `/openapi.json` publican el mapa completo de la
+    # API a cualquiera, sin cuenta. Quedan apagados salvo que se pidan: en
+    # desarrollo se prenden con `ENABLE_DOCS=true`.
+    enable_docs: bool = False
+
     # Un visitante de la demo entra con un click sin leer el README. El flag
     # vive acá y no en el frontend para que la misma imagen sirva a un cliente
     # real con la demo apagada.

@@ -103,7 +103,7 @@ uvicorn source.main:app --reload --port 8000
 ```
 
 * Login: <http://127.0.0.1:8000/> · Panel: <http://127.0.0.1:8000/map>
-* Swagger UI: <http://127.0.0.1:8000/docs> · ReDoc: <http://127.0.0.1:8000/redoc>
+* Swagger UI: <http://127.0.0.1:8000/docs> · ReDoc: <http://127.0.0.1:8000/redoc> (requieren `ENABLE_DOCS=true` en el `.env`; vienen apagados)
 
 Sin `frontend/dist`, las rutas de la SPA responden `503`.
 
@@ -150,7 +150,7 @@ git checkout IterTrack-Hardware
 
 ## 📡 API, roles y seguridad
 
-La referencia completa e interactiva de endpoints es **Swagger** en `/docs`. Los grupos principales:
+La referencia completa e interactiva de endpoints es **Swagger** en `/docs`, apagada por defecto (`ENABLE_DOCS=true` en desarrollo). Los grupos principales:
 
 | Grupo | Endpoints | Quién |
 |---|---|---|
