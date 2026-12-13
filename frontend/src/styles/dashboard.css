@@ -324,7 +324,7 @@
   }
   :root{--g-bg:var(--panel-bg)}
   /* Controles que flotan sobre el mapa: cristal fino, ícono en tinta. */
-  .mapcard .card-h,.leaflet-bar,.side-reopen{background:var(--glass-thin);border-color:var(--g-bd)}
+  .mapcard .card-h,.leaflet-bar{background:var(--glass-thin);border-color:var(--g-bd)}
   .side nav a{color:#3b4862}
   .side nav a.on{color:var(--ink)}
   .side nav a:hover{background:rgba(31,42,61,.05)}
