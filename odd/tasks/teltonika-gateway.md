@@ -188,7 +188,10 @@ alcance** de esta iteración.
   publica un puerto, así que no se levanta con un `up` común.
 - **T7** Verificación: `make check`, `make test`, simulador contra gateway
   local, y prueba con el equipo real cuando llegue (antes se lo puede apuntar al
-  servidor de demo de Traccar para confirmar que reporta). Estado: pendiente.
+  servidor de demo de Traccar para confirmar que reporta). Estado: parcial. `ruff`,
+  `mypy` y `pytest` (411 tests) pasan, y el simulador con `--transport teltonika`
+  contra el gateway local ingresó 45 puntos sin rechazos ni alertas. Falta la
+  prueba con el equipo real.
 
 ## Log
 
