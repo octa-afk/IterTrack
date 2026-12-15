@@ -2,6 +2,9 @@ import argparse
 import json
 import math
 import os
+import socket
+import struct
+import sys
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -67,6 +70,13 @@ INGEST_URL = f"{DEVICES_URL}/ingest"
 # Simulated devices are named after this prefix so the simulator can recognise
 # its own devices and never take over a real ESP32 by accident.
 SIMULATED_DEVICE_PREFIX = os.getenv("SIMULATED_DEVICE_PREFIX", "SIM")
+# Un equipo Teltonika se identifica por IMEI (15 dígitos). El simulador usa uno
+# sintético, 7 dígitos fijos + el camión, para reconocer los suyos igual que con
+# el prefijo `SIM`. No es un IMEI real: la TAC 8600000 no está asignada.
+TELTONIKA_SIM_IMEI_PREFIX = os.getenv("TELTONIKA_SIM_IMEI_PREFIX", "8600000")
+TRANSPORTS = ("http", "teltonika")
+GATEWAY_HOST = os.getenv("GATEWAY_HOST", "127.0.0.1")
+GATEWAY_PORT = int(os.getenv("GATEWAY_PORT", "5027"))
 
 ROUTES_DIR = Path(__file__).resolve().parent
 # Un circuito por camión: si todos comparten ruta, el mapa muestra tres
@@ -699,11 +709,26 @@ def _token_de(response):
         return None
 
 
-def _aprovisionar(identifier: str, truck_id: int, admin_headers) -> str | None:
+def _solo_si_no_http(transport: str) -> dict[str, str]:
+    """El camino HTTP se llama como siempre; sólo Teltonika agrega `transport`."""
+    return {} if transport == "http" else {"transport": transport}
+
+
+def identificador_simulado(truck_id: int, transport: str = "http") -> str:
+    """Identificador del dispositivo simulado de un camión según su transporte."""
+    if transport == "teltonika":
+        return f"{TELTONIKA_SIM_IMEI_PREFIX}{truck_id:08d}"
+    return f"{SIMULATED_DEVICE_PREFIX}-{truck_id:03d}"
+
+
+def _aprovisionar(
+    identifier: str, truck_id: int, admin_headers, transport: str = "http"
+) -> str | None:
+    payload: dict[str, Any] = {"identifier": identifier, "truck_id": truck_id}
+    if transport != "http":
+        payload["protocol"] = transport
     try:
-        response = _post_dispositivo(
-            DEVICES_URL, admin_headers, {"identifier": identifier, "truck_id": truck_id}
-        )
+        response = _post_dispositivo(DEVICES_URL, admin_headers, payload)
     except requests.RequestException as e:
         print(f"⚠️ Error al aprovisionar '{identifier}': {e}")
         return None
@@ -741,7 +766,9 @@ def _revocar(device_id: int, admin_headers) -> bool:
     return response.status_code == 200
 
 
-def _reaprovisionar_dispositivo(truck_id: int, admin_headers: dict) -> str | None:
+def _reaprovisionar_dispositivo(
+    truck_id: int, admin_headers: dict, transport: str = "http"
+) -> str | None:
     """Recovery entry: renew the admin JWT, then re-provision the device.
 
     El JWT de administración dura `ACCESS_TOKEN_EXPIRE_MINUTES` y el worker lo
@@ -751,17 +778,23 @@ def _reaprovisionar_dispositivo(truck_id: int, admin_headers: dict) -> str | Non
     dispositivo ya no vale y no hay credencial válida para pedir uno nuevo.
     """
     _renovar_jwt_admin(admin_headers)
-    return preparar_dispositivo(truck_id, admin_headers)
+    if transport == "http":
+        return preparar_dispositivo(truck_id, admin_headers)
+    return preparar_dispositivo(truck_id, admin_headers, transport=transport)
 
 
-def preparar_dispositivo(truck_id: int, admin_headers=None, force: bool = False) -> str | None:
+def preparar_dispositivo(
+    truck_id: int, admin_headers=None, force: bool = False, transport: str = "http"
+) -> str | None:
     """Return a token for a simulated device on `truck_id`, or None to skip it.
 
     The simulator never removes a device it did not create unless `force` is
     set, so a real ESP32 keeps its truck. Devices it owns are identified by
-    `SIMULATED_DEVICE_PREFIX`.
+    `SIMULATED_DEVICE_PREFIX` (o el IMEI sintético con `transport="teltonika"`).
+    Cambiar de transporte en un camión que ya tiene el dispositivo del otro exige
+    `force`: revocar es definitivo y el simulador no lo hace por su cuenta.
     """
-    identifier = f"{SIMULATED_DEVICE_PREFIX}-{truck_id:03d}"
+    identifier = identificador_simulado(truck_id, transport)
     dispositivos = listar_dispositivos(admin_headers)
     if dispositivos is None:
         return None
@@ -786,7 +819,7 @@ def preparar_dispositivo(truck_id: int, admin_headers=None, force: bool = False)
 
     nuestro = _dispositivo_por_identificador(dispositivos, identifier)
     if nuestro is None:
-        token = _aprovisionar(identifier, truck_id, admin_headers)
+        token = _aprovisionar(identifier, truck_id, admin_headers, **_solo_si_no_http(transport))
         if token is None:
             print(f"⛔ No se pudo aprovisionar '{identifier}' en el camión #{truck_id}.")
         return token
@@ -895,6 +928,103 @@ def constructor_de_sender(
             estado["token"], lat, lon, velocidad, rumbo, medido_en,
             sequence=secuencia["n"], on_unauthorized=renovar,
         )
+
+    return enviar
+
+
+def _leer_exacto(conexion: socket.socket, n: int) -> bytes:
+    datos = b""
+    while len(datos) < n:
+        parte = conexion.recv(n - len(datos))
+        if not parte:
+            raise ConnectionError("el gateway cerró la conexión")
+        datos += parte
+    return datos
+
+
+def constructor_de_sender_teltonika(
+    imei: str,
+    host: str = GATEWAY_HOST,
+    port: int = GATEWAY_PORT,
+    on_rejected: Callable[[], Any] | None = None,
+):
+    """Sender con el mismo contrato que `constructor_de_sender`, por TCP Codec 8E.
+
+    Hace lo que un FMC125: saluda con el IMEI, manda un registro por punto y espera
+    el ACK con la cantidad de registros. La conexión se reutiliza; si se corta se
+    reabre una vez. Si el gateway rechaza el IMEI (la demo recrea los dispositivos
+    en su reset), ``on_rejected`` re-aprovisiona y se reintenta, con el mismo
+    enfriamiento que el camino HTTP.
+    """
+    # `source` no está en sys.path cuando el simulador corre como archivo suelto.
+    raiz = str(Path(__file__).resolve().parent.parent)
+    if raiz not in sys.path:
+        sys.path.insert(0, raiz)
+    from source.gateway.codec import IMEI_ACCEPT, AvlRecord, encode_avl_packet
+
+    estado: dict[str, Any] = {"conexion": None, "ultimo_intento": -RECOVERY_COOLDOWN}
+
+    def cerrar() -> None:
+        if estado["conexion"] is not None:
+            estado["conexion"].close()
+            estado["conexion"] = None
+
+    def conectar() -> socket.socket | None:
+        conexion = socket.create_connection((host, port), timeout=5)
+        try:
+            conexion.sendall(struct.pack(">H", len(imei)) + imei.encode("ascii"))
+            if _leer_exacto(conexion, 1) != IMEI_ACCEPT:
+                conexion.close()
+                return None
+        except (OSError, ConnectionError):
+            conexion.close()
+            raise
+        return conexion
+
+    def recuperar() -> bool:
+        if on_rejected is None or monotonic() - estado["ultimo_intento"] < RECOVERY_COOLDOWN:
+            return False
+        recuperado = on_rejected()
+        estado["ultimo_intento"] = -RECOVERY_COOLDOWN if recuperado else monotonic()
+        return bool(recuperado)
+
+    def enviar(lat, lon, velocidad, rumbo, medido_en) -> bool:
+        registro = AvlRecord(
+            timestamp_ms=int(medido_en.timestamp() * 1000),
+            priority=0,
+            longitude=lon,
+            latitude=lat,
+            altitude=0,
+            heading=int(rumbo) % 360,
+            satellites=12,
+            speed_kmh=round(velocidad),
+            event_io_id=0,
+            io={239: 1, 240: 1 if velocidad > 0 else 0},
+        )
+        trama = encode_avl_packet([registro])
+        rechazado = False
+        for _ in range(2):
+            try:
+                if estado["conexion"] is None:
+                    estado["conexion"] = conectar()
+                    if estado["conexion"] is None:
+                        if rechazado or not recuperar():
+                            print(f"⚠️ El gateway rechazó el IMEI {imei}")
+                            return False
+                        rechazado = True
+                        continue
+                estado["conexion"].sendall(trama)
+                ack = _leer_exacto(estado["conexion"], 4)
+            except (OSError, ConnectionError) as e:
+                cerrar()
+                print(f"⚠️ Error hablando con el gateway: {e}")
+                continue
+            if ack == struct.pack(">I", 1):
+                return True
+            print(f"⚠️ ACK inesperado del gateway: {ack!r}")
+            cerrar()
+            return False
+        return False
 
     return enviar
 
@@ -1164,6 +1294,9 @@ def ejecutar_simulaciones(
     force: bool = False,
     objetivo_kmh: float = 55.0,
     plates: Sequence[str] | None = None,
+    transport: str = "http",
+    gateway_host: str = GATEWAY_HOST,
+    gateway_port: int = GATEWAY_PORT,
 ):
     """Run all configured truck workers until interrupted.
 
@@ -1185,27 +1318,30 @@ def ejecutar_simulaciones(
     flota = build_truck_configs(base_id, base_plate, count, plates=plates)
     for config in flota:
         registrar_camion(config.truck_id, config.plate, headers=admin_headers)
-        token = preparar_dispositivo(config.truck_id, admin_headers, force=force)
+        token = preparar_dispositivo(
+            config.truck_id, admin_headers, force=force, **_solo_si_no_http(transport)
+        )
         if token is None:
             continue
         if not keep_history:
             limpiar_recorrido(config.truck_id, headers=admin_headers)
             reiniciar_viaje(config.truck_id, headers=admin_headers)
-        trabajos.append(
-            (
-                config,
-                constructor_de_sender(
-                    token,
-                    # `partial` fija el truck_id: un cierre sobre el bucle
-                    # capturaría el último config y los tres camiones
-                    # compartirían el mismo dispositivo. La recuperación
-                    # renueva el JWT de admin antes de re-aprovisionar.
-                    on_unauthorized=partial(
-                        _reaprovisionar_dispositivo, config.truck_id, admin_headers
-                    ),
-                ),
-            )
+        # `partial` fija el truck_id: un cierre sobre el bucle capturaría el
+        # último config y los tres camiones compartirían el mismo dispositivo.
+        # La recuperación renueva el JWT de admin antes de re-aprovisionar.
+        recuperar = partial(
+            _reaprovisionar_dispositivo, config.truck_id, admin_headers, **_solo_si_no_http(transport)
         )
+        if transport == "teltonika":
+            sender = constructor_de_sender_teltonika(
+                identificador_simulado(config.truck_id, transport),
+                gateway_host,
+                gateway_port,
+                on_rejected=recuperar,
+            )
+        else:
+            sender = constructor_de_sender(token, on_unauthorized=recuperar)
+        trabajos.append((config, sender))
     if not trabajos:
         print("⛔ Ningún camión quedó disponible para simular. Abortando.")
         return False
@@ -1279,6 +1415,19 @@ if __name__ == "__main__":
         ),
     )
 
+    parser.add_argument(
+        "--transport",
+        choices=TRANSPORTS,
+        default="http",
+        help=(
+            "Cómo emite cada camión: `http` (POST /devices/ingest, como un ESP32) o "
+            "`teltonika` (TCP Codec 8E al gateway, como un FMC125). Cambiar de uno a "
+            "otro en un camión ya aprovisionado exige --force."
+        ),
+    )
+    parser.add_argument("--gateway-host", default=GATEWAY_HOST, help="Host del gateway TCP")
+    parser.add_argument("--gateway-port", type=int, default=GATEWAY_PORT, help="Puerto del gateway TCP")
+
     args = parser.parse_args()
     ok = ejecutar_simulaciones(
         base_id=args.id,
@@ -1291,5 +1440,8 @@ if __name__ == "__main__":
         keep_history=args.keep_history,
         force=args.force,
         objetivo_kmh=args.speed_kmh,
+        transport=args.transport,
+        gateway_host=args.gateway_host,
+        gateway_port=args.gateway_port,
     )
     raise SystemExit(0 if ok else 1)

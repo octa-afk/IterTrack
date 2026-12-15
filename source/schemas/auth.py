@@ -4,11 +4,13 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class UserCreate(BaseModel):
-    username: str
+    # Topes de longitud: el registro es público y sin ellos acepta cuerpos
+    # arbitrariamente grandes. 150 coincide con el recorte que hace el login.
+    username: str = Field(..., min_length=1, max_length=150)
     email: EmailStr
-    full_name: str
-    password: str = Field(..., min_length=12, description="Mínimo 12 carácteres")
-    invitation_code: str | None = None
+    full_name: str = Field(..., min_length=1, max_length=200)
+    password: str = Field(..., min_length=12, max_length=128, description="Entre 12 y 128 caracteres")
+    invitation_code: str | None = Field(default=None, max_length=64)
 
     @field_validator("password")
     @classmethod

@@ -2,7 +2,7 @@ import hashlib
 import json
 import secrets
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -76,7 +76,9 @@ def get_available_truck_or_raise(db: Session, truck_id: int) -> Truck:
     return truck
 
 
-def provision_device(db: Session, identifier: str, truck_id: int) -> str:
+def provision_device(
+    db: Session, identifier: str, truck_id: int, protocol: str = "http"
+) -> str:
     """Create a device, assign it to a truck and return its plaintext token."""
     identifier = identifier.strip()
     if not identifier:
@@ -97,6 +99,7 @@ def provision_device(db: Session, identifier: str, truck_id: int) -> str:
         identifier=identifier,
         token_hash=hash_device_token(token),
         organization_id=truck.organization_id,
+        protocol=protocol,
     )
     db.add(device)
     db.flush()
@@ -169,6 +172,7 @@ def device_response(db: Session, device: Device) -> DeviceResponse:
         id=device.id,
         identifier=device.identifier,
         active=device.active,
+        protocol=device.protocol,
         organization_id=device.organization_id,
         assignment=(
             DeviceAssignmentInfo(truck_id=assignment.truck_id, valid_from=assignment.valid_from)
@@ -276,28 +280,30 @@ def persist_ingest_alert(
     )
 
 
-@router.post("/ingest")
-def ingest_device_batch(
-    batch: DeviceIngestBatch,
-    device: Device = Depends(get_authenticated_device),
-    db: Session = Depends(get_db),
-):
-    results = []
-    for raw_point in batch.points:
+def ingest_points(
+    db: Session, device: Device, batch_id: object, raw_points: list[Any]
+) -> list[dict]:
+    """Procesa los puntos de un lote de un equipo y devuelve el resultado de cada uno.
+
+    No conoce HTTP y no hace commit: la transacción es del llamador.
+    """
+    batch_key = str(batch_id)
+    results: list[dict] = []
+    for raw_point in raw_points:
         sequence = raw_point.get("sequence") if isinstance(raw_point, dict) else None
         try:
             point = DeviceIngestPoint.model_validate(raw_point)
         except ValidationError:
             reason = "invalid_point"
             duplicate = db.query(RejectedIngestPoint).filter_by(
-                device_id=device.id, batch_id=str(batch.batch_id), sequence=sequence
+                device_id=device.id, batch_id=batch_key, sequence=sequence
             ).first() if isinstance(sequence, int) else None
             if duplicate:
                 results.append({"sequence": sequence, "status": "rejected", "reason": duplicate.reason, "replayed": True})
                 continue
             rejected = RejectedIngestPoint(
                 device_id=device.id,
-                batch_id=str(batch.batch_id),
+                batch_id=batch_key,
                 sequence=sequence if isinstance(sequence, int) else None,
                 reason=reason,
                 raw_payload=_raw_payload(raw_point),
@@ -315,7 +321,7 @@ def ingest_device_batch(
             reason = "inactive_truck" if truck is not None else "no_truck"
         else:
             existing = db.query(IngestedPoint).filter_by(
-                assignment_id=assignment.id, batch_id=str(batch.batch_id), sequence=point.sequence
+                assignment_id=assignment.id, batch_id=batch_key, sequence=point.sequence
             ).first()
             if existing:
                 results.append({"sequence": point.sequence, "status": "accepted", "replayed": True})
@@ -324,7 +330,7 @@ def ingest_device_batch(
                 with db.begin_nested():
                     db.add(IngestedPoint(
                         device_id=device.id, assignment_id=assignment.id, truck_id=truck.id,
-                        batch_id=str(batch.batch_id), sequence=point.sequence, lat=point.lat,
+                        batch_id=batch_key, sequence=point.sequence, lat=point.lat,
                         long=point.long, speed=point.speed, heading=point.heading,
                         recorded_at=point.recorded_at,
                     ))
@@ -351,20 +357,30 @@ def ingest_device_batch(
 
         raw = _raw_payload(raw_point)
         duplicate = db.query(RejectedIngestPoint).filter_by(
-            device_id=device.id, batch_id=str(batch.batch_id), sequence=sequence
+            device_id=device.id, batch_id=batch_key, sequence=sequence
         ).first() if isinstance(sequence, int) else None
         if duplicate:
             results.append({"sequence": sequence, "status": "rejected", "reason": duplicate.reason, "replayed": True})
             continue
         rejected = RejectedIngestPoint(
             device_id=device.id, assignment_id=assignment.id if assignment else None,
-            batch_id=str(batch.batch_id), sequence=sequence if isinstance(sequence, int) else None,
+            batch_id=batch_key, sequence=sequence if isinstance(sequence, int) else None,
             reason=reason, raw_payload=raw,
         )
         db.add(rejected)
         persist_ingest_alert(db=db, device=device, reason=reason, rejected_point=rejected)
         results.append({"sequence": sequence, "status": "rejected", "reason": reason, "replayed": False})
 
+    return results
+
+
+@router.post("/ingest")
+def ingest_device_batch(
+    batch: DeviceIngestBatch,
+    device: Device = Depends(get_authenticated_device),
+    db: Session = Depends(get_db),
+):
+    results = ingest_points(db, device, batch.batch_id, batch.points)
     db.commit()
     return {"batch_id": str(batch.batch_id), "results": results}
 
@@ -402,7 +418,9 @@ def create_device(
             status_code=status.HTTP_404_NOT_FOUND, detail="Camión no encontrado"
         )
     try:
-        token = provision_device(db, payload.identifier, payload.truck_id)
+        token = provision_device(
+            db, payload.identifier, payload.truck_id, payload.protocol
+        )
     except DeviceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     device = db.query(Device).filter(Device.identifier == payload.identifier).one()

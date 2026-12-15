@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from source.database.database import Base
@@ -8,11 +8,21 @@ from source.database.database import Base
 
 class Device(Base):
     __tablename__ = "devices"
+    __table_args__ = (
+        CheckConstraint(
+            "protocol IN ('http', 'teltonika')",
+            name="ck_devices_protocol",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     identifier: Mapped[str] = mapped_column(String(64), unique=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     active: Mapped[bool] = mapped_column(default=True)
+    # How the device reports: HTTP ingest (ESP32) or the Teltonika TCP gateway.
+    protocol: Mapped[str] = mapped_column(
+        String(16), default="http", server_default="http"
+    )
     # A device belongs to the organization that owns the truck it was provisioned
     # for. Nullable only for rows created before this column existed; provisioning
     # always sets it from the assigned truck.

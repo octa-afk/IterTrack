@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import TypedDict
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -19,7 +20,21 @@ from source.services.tracking import router as tracking_router
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 FAVICON = Path(__file__).resolve().parent / "static" / "isologo.png"
 
-app = FastAPI()
+
+class DocsUrls(TypedDict):
+    docs_url: str | None
+    redoc_url: str | None
+    openapi_url: str | None
+
+
+def docs_urls(enabled: bool) -> DocsUrls:
+    """URLs de la documentación interactiva; `None` las quita de la API."""
+    if enabled:
+        return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
+app = FastAPI(**docs_urls(settings.enable_docs))
 app.include_router(tracking_router)
 app.include_router(org_router)
 app.include_router(auth_router)
