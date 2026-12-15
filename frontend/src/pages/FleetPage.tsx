@@ -1,5 +1,3 @@
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import { UnitPanel } from '../components/UnitPanel';
@@ -25,22 +23,10 @@ const COLUMNS: { key: SortKey | null; label: string; numeric?: boolean }[] = [
   { key: 'speed', label: 'Velocidad', numeric: true },
   { key: 'updated', label: 'Último reporte' },
   { key: null, label: 'Rumbo', numeric: true },
-  { key: null, label: '' },
 ];
 
 export default function FleetPage() {
-  const navigate = useNavigate();
   const { trucks, visibleTrucks, selectedId, filters, select, setFilter } = useDashboard();
-
-  const conteo = useMemo(() => {
-    const c = { move: 0, idle: 0, stop: 0 };
-    for (const t of trucks) {
-      if (t.status === 'move') c.move += 1;
-      else if (t.status === 'idle') c.idle += 1;
-      else if (t.status === 'stop') c.stop += 1;
-    }
-    return c;
-  }, [trucks]);
 
   const ordenar = (key: SortKey) => {
     if (filters.sort === key) {
@@ -48,11 +34,6 @@ export default function FleetPage() {
       return;
     }
     setFilter({ sort: key, dir: key === 'plate' ? 'asc' : 'desc' });
-  };
-
-  const verEnMapa = (id: number) => {
-    select(id);
-    navigate('/map');
   };
 
   return (
@@ -64,25 +45,6 @@ export default function FleetPage() {
           <span className="tag">
             {visibleTrucks.length} de {trucks.length}
           </span>
-        </div>
-
-        <div className="kpis">
-          {CHIP_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              className="kpi"
-              data-k={opt.value}
-              aria-pressed={filters.status === opt.value}
-              onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
-            >
-              <span className="kpi-l">
-                <i className="kpi-dot" aria-hidden="true" />
-                {opt.label === 'Todos' ? 'Todos' : opt.label}
-              </span>
-              <b>{opt.value === 'all' ? trucks.length : conteo[opt.value]}</b>
-            </button>
-          ))}
         </div>
 
         <div className="fleet-bar">
@@ -163,22 +125,6 @@ export default function FleetPage() {
                   </td>
                   <td>{truck.updated ? ago(truck.updated) : 'Sin señal'}</td>
                   <td className="num">{truck.updated ? `${Math.round(truck.heading)}°` : '—'}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="ir-mapa"
-                      title="Ver en el mapa"
-                      aria-label={`Ver ${truck.plate} en el mapa`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        verEnMapa(truck.id);
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M5 12h13M13 6l6 6-6 6" />
-                      </svg>
-                    </button>
-                  </td>
                 </tr>
               ))}
             </tbody>

@@ -1,0 +1,194 @@
+/* ===== Tema oscuro del dashboard =====
+   Todo cuelga de `<html data-theme="dark">` (ver `lib/tema.ts`); va al final de la
+   cascada y los selectores llevan el atributo, así que ganan sin `!important`.
+   Paleta «Noche» del design system: fondo #070d1b, superficie #111a2e, tinta
+   #eef3ff, acento #93afff. Login y registro traen la suya en `login.css` y `auth.css`. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #eef3ff;
+  --muted: #a9b6d3;
+  --line: rgba(205, 220, 255, 0.14);
+  --bg: #0d1426;
+  --card: #111a2e;
+  --mint: #0b1226;
+  --map-bg: #131b26;
+  --g-bg: rgba(16, 30, 62, 0.92);
+  --g-solid: rgba(14, 24, 48, 0.97);
+  --g-bd: rgba(205, 220, 255, 0.14);
+  --g-hi: inset 0 1px 0 rgba(205, 220, 255, 0.08);
+  --g-sh: 0 12px 39px rgba(0, 0, 0, 0.45);
+  --g-fill: rgba(205, 220, 255, 0.07);
+  --g-fill2: rgba(205, 220, 255, 0.13);
+  --g-on: rgba(205, 220, 255, 0.16);
+  --panel-bg: rgba(16, 30, 62, 0.92);
+  --glass-thin: rgba(16, 27, 52, 0.58);
+  --glass-thick: rgba(16, 30, 62, 0.9);
+  --surface: #111a2e;
+  --surface-line: rgba(205, 220, 255, 0.12);
+  --ac: #93afff;
+}
+
+/* Fondo de la app y de las secciones sin mapa */
+:root[data-theme='dark'] .app,
+:root[data-theme='dark'] .app.app-section { background: #0b1226; }
+:root[data-theme='dark'] .grid { background: #0d1426; }
+
+/* El mapa oscuro se pinta capa por capa en `lib/paletaOscura.ts`; acá sólo el fondo mientras carga. */
+
+/* Lateral y listas: los blancos fijos pasan a superficies de la paleta */
+:root[data-theme='dark'] .side nav a { color: #c3cee6; }
+:root[data-theme='dark'] .side nav a:hover { background: rgba(205, 220, 255, 0.08); }
+:root[data-theme='dark'] .side nav a.on,
+:root[data-theme='dark'] .listcard .seg button[aria-pressed='true'],
+:root[data-theme='dark'] .listcard li.sel,
+:root[data-theme='dark'] .fleet-bar .seg button[aria-pressed='true'] {
+  background: rgba(147, 175, 255, 0.18);
+  color: var(--ink);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .side .logout {
+  background: var(--g-fill);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+:root[data-theme='dark'] .side-head .navtoggle { color: var(--muted); }
+:root[data-theme='dark'] .side-head .navtoggle:hover { background: var(--g-fill2); }
+:root[data-theme='dark'] .side-foot { background: var(--g-fill); border-color: var(--line); }
+:root[data-theme='dark'] .side-foot .al { background: var(--g-fill2); color: var(--ink); }
+:root[data-theme='dark'] .side-foot .al:hover { background: var(--g-on); }
+:root[data-theme='dark'] .side-foot .avatar { background: #4f6bed; }
+:root[data-theme='dark'] .listcard li button:hover { background: var(--g-fill2); }
+:root[data-theme='dark'] .chip,
+:root[data-theme='dark'] select { background: var(--g-fill); color: var(--ink); }
+
+/* Tablas y tarjetas de resumen */
+:root[data-theme='dark'] .fleet-table th,
+:root[data-theme='dark'] .trips-table th { background: var(--card); }
+:root[data-theme='dark'] .fleet-table tbody tr:hover,
+:root[data-theme='dark'] .trips-table tbody tr:hover { background: rgba(205, 220, 255, 0.05); }
+:root[data-theme='dark'] .fleet-table tbody tr.sel,
+:root[data-theme='dark'] .trips-table tbody tr.sel { background: rgba(147, 175, 255, 0.14); }
+:root[data-theme='dark'] .fleet-table tbody tr.sel td:first-child,
+:root[data-theme='dark'] .trips-table tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 #93afff; }
+:root[data-theme='dark'] .fleet-table .ir-mapa,
+:root[data-theme='dark'] .trip-link { background: var(--g-fill); }
+:root[data-theme='dark'] .kpi[aria-pressed='true'] { background: rgba(147, 175, 255, 0.2); }
+:root[data-theme='dark'] .kpi[data-k='all'] .kpi-dot { background: #34d399; }
+:root[data-theme='dark'] .kpi[data-k='move'] .kpi-dot { background: #93afff; }
+:root[data-theme='dark'] .kpi[data-k='idle'] .kpi-dot { background: #e9b44c; }
+
+/* Estado: íconos con más luz para que se lean sobre fondo oscuro */
+:root[data-theme='dark'] .st-ico { color: #9aa8c7; }
+:root[data-theme='dark'] .st-ico[data-s='move'] { color: #93afff; }
+:root[data-theme='dark'] .st-ico[data-s='idle'],
+:root[data-theme='dark'] .st-ico[data-s='planned'] { color: #e9b44c; }
+:root[data-theme='dark'] .st-ico[data-s='alert'],
+:root[data-theme='dark'] .st-ico[data-s='cancelled'] { color: #ff9d95; }
+:root[data-theme='dark'] .st-ico[data-s='ok'] { color: #34d399; }
+
+/* Formularios */
+:root[data-theme='dark'] .form-card,
+:root[data-theme='dark'] .form-card .card-h h3 { color: var(--ink); }
+:root[data-theme='dark'] .form-card .field,
+:root[data-theme='dark'] .form-card .hint { color: var(--muted); }
+:root[data-theme='dark'] .form-card .field input,
+:root[data-theme='dark'] .form-card .field select,
+:root[data-theme='dark'] .sel-campo,
+:root[data-theme='dark'] .dtp-trigger {
+  background: #0b1226;
+  color: var(--ink);
+  border-color: rgba(205, 220, 255, 0.22);
+}
+:root[data-theme='dark'] .form-card .field input::placeholder,
+:root[data-theme='dark'] .sel-valor[data-vacio] { color: #8190b0; }
+:root[data-theme='dark'] .sel-campo svg { stroke: var(--muted); }
+:root[data-theme='dark'] .form-card .btn-secondary { color: var(--ink); border-color: rgba(205, 220, 255, 0.25); }
+:root[data-theme='dark'] .form-card .btn-secondary:hover { background: rgba(205, 220, 255, 0.08); }
+:root[data-theme='dark'] .dador-acc .btn-mas:not(.btn-ok) { background: var(--surface); }
+:root[data-theme='dark'] .form-card .btn-primary { background: #4f6bed; }
+:root[data-theme='dark'] .form-card .btn-primary:hover { background: #6580f2; }
+
+/* Menús, selectores, calendario, diálogo y avisos */
+:root[data-theme='dark'] .sel-op,
+:root[data-theme='dark'] .row-menu-item,
+:root[data-theme='dark'] .dialogo,
+:root[data-theme='dark'] .dialogo-titulo,
+:root[data-theme='dark'] .dialogo-texto b,
+:root[data-theme='dark'] .dialogo-btn--cancelar,
+:root[data-theme='dark'] .toast { color: var(--ink); }
+:root[data-theme='dark'] .dialogo { background: var(--glass-thick); }
+:root[data-theme='dark'] .dialogo-texto { color: var(--muted); }
+:root[data-theme='dark'] .dialogo-btn { background: var(--g-fill); }
+:root[data-theme='dark'] .dialogo-btn:hover:not([disabled]) { background: var(--g-fill2); }
+:root[data-theme='dark'] .dialogo-btn--peligro,
+:root[data-theme='dark'] .row-menu-item--peligro { color: #ff9d95; }
+:root[data-theme='dark'] .toast { background: var(--glass-thick); }
+:root[data-theme='dark'] .row-menu,
+:root[data-theme='dark'] .dtp-pop,
+:root[data-theme='dark'] .sel-menu { border-color: var(--g-bd); }
+:root[data-theme='dark'] .row-menu-item:hover,
+:root[data-theme='dark'] .row-menu-item:focus-visible,
+:root[data-theme='dark'] .row-menu-btn:hover,
+:root[data-theme='dark'] .dtp-day:hover,
+:root[data-theme='dark'] .dtp-opt:hover { background: var(--g-fill2); }
+:root[data-theme='dark'] .sel-op[data-activa],
+:root[data-theme='dark'] .dest-lista li[aria-selected='true'],
+:root[data-theme='dark'] .dtp-day[aria-selected='true'],
+:root[data-theme='dark'] .dtp-opt[aria-selected='true'] { background: rgba(147, 175, 255, 0.2); color: #b3c6ff; }
+:root[data-theme='dark'] .dtp-nav button,
+:root[data-theme='dark'] .dtp-btn--tonal { background: var(--g-fill2); }
+:root[data-theme='dark'] .dtp-btn--outline { border-color: rgba(205, 220, 255, 0.3); }
+:root[data-theme='dark'] .dtp-time { border-color: var(--line); }
+
+/* Detalle de unidad y línea de paradas */
+:root[data-theme='dark'] .unit-mapa { background: #4f6bed; }
+:root[data-theme='dark'] .unit-mapa:hover { background: #6580f2; }
+:root[data-theme='dark'] .tl-lista li:not(:last-child)::after { border-left-color: rgba(205, 220, 255, 0.25); }
+:root[data-theme='dark'] .tl-lista li[data-e='done']:not(:last-child)::after { border-left-color: #02ad11; }
+:root[data-theme='dark'] .tl-lista li[data-e='todo'] .tl-mk::before { border-color: rgba(205, 220, 255, 0.3); }
+:root[data-theme='dark'] .tl-chip { background: rgba(2, 173, 17, 0.2); color: #4ade5a; }
+:root[data-theme='dark'] .tl-estado i { box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 1px rgba(205, 220, 255, 0.3); background: rgba(205, 220, 255, 0.3); }
+:root[data-theme='dark'] .tl-lista li[data-e='done'] .tl-estado i { background: #02ad11; box-shadow: 0 0 0 2px rgba(2, 173, 17, 0.3); }
+
+/* Botón de tema */
+.tema-btn {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 999px; background: rgba(31, 42, 61, 0.07); color: var(--ink); cursor: pointer;
+}
+.tema-btn:hover { background: rgba(31, 42, 61, 0.13); }
+.tema-btn:focus-visible { outline: 2.3px solid #2a52c4; outline-offset: 2px; }
+.tema-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme='dark'] .tema-btn { background: var(--g-fill2); }
+:root[data-theme='dark'] .tema-btn:hover { background: var(--g-on); }
+:root[data-theme='dark'] .tema-btn:focus-visible { outline-color: #93afff; }
+.side-foot { gap: 8px; }
+.side-foot .al { margin-right: auto; }
+
+/* Móvil: los tokens del cristal y del fondo pasan a la paleta Noche */
+:root[data-theme='dark'] .m-app {
+  --m-bg: #0b1226;
+  --m-map-bg: #131b26;
+  --m-surface: #111a2e;
+  --m-ink: #eef3ff;
+  --m-muted: #a9b6d3;
+  --m-accent: #93afff;
+  --m-accent-ink: #b3c6ff;
+  --m-accent-soft: rgba(147, 175, 255, 0.2);
+  --m-line: rgba(205, 220, 255, 0.14);
+  --m-glass: rgba(16, 30, 62, 0.82);
+  --m-glass-thick: rgba(16, 30, 62, 0.9);
+  --m-glass-card: rgba(16, 30, 62, 0.78);
+  --m-glass-solid: #111a2e;
+  --m-glass-edge: rgba(205, 220, 255, 0.14);
+  --m-glass-hi: inset 0 1px 0 rgba(205, 220, 255, 0.08);
+  --m-glass-sh: 0 12px 39px rgba(0, 0, 0, 0.45);
+  --m-shadow-card: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --m-fill: rgba(205, 220, 255, 0.08);
+  --m-wash: linear-gradient(160deg, #0d1426, #0b1226);
+}
+
+/* Logo: el azul oscuro de día se pierde sobre paneles oscuros. En Noche el isotipo usa el
+   acento de la paleta (#93afff); el del panel de marca del registro ya es blanco (`data-tono`).
+   El color que elige Ctrl + , sólo rige de día. */
+:root[data-theme='dark'] .mark:not([data-tono='blanco']),
+:root[data-theme='dark'] .lg-logo { background-color: #93afff; }

@@ -11,6 +11,9 @@ import { createMovementController, type ActiveMove } from '../lib/movement';
 import { POLL_MS, haversineM, type TruckState } from '../lib/trucks';
 import { recortarRuta } from '../lib/route';
 import { registrarBase, registrarMapa } from '../lib/mapHandle';
+import { estiloCargado, quitarParadasDeColectivo } from '../lib/capasMapa';
+import { aplicarPaletaOscura } from '../lib/paletaOscura';
+import { suscribirTema, temaActual } from '../lib/tema';
 import { seguimientoDe } from '../state/seguimientoViaje';
 
 /*
@@ -41,6 +44,9 @@ const PIN_SCALE_PER_ZOOM = 0.09;
  * pesos de Leaflet son píxeles de pantalla, así que no cambian con el zoom. */
 const ROUTE_COLOR = '#2a52c4';
 const ROUTE_EDGE_COLOR = '#1b3a99';
+/* En el mapa oscuro la ruta usa el azul claro de la paleta nocturna. */
+const ROUTE_COLOR_DARK = '#4d9af2';
+const ROUTE_EDGE_COLOR_DARK = '#2a62b8';
 const ROUTE_WEIGHT = 4.8;
 const ROUTE_EDGE_WEIGHT = 8.8;
 /*
@@ -142,7 +148,7 @@ export default function MapView({
     let showColoredRoads = false;
 
     const applyRoadColorMode = () => {
-      if (!lib.isStyleLoaded()) return;
+      if (!estiloCargado(lib)) return;
       lib.getStyle().layers.forEach((layer) => {
         const sourceLayer = (layer as { 'source-layer'?: string })['source-layer'] || '';
         const isRoadLine =
@@ -170,7 +176,12 @@ export default function MapView({
     };
 
     const neutralizeBuildings = () => {
-      if (!lib.isStyleLoaded()) return;
+      if (!estiloCargado(lib)) return;
+      quitarParadasDeColectivo(lib);
+      if (temaActual() === 'dark') {
+        aplicarPaletaOscura(lib);
+        return;
+      }
       lib.getStyle().layers.forEach((layer) => {
         const sourceLayer = (layer as { 'source-layer'?: string })['source-layer'] || '';
         if (layer.type === 'fill' && sourceLayer === 'building') {
@@ -192,7 +203,17 @@ export default function MapView({
     lib.on('styledataloading', mostrarCargaEstilo);
     lib.on('load', mapaListo);
     lib.on('style.load', neutralizeBuildings);
+    lib.on('style.load', ocultarCargaEstilo);
     lib.on('error', ocultarCargaEstilo);
+
+    /* Cambio de tema: se recarga el estilo base limpio y `style.load` aplica la paleta que toca. */
+    let temaDelMapa = temaActual();
+    const desuscribirTema = suscribirTema(() => {
+      if (temaActual() === temaDelMapa) return;
+      temaDelMapa = temaActual();
+      lib.setStyle(MAP_STYLE);
+      redibujarViajeRef.current?.();
+    });
 
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
@@ -233,6 +254,7 @@ export default function MapView({
 
     return () => {
       observer.disconnect();
+      desuscribirTema();
       document.removeEventListener('keydown', onKeyDown);
       movementRef.current?.stop();
       movementRef.current = null;
@@ -437,8 +459,17 @@ export default function MapView({
     /* Misma geometría en dos capas: la oscura abajo, la clara encima. */
     const trazar = (puntos: [number, number][], dashArray?: string) => {
       const base = { opacity: 1, lineJoin: 'round', lineCap: 'round', dashArray } as const;
-      L.polyline(puntos, { ...base, color: ROUTE_EDGE_COLOR, weight: ROUTE_EDGE_WEIGHT }).addTo(capaRuta);
-      L.polyline(puntos, { ...base, color: ROUTE_COLOR, weight: ROUTE_WEIGHT }).addTo(capaRuta);
+      const oscuro = temaActual() === 'dark';
+      L.polyline(puntos, {
+        ...base,
+        color: oscuro ? ROUTE_EDGE_COLOR_DARK : ROUTE_EDGE_COLOR,
+        weight: ROUTE_EDGE_WEIGHT,
+      }).addTo(capaRuta);
+      L.polyline(puntos, {
+        ...base,
+        color: oscuro ? ROUTE_COLOR_DARK : ROUTE_COLOR,
+        weight: ROUTE_WEIGHT,
+      }).addTo(capaRuta);
     };
 
     const dibujarRuta = (

@@ -81,7 +81,9 @@ def test_stop_pins_share_one_style_and_only_the_target_pulses():
 def test_dashboard_glass_layer():
     text = built_css()
     assert "--g-bg:#173674c4" in text  # rgba(23,54,116,.77)
-    assert "--g-bg:#fffffff2" in text  # rgba(255,255,255,.95)
+    # Los paneles grandes son casi opacos (92 %) y el cristal queda para lo pequeño.
+    assert "--panel-bg:#ffffffeb" in text  # rgba(255,255,255,.92)
+    assert "--g-bg:var(--panel-bg)" in text
     assert ".content,.grid,.grid>.col:first-child,.mapcard{display:contents}" in text
     assert re.search(r"\.mapbox\{[^}]*position:absolute[^}]*inset:0", text)
     # El estilo heredado de `data-mobile-view` ya no existe: el shell móvil
@@ -106,7 +108,7 @@ def test_el_acceso_usa_sus_propios_estilos_acotados():
     text = built_css()
     assert re.search(r"body:has\(\.login-page\)\{[^}]*padding:0", text)
     assert ".login-page .lg-card{" in text
-    assert "prefers-color-scheme:dark" in text
+    assert re.search(r"\[data-theme=.?dark.?\][^{]*\.login-page", text)
 
 
 @requires_build
@@ -359,3 +361,18 @@ def test_mobile_layout_no_depende_del_ancho_de_la_ventana():
     app = (DIST.parent / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "(hover: none) and (pointer: coarse)" in app
     assert "max-width" not in app
+
+
+@requires_build
+def test_el_tema_oscuro_cuelga_del_atributo_y_no_del_sistema():
+    """El botón claro/oscuro manda: ninguna hoja lee `prefers-color-scheme` por su cuenta."""
+    text = built_css()
+    propios = Path(__file__).resolve().parent.parent / "frontend" / "src" / "styles"
+    # La librería del mapa trae sus propias reglas de sistema: sólo cuentan las del proyecto.
+    for hoja in propios.glob("*.css"):
+        assert "prefers-color-scheme" not in hoja.read_text(encoding="utf-8"), hoja.name
+    assert re.search(r"\[data-theme=.?dark.?\]", text)
+    # El dashboard oscuro cambia la tinta y las superficies, no sólo el fondo.
+    assert re.search(r"\[data-theme=.?dark.?\]\{[^}]*--ink:#eef3ff", text)
+    assert re.search(r"\[data-theme=.?dark.?\]\{[^}]*--panel-bg:#101e3eeb", text)
+    assert ".tema-btn{" in text
