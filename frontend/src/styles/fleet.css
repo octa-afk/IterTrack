@@ -62,3 +62,8 @@
 .unit-mapa:hover{background:#21429f}
 .unit-mapa:active{transform:scale(.98)}
 .unit-mapa:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+
+/* Columnas de la flota centradas, encabezados incluidos (incluye las numéricas). */
+.fleet-table th,
+.fleet-table td { text-align: center; }
+.fleet-table th button { justify-content: center; }

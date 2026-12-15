@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useDashboard } from '../state/useDashboard';
 import { Mark } from './Mark';
+import { ThemeToggle } from './ThemeToggle';
 
 /*
  * `to` navega; sin `to` la sección todavía no existe y se muestra deshabilitada
@@ -130,6 +131,7 @@ export function Sidebar({ navOpen, onToggleNav, onLogout }: SidebarProps) {
           >
             {alertCount} alertas
           </button>
+          <ThemeToggle />
           <div className="avatar" title="Tu perfil" aria-label="Tu perfil">
             {userInitials}
           </div>

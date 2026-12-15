@@ -316,12 +316,6 @@
     --panel-bg:rgba(255,255,255,.92);--glass-thin:rgba(255,255,255,.56);
     --glass-thick:rgba(255,255,255,.9);--surface:#fff;--surface-line:rgba(11,23,51,.1);
   }
-  @media (prefers-color-scheme:dark){
-    :root{
-      --panel-bg:rgba(16,30,62,.92);--glass-thin:rgba(16,27,52,.58);
-      --glass-thick:rgba(16,30,62,.9);--surface:#111a2e;--surface-line:rgba(255,255,255,.12);
-    }
-  }
   :root{--g-bg:var(--panel-bg)}
   /* Controles que flotan sobre el mapa: cristal fino, ícono en tinta. */
   .mapcard .card-h,.leaflet-bar{background:var(--glass-thin);border-color:var(--g-bd)}

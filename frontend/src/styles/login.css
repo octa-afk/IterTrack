@@ -37,7 +37,7 @@
   line-height: 1.45;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme='dark'] {
   .login-page {
     --canvas: #070d1b;
     --surface: #111a2e;
@@ -66,7 +66,7 @@ body:has(.login-page) {
   overflow: auto;
   background: #eef3fa;
 }
-@media (prefers-color-scheme: dark) {
+:root[data-theme='dark'] {
   body:has(.login-page) { background: #070d1b; }
 }
 
@@ -78,7 +78,7 @@ body:has(.login-page) {
   padding: calc(28px + env(safe-area-inset-top)) 80px 0;
 }
 .login-page .lg-logo { height: 50px; width: auto; }
-@media (prefers-color-scheme: dark) {
+:root[data-theme='dark'] {
   .login-page .lg-logo { background-color: #fff; }
 }
 

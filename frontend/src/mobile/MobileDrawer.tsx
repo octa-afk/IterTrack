@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Mark } from '../components/Mark';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useDashboard } from '../state/useDashboard';
 import { Icon } from './icons';
 
@@ -49,6 +50,7 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
             <Mark decorative />
             IterTrack
           </div>
+          <ThemeToggle className="m-btn-ghost m-btn-ghost--fill m-tema" />
           <button
             className="m-btn-ghost m-btn-ghost--fill"
             type="button"
