@@ -23,7 +23,7 @@ Plataforma de rastreo y telemetría satelital GPS para flotas de camiones en tie
 
 ## 🚀 Características
 
-* **Panel en vivo:** mapa **Leaflet + MapLibre** (mosaicos de OpenFreeMap) con el marcador de cada camión rotado según su rumbo y el recorrido del último tramo continuo.
+* **Panel en vivo:** mapa **Leaflet + MapLibre** (mosaicos de OpenFreeMap) con el marcador de cada camión rotado según su rumbo. Al seleccionar uno se dibujan sus paradas y la ruta hasta la próxima, y su detalle (velocidad, combustible, chofer, rumbo y gráfico) se despliega en la fila del panel de flota.
 * **Secciones:** `Panel` (mapa), `Camiones` (tabla de flota) y `Rutas` (viajes y destinos). `Reportes` y `Ajustes` figuran como próximas. Hay vistas propias para móvil.
 * **Viajes tercerizados:** dador de carga, camión, chofer y paradas con coordenada. El mapa dibuja la ruta por calles hasta la próxima parada y el viaje avanza solo con la telemetría.
 * **Ingesta por dispositivo:** cada equipo tiene su propio token (hash SHA-256, visible una sola vez) y emite por `POST /devices/ingest`. No hay forma de inyectar posiciones con una cuenta humana.
@@ -61,7 +61,7 @@ IterTrack/
 ├── Dockerfile         # Multi-stage: Node compila la SPA, Python corre la app
 ├── docker-compose.yml # caddy, web, worker y postgres
 ├── Caddyfile          # TLS
-├── docs/              # ARCHITECTURE, DEPLOYMENT y DESIGN
+├── docs/              # ARCHITECTURE y DEPLOYMENT
 ├── odd/tasks/         # Decisiones de diseño por feature
 ├── AGENTS.md          # Reglas para agentes de IA
 └── ROADMAP.md         # Visión de producto
@@ -122,7 +122,7 @@ Los tests no necesitan PostgreSQL. Los de SPA y CSS se saltean si falta `fronten
 
 ## 🛰 Simulación de telemetría
 
-El simulador emite **solo** por `POST /devices/ingest`, igual que un ESP32. Cada camión recorre su propio circuito urbano real de Córdoba (georreferenciado con OSRM, datos de OpenStreetMap bajo ODbL) y, si hay un viaje abierto, conduce la geometría de su ruta.
+El simulador emite **solo** por `POST /devices/ingest`, igual que un ESP32. Con un viaje abierto, cada camión va por donde el mapa dibuja: la ruta hasta la próxima parada (o una recta, sin proveedor de ruteo), y la vuelve a pedir si el viaje cambia. Sin viaje, recorre su propio circuito urbano de Córdoba (georreferenciado con OSRM, datos de OpenStreetMap bajo ODbL).
 
 ```bash
 make demo         # migra, siembra la demo, levanta la API y simula; Ctrl+C corta
@@ -135,6 +135,7 @@ Las credenciales salen de `ADMIN_API_USER` y `ADMIN_API_PASSWORD` en el `.env` r
 * Aprovisiona un dispositivo `SIM-<id>` por camión y **saltea** los camiones ocupados por hardware real; `--force` lo revoca.
 * Al arrancar borra el historial de sus propios camiones; `--keep-history` lo conserva.
 * Si no hay viaje abierto, reabre el último terminado para que el mapa tenga ruta.
+* Si la API o el ruteo fallan, espera en el lugar (de 5 a 60 s) en vez de inventar un recorrido.
 
 ---
 
@@ -155,7 +156,7 @@ La referencia completa e interactiva de endpoints es **Swagger** en `/docs`. Los
 | Grupo | Endpoints | Quién |
 |---|---|---|
 | Auth | `/auth/register`, `/auth/login`, `/auth/me` | Público / Bearer |
-| Camiones | `/trucks`, `/trucks/{id}/location`, `/trucks/{id}/iter` | Bearer (alta: `org_admin`) |
+| Camiones | `/trucks`, `/trucks/live`, `/trucks/{id}/location`, `/trucks/{id}/iter` | Bearer (alta: `org_admin`) |
 | Dispositivos | `/devices` (alta, reasignar, rotar token, revocar) | admin |
 | Ingesta | `POST /devices/ingest` | Token de dispositivo |
 | Viajes | `/chargers`, `/depots`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
@@ -199,7 +200,6 @@ El despliegue usa la imagen publicada en **GHCR** con Docker Compose (Caddy para
 
 * [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): arquitectura y flujo de datos.
 * [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md): despliegue y operación.
-* [`docs/DESIGN.md`](./docs/DESIGN.md): reglas visuales.
 * [`odd/tasks/`](./odd/tasks): decisiones de diseño por feature (por ejemplo `destinations.md` e `ingest-alerts.md`).
 * [`ROADMAP.md`](./ROADMAP.md): visión de producto.
 * [`AGENTS.md`](./AGENTS.md): reglas para agentes de IA.

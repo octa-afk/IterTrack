@@ -9,15 +9,20 @@ SPA en **React 19 + TypeScript + Vite**. FastAPI la sirve desde `frontend/dist`
 - **API client:** `src/api/` — wrappers tipados sobre `/auth`, `/config`, `/trucks`
   y viajes/destinos (`/trips`, `/chargers`, `/depots`). Contrato: `source/schemas/`,
   `source/services/`.
-- **Componentes:** `src/components/` — mapa, lista de flota, buscador, detalle,
-  gráficos y layout con lateral.
+- **Componentes:** `src/components/` — mapa, lista de flota, buscador, detalle
+  (dentro de la fila del camión elegido), gráficos, marca (`BrandLogo`) y layout
+  con lateral.
 - **Móvil:** `src/mobile/` — layout, drawer y vistas propias, que sólo se montan en un dispositivo móvil (`(hover: none) and (pointer: coarse)` en `App.tsx`). Achicar la ventana de una PC no lo activa: el escritorio mantiene sus paneles flotantes a cualquier ancho.
 - **Lógica pura:** `src/lib/` — `truckIcon`, `movement`, `route`, `mapHandle` y
-  `trucks` (`POLL_MS`, `isFresh`, `buildHistory`).
+  `trucks` (`POLL_MS`, `aplicarEstado`, `buildHistory`).
 - **Estado:** `src/state/DashboardProvider.tsx` — guard de sesión contra `/auth/me`,
-  polling cada 3 s y carga del historial al seleccionar un camión.
-- **Estilos:** `src/styles/base.css` (sizing del root), `auth.css` (login y registro,
-  scopeado a `.auth-page`), `dashboard.css` (escritorio) y `mobile.css` (móvil,
+  flota desde `GET /trucks/live` cada 3 s y carga del historial al seleccionar un
+  camión. `seguimientoViaje.ts` mantiene el viaje abierto y la ruta del camión
+  seleccionado, compartidos por el mapa y el panel (`useNextStop`).
+- **Polling:** todo pasa por `iniciarPolling` (`state/polling.ts`): sin pedidos
+  superpuestos y en pausa con la pestaña oculta. No agregar `setInterval` sueltos.
+- **Estilos:** `src/styles/base.css` (sizing del root), `login.css` (login),
+  `auth.css` (registro, scopeado a `.auth-page`), `dashboard.css` (escritorio) y `mobile.css` (móvil,
   colgado de `.m-app`). Cada hoja define sus propios tokens.
 
 ## Scripts

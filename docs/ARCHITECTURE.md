@@ -31,7 +31,7 @@ flowchart LR
 
 | Componente | Responsabilidad |
 |---|---|
-| **Router de tracking** | Alta de vehículo, activación, transferencia entre organizaciones, consulta de ubicación y de historial. |
+| **Router de tracking** | Alta de vehículo, activación, transferencia entre organizaciones, foto de la flota en vivo, consulta de ubicación y de historial. |
 | **Router de ingesta de dispositivos** | `POST /devices/ingest` (lote de puntos con token de equipo) y la administración del ciclo de vida del dispositivo. |
 | **Router de alertas** | Lectura de alertas abiertas y cierre manual. Agrupa los rechazos de ingesta. |
 | **Router de autenticación** | Registro con código de invitación, login (OAuth2 password flow), emisión y verificación de JWT. |
@@ -82,6 +82,19 @@ sequenceDiagram
 **Por qué validar en el borde:** el origen de los datos es un dispositivo en la calle. Puede mandar coordenadas imposibles, rumbo negativo o un timestamp del futuro. Si eso entra a la base, el mapa y cualquier estadística posterior quedan contaminados. La validación de rangos vive en el esquema, no en el endpoint, para que sea imposible saltearla.
 
 **Por qué auditar lo rechazado.** Un punto descartado en silencio es un camión que desaparece del mapa y nadie sabe por qué. Cada rechazo queda persistido con su payload y su motivo, y se agrupa en una **alerta** por `(dispositivo, tipo de problema)`: un equipo mal aprovisionado rechaza en cada lote, y una alerta con veinte ocurrencias dice más que veinte alertas sueltas. Si la alerta se cierra y el problema vuelve, la nueva queda enlazada con la anterior, así se distingue una reincidencia de un problema nuevo. La organización se copia del dispositivo, de modo que una alerta de "sin asignación" también queda acotada al tenant.
+
+### 3.1 Lectura en vivo
+
+El panel lee la flota con `GET /trucks/live`: un solo pedido devuelve cada camión de la organización con su último punto medido, en vez de un pedido por camión en cada latido. El estado lo calcula el servidor con su reloj, para que no dependa de la hora de la computadora de quien mira:
+
+| Estado | Condición (se evalúa en este orden) |
+|---|---|
+| `stop` | Nunca reportó o el último punto tiene más de 10 minutos |
+| `alert` | Más de 90 km/h |
+| `idle` | Menos de 3 km/h |
+| `move` | El resto |
+
+En el cliente, el polling es único por recurso: nunca hay dos pedidos superpuestos y se pausa con la pestaña oculta. El viaje abierto y la ruta del camión seleccionado se comparten entre el mapa y el panel; la ruta se vuelve a pedir cuando cambian las paradas o el camión se aleja más de 120 m del trazo.
 
 ## 4. Autenticación y autorización
 
