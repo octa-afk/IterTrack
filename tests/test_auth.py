@@ -132,6 +132,29 @@ def test_me_with_valid_token_returns_user(auth_client):
     assert response.json()["username"] == "chofer1"
 
 
+def test_me_returns_email_with_reserved_local_domain(auth_client, db_session, test_org):
+    """El seed usa dominios .local: /auth/me no debe fallar al serializarlos."""
+    from source.models.user import User
+    from source.services.auth import hash_password
+
+    db_session.add(
+        User(
+            username="demo",
+            email="demo@itertrack.local",
+            full_name="Demo",
+            hashed_password=hash_password("SeguraABC1234"),
+            organization_id=test_org.id,
+        )
+    )
+    db_session.commit()
+
+    token = login(auth_client, username="demo").json()["access_token"]
+    response = auth_client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "demo@itertrack.local"
+
+
 def test_me_without_token_returns_401(auth_client):
     response = auth_client.get("/auth/me")
     assert response.status_code == 401
