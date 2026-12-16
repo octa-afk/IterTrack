@@ -131,7 +131,7 @@
   position: absolute;
   inset: 0;
   overflow-y: auto;
-  padding: calc(var(--m-top) + 40px) 16px 32px;
+  padding: calc(var(--m-top) + 40px) 16px calc(32px + env(safe-area-inset-bottom, 0px));
   background: var(--m-wash);
   pointer-events: auto;
 }
@@ -233,8 +233,8 @@
   margin: 0 -4px 20px;
   padding: 6px 8px 6px 6px;
   position: sticky;
-  /* Compensa los 40px de más del relleno superior: fija a `--m-top`, como el buscador. */
-  top: -40px;
+  /* Al desplazarse se fija en `--m-top` (ya incluye el safe-area), como el buscador. */
+  top: var(--m-top);
   z-index: 5;
   border-radius: var(--m-r-sheet);
   background: var(--m-glass-thick);
@@ -587,7 +587,7 @@
 
 .m-cta {
   position: sticky;
-  bottom: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
   margin-top: 16px;
   width: 100%;
   height: 56px;
@@ -852,7 +852,8 @@
   top: 0;
   bottom: 0;
   width: min(312px, 86%);
-  padding: calc(var(--m-top) + 40px) 16px 28px;
+  padding: calc(var(--m-top) + 40px) calc(16px + env(safe-area-inset-right, 0px))
+    calc(28px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   border-radius: 0 var(--m-r-sheet) var(--m-r-sheet) 0;

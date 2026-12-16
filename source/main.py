@@ -18,7 +18,15 @@ from source.services.tracking import router as tracking_router
 
 # Built React app (Vite). Build it with: npm --prefix frontend run build
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-FAVICON = Path(__file__).resolve().parent / "static" / "isologo.png"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+FAVICON = STATIC_DIR / "isologo.png"
+MANIFEST = STATIC_DIR / "manifest.webmanifest"
+PWA_ICONS = {
+    "icon-192.png": STATIC_DIR / "icons" / "icon-192.png",
+    "icon-512.png": STATIC_DIR / "icons" / "icon-512.png",
+    "icon-maskable-512.png": STATIC_DIR / "icons" / "icon-maskable-512.png",
+    "apple-touch-icon.png": STATIC_DIR / "icons" / "apple-touch-icon.png",
+}
 
 
 class DocsUrls(TypedDict):
@@ -133,3 +141,21 @@ def view_register():
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return FileResponse(FAVICON)
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    return FileResponse(MANIFEST, media_type="application/manifest+json")
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+def apple_touch_icon():
+    return FileResponse(PWA_ICONS["apple-touch-icon.png"], media_type="image/png")
+
+
+@app.get("/icons/{filename}", include_in_schema=False)
+def pwa_icon(filename: str):
+    target = PWA_ICONS.get(filename)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Icon not found")
+    return FileResponse(target, media_type="image/png")
