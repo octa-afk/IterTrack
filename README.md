@@ -191,7 +191,7 @@ La demo corre en un host aislado con su propia base. El login tiene un botón **
 
 La contraseña de `demo` es pública por diseño ([`deploy/.env.example`](./deploy/.env.example)). Las de `demo-admin` y `platform_admin` nunca salen del servidor: con el admin público, cualquiera podía borrar el historial o desactivar camiones. Los datos se resetean cada 24 h y un cron cada 15 min reinicia los viajes terminados.
 
-El despliegue usa la imagen publicada en **GHCR** con Docker Compose (Caddy para TLS, `web`, `worker` y Postgres sin puertos publicados). El runbook completo está en [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
+El despliegue usa imágenes publicadas en **GHCR** con Docker Compose (Caddy para TLS, `web` y Postgres sin puertos publicados). Hay dos: `itertrack` es el producto, sin nada de demo, e `itertrack-demo` agrega el simulador y el seed; el servicio `worker` solo arranca con el profile `demo`. El runbook completo está en [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
 
 ---
 
