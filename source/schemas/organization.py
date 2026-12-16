@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class OrganizationCreate(BaseModel):
@@ -24,3 +25,36 @@ class OrganizationResponse(BaseModel):
     invitation_active: bool
 
     model_config = {"from_attributes": True}
+
+
+class MemberResponse(BaseModel):
+    id: int
+    username: str
+    full_name: str
+    # `str` y no `EmailStr`: una sola fila con un email que hoy no valida no debe
+    # dejar sin listado a toda la organización.
+    email: str
+    role: str
+    disabled: bool
+
+    model_config = {"from_attributes": True}
+
+
+class MemberUpdate(BaseModel):
+    """Cambios sobre un integrante: sólo viaja lo que cambia.
+
+    `platform_admin` no está entre los roles asignables.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["org_admin", "member"] | None = None
+    disabled: bool | None = None
+
+    @field_validator("role", "disabled")
+    @classmethod
+    def reject_null(cls, v: str | bool | None) -> str | bool:
+        # Omitir un campo lo deja como está; mandar `null` es un error.
+        if v is None:
+            raise ValueError("El campo no puede ser nulo")
+        return v

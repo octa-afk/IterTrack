@@ -1,4 +1,4 @@
-"""Administrative organization and invitation management.
+"""Administrative organization, invitation and member management.
 
 Two administrator scopes exist and they are not interchangeable:
 
@@ -19,6 +19,7 @@ from source import models, schemas
 from source.database.database import get_db
 from source.models.user import ROLE_PLATFORM_ADMIN
 from source.services.auth import (
+    forbid_demo_account,
     require_org_admin,
     require_org_admin_or_platform,
     require_platform_admin,
@@ -134,3 +135,57 @@ def revoke_invitation(
     db.commit()
     db.refresh(organization)
     return organization
+
+
+@router.get("/{organization_id}/members", response_model=list[schemas.MemberResponse])
+def list_members(
+    organization_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_org_admin),
+):
+    organization = _ensure_scope(current_user, _get_organization(db, organization_id))
+    return (
+        db.query(models.User)
+        .filter(
+            models.User.organization_id == organization.id,
+            models.User.role != ROLE_PLATFORM_ADMIN,
+        )
+        .order_by(models.User.id)
+        .all()
+    )
+
+
+@router.patch(
+    "/{organization_id}/members/{user_id}", response_model=schemas.MemberResponse
+)
+def update_member(
+    organization_id: int,
+    user_id: int,
+    changes: schemas.MemberUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_org_admin),
+):
+    organization = _ensure_scope(current_user, _get_organization(db, organization_id))
+    member = db.get(models.User, user_id)
+    # Las cuentas de plataforma no son integrantes: se informan como inexistentes.
+    if (
+        member is None
+        or member.organization_id != organization.id
+        or member.role == ROLE_PLATFORM_ADMIN
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
+        )
+    # Quien llama es un org_admin habilitado y no puede tocarse a sí mismo, así
+    # que la organización nunca queda sin administrador.
+    if member.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No podés modificar tu propia cuenta",
+        )
+    forbid_demo_account(member)
+    for field, value in changes.model_dump(exclude_unset=True).items():
+        setattr(member, field, value)
+    db.commit()
+    db.refresh(member)
+    return member

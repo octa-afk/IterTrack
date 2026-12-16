@@ -33,6 +33,7 @@ class UserResponse(BaseModel):
     full_name: str
     disabled: bool
     role: str
+    organization_id: int
 
     model_config = {"from_attributes": True}
 

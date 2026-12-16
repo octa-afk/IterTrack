@@ -176,6 +176,10 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     limiter.clear(user_key)
+    # Recién después de verificar la contraseña: a quien no la sabe no se le
+    # revela que la cuenta existe y está deshabilitada.
+    if user.disabled:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuario deshabilitado")
     access_token = create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
 
@@ -185,7 +189,7 @@ def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
 
 
-def _forbid_demo_account(user: models.User) -> None:
+def forbid_demo_account(user: models.User) -> None:
     """La cuenta demo es compartida y su contraseña es pública: no se edita."""
     if settings.demo_enabled and user.username == settings.demo_username:
         raise HTTPException(
@@ -200,7 +204,7 @@ def update_users_me(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    _forbid_demo_account(current_user)
+    forbid_demo_account(current_user)
     data = changes.model_dump(exclude_unset=True)
     email = data.get("email")
     if email and (
@@ -222,7 +226,7 @@ def change_password(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    _forbid_demo_account(current_user)
+    forbid_demo_account(current_user)
     # Mismo tope que el login: con un token robado no se puede adivinar la clave.
     key = f"password:{current_user.id}"
     retry_after = limiter.retry_after(

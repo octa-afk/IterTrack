@@ -37,6 +37,7 @@ export default defineConfig({
       '/reports': 'http://localhost:8000',
       '/chargers': 'http://localhost:8000',
       '/depots': 'http://localhost:8000',
+      '/organizations': 'http://localhost:8000',
       '/health': 'http://localhost:8000',
     },
   },

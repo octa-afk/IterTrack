@@ -5,9 +5,9 @@ SPA en **React 19 + TypeScript + Vite**. FastAPI la sirve desde `frontend/dist`
 `odd/tasks/react-frontend-migration.md`.
 
 - **Rutas:** `/` (login), `/register`, `/map` (panel), `/fleet` (Camiones) y
-  `/viajes` (Rutas), `/reportes` y `/ajustes` (Mi perfil) — React Router.
-- **API client:** `src/api/` — wrappers tipados sobre `/auth`, `/config`, `/trucks`
-  y viajes/destinos (`/trips`, `/chargers`, `/depots`). Contrato: `source/schemas/`,
+  `/viajes` (Rutas), `/reportes` y `/ajustes` (Mi perfil y Equipo) — React Router.
+- **API client:** `src/api/` — wrappers tipados sobre `/auth`, `/config`, `/trucks`,
+  viajes/destinos (`/trips`, `/chargers`, `/depots`) y organización (`/organizations`). Contrato: `source/schemas/`,
   `source/services/`.
 - **Componentes:** `src/components/` — mapa, lista de flota, buscador, detalle,
   gráficos y layout con lateral.
@@ -34,8 +34,8 @@ Requiere **Node.js 22+**.
 
 ## Desarrollo
 
-El dev server proxya `/auth`, `/trucks`, `/devices`, `/trips`, `/chargers`,
-`/depots` y `/health` a `http://localhost:8000`, así que hay que tener la API
+El dev server proxya `/auth`, `/trucks`, `/devices`, `/trips`, `/reports`,
+`/chargers`, `/depots`, `/organizations` y `/health` a `http://localhost:8000`, así que hay que tener la API
 corriendo. `/config` no se proxya: el dev server responde un mock con la demo
 encendida para que el botón «Entrar a la demo» aparezca en local.
 

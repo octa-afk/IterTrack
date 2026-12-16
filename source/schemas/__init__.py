@@ -22,7 +22,13 @@ from .device import (
     DeviceResponse,
 )
 from .ingestion import DeviceIngestBatch, DeviceIngestPoint
-from .organization import InvitationRotate, OrganizationCreate, OrganizationResponse
+from .organization import (
+    InvitationRotate,
+    MemberResponse,
+    MemberUpdate,
+    OrganizationCreate,
+    OrganizationResponse,
+)
 from .truck import Truck
 
 __all__ = [
@@ -39,6 +45,8 @@ __all__ = [
     "DeviceReassign",
     "DeviceResponse",
     "InvitationRotate",
+    "MemberResponse",
+    "MemberUpdate",
     "OrganizationCreate",
     "OrganizationResponse",
     "PasswordChange",

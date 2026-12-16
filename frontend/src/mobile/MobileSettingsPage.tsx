@@ -1,5 +1,6 @@
 import { useOutletContext } from 'react-router-dom';
 import { ProfileForms } from '../components/ProfileForms';
+import { TeamSection } from '../components/TeamSection';
 import type { MobileOutletContext } from './context';
 import { Icon } from './icons';
 
@@ -17,6 +18,7 @@ export default function MobileSettingsPage() {
 
       <div className="m-list m-ajustes">
         <ProfileForms cardClass="m-card" />
+        <TeamSection cardClass="m-card" />
       </div>
     </section>
   );
