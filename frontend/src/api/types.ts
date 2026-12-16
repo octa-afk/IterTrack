@@ -46,6 +46,11 @@ export interface Organization {
   invitation_active: boolean;
 }
 
+/** GET/PATCH /organizations/{id}/settings. */
+export interface OrganizationSettings {
+  speed_limit_kmh: number;
+}
+
 export interface Member {
   id: number;
   username: string;
@@ -137,6 +142,9 @@ export interface Depot {
   lng: number;
   radius_m: number;
 }
+
+/** POST /depots; PATCH /depots/{id} manda sólo lo que cambia. */
+export type DepotPayload = Omit<Depot, 'id'>;
 
 export interface TripStop {
   id: number;

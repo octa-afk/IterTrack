@@ -1,6 +1,6 @@
-/* Invitación e integrantes. Contract: source/services/organizations.py. */
+/* Invitación, integrantes y ajustes. Contract: source/services/organizations.py. */
 import { apiRequest } from './client';
-import type { Member, MemberChanges, Organization } from './types';
+import type { Member, MemberChanges, Organization, OrganizationSettings } from './types';
 
 export function getInvitation(organizationId: number): Promise<Organization> {
   return apiRequest<Organization>(`/organizations/${organizationId}/invitation`);
@@ -37,5 +37,20 @@ export function updateMember(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(changes),
+  });
+}
+
+export function getSettings(organizationId: number): Promise<OrganizationSettings> {
+  return apiRequest<OrganizationSettings>(`/organizations/${organizationId}/settings`);
+}
+
+export function updateSettings(
+  organizationId: number,
+  settings: OrganizationSettings,
+): Promise<OrganizationSettings> {
+  return apiRequest<OrganizationSettings>(`/organizations/${organizationId}/settings`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
   });
 }

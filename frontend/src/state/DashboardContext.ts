@@ -8,6 +8,10 @@ export interface DashboardState {
   userInitials: string;
   /** Rol del usuario autenticado; `member` es de sólo lectura. */
   role: string;
+  /** Velocidad máxima de la organización, en km/h. */
+  speedLimit: number;
+  /** Guarda la velocidad máxima y la aplica sin recargar. */
+  saveSpeedLimit: (kmh: number) => Promise<void>;
   ready: boolean;
   visibleTrucks: TruckState[];
   /** Camión seleccionado; `null` = ninguno y el mapa no dibuja traza. */

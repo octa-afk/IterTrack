@@ -158,9 +158,10 @@ La referencia completa e interactiva de endpoints es **Swagger** en `/docs`, apa
 | Camiones | `/trucks`, `/trucks/{id}/location`, `/trucks/{id}/iter` | Bearer (alta: `org_admin`) |
 | Dispositivos | `/devices` (alta, reasignar, rotar token, revocar) | admin |
 | Ingesta | `POST /devices/ingest` | Token de dispositivo |
-| Viajes | `/chargers`, `/depots`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
+| Viajes | `/chargers`, `/depots`, `/depots/{id}`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
 | Alertas | `/alerts`, `/alerts/{id}/close` | Bearer (cerrar: `org_admin`) |
 | Organizaciones | `/organizations`, `/organizations/{id}/invitation`, `/organizations/{id}/members`, `/organizations/{id}/members/{user_id}` | admin |
+| Ajustes | `/organizations/{id}/settings` (velocidad máxima) | Bearer (cambiar: `org_admin`) |
 
 **Autenticación en la API:** `POST /auth/login` con `username` y `password` como *form-data* devuelve un JWT; se envía como `Authorization: Bearer <token>` (expira según `ACCESS_TOKEN_EXPIRE_MINUTES`, 60 por defecto). `POST /auth/register` exige un `invitation_code` activo; uno revocado o vencido responde `400`. Un usuario deshabilitado no puede iniciar sesión (`403`).
 

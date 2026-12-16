@@ -53,7 +53,8 @@ export const STATUS: Record<TruckStatus, { label: string }> = {
   alert: { label: 'Alerta' },
 };
 
-export const SPEED_LIMIT = 90;
+/** Sólo si no se pudo leer el de la organización (`/organizations/{id}/settings`). */
+export const DEFAULT_SPEED_LIMIT = 90;
 export const FRESH_MS = 5 * 60e3;
 export const HISTORY_MAX = 18;
 export const POLL_MS = 3000;

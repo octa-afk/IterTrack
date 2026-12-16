@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from source.models.organization import MAX_SPEED_LIMIT_KMH, MIN_SPEED_LIMIT_KMH
+
 
 class OrganizationCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
@@ -25,6 +27,18 @@ class OrganizationResponse(BaseModel):
     invitation_active: bool
 
     model_config = {"from_attributes": True}
+
+
+class OrganizationSettings(BaseModel):
+    speed_limit_kmh: int
+
+    model_config = {"from_attributes": True}
+
+
+class OrganizationSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    speed_limit_kmh: int = Field(..., ge=MIN_SPEED_LIMIT_KMH, le=MAX_SPEED_LIMIT_KMH)
 
 
 class MemberResponse(BaseModel):

@@ -40,3 +40,12 @@
   min-height:var(--m-tap);border:1px solid var(--m-line);border-radius:12px;
   background:var(--m-fill);color:var(--m-ink);
 }
+
+/* Depósito: un formulario por depósito (normalmente uno). Las sugerencias usan
+   los estilos de Rutas; en móvil toman los tokens `--m-*`. */
+.deposito-form + .deposito-form{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.m-ajustes .deposito-form + .deposito-form{border-top-color:var(--m-line)}
+.m-ajustes .dest-lista{background:var(--m-glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+.m-ajustes .dest-lista li{min-height:var(--m-tap);justify-content:center;color:var(--m-ink)}
+.m-ajustes .dest-sub{color:var(--m-muted)}
+.m-ajustes .dest-lista li[aria-selected='true']{background:var(--m-accent-soft);color:var(--m-accent-ink)}

@@ -20,6 +20,7 @@ from source.database.database import get_db
 from source.models.user import ROLE_PLATFORM_ADMIN
 from source.services.auth import (
     forbid_demo_account,
+    get_current_user,
     require_org_admin,
     require_org_admin_or_platform,
     require_platform_admin,
@@ -132,6 +133,30 @@ def revoke_invitation(
 ):
     organization = _ensure_scope(current_user, _get_organization(db, organization_id))
     organization.invitation_revoked_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(organization)
+    return organization
+
+
+@router.get("/{organization_id}/settings", response_model=schemas.OrganizationSettings)
+def read_settings(
+    organization_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Ajustes que usa toda la organización: los lee cualquiera de sus integrantes."""
+    return _ensure_scope(current_user, _get_organization(db, organization_id))
+
+
+@router.patch("/{organization_id}/settings", response_model=schemas.OrganizationSettings)
+def update_settings(
+    organization_id: int,
+    changes: schemas.OrganizationSettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_org_admin),
+):
+    organization = _ensure_scope(current_user, _get_organization(db, organization_id))
+    organization.speed_limit_kmh = changes.speed_limit_kmh
     db.commit()
     db.refresh(organization)
     return organization

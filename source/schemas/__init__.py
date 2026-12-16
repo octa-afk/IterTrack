@@ -6,6 +6,7 @@ from .destination import (
     ChargerResponse,
     DepotCreate,
     DepotResponse,
+    DepotUpdate,
     DestinationSuggestion,
     StopCoordinates,
     StopCreate,
@@ -28,6 +29,8 @@ from .organization import (
     MemberUpdate,
     OrganizationCreate,
     OrganizationResponse,
+    OrganizationSettings,
+    OrganizationSettingsUpdate,
 )
 from .truck import Truck
 
@@ -36,6 +39,7 @@ __all__ = [
     "ChargerResponse",
     "DepotCreate",
     "DepotResponse",
+    "DepotUpdate",
     "DestinationSuggestion",
     "DeviceAssignmentInfo",
     "DeviceCreate",
@@ -49,6 +53,8 @@ __all__ = [
     "MemberUpdate",
     "OrganizationCreate",
     "OrganizationResponse",
+    "OrganizationSettings",
+    "OrganizationSettingsUpdate",
     "PasswordChange",
     "StopCoordinates",
     "StopCreate",
