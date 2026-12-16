@@ -1,6 +1,6 @@
 /* Destinos y viajes. Contract: source/services/destinations.py. */
 import { apiRequest } from './client';
-import type { Charger, Depot, Trip, TripCreatePayload, TripRoute } from './types';
+import type { Charger, Depot, DepotPayload, Trip, TripCreatePayload, TripRoute } from './types';
 
 /** GET /chargers — dadores de carga de la organización. */
 export function listChargers(): Promise<Charger[]> {
@@ -19,6 +19,22 @@ export function createCharger(name: string): Promise<Charger> {
 /** GET /depots */
 export function listDepots(): Promise<Depot[]> {
   return apiRequest<Depot[]>('/depots');
+}
+
+export function createDepot(payload: DepotPayload): Promise<Depot> {
+  return apiRequest<Depot>('/depots', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateDepot(depotId: number, changes: Partial<DepotPayload>): Promise<Depot> {
+  return apiRequest<Depot>(`/depots/${depotId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  });
 }
 
 /** GET /trips — viajes de la organización, más reciente primero. */

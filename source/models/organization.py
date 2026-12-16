@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, String
+from sqlalchemy import CheckConstraint, DateTime, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from source.database.database import Base
@@ -10,9 +10,21 @@ if TYPE_CHECKING:
     from source.models.truck import Truck
     from source.models.user import User
 
+# Velocidad máxima de la flota: sobre este valor el camión se marca en alerta.
+# Cada organización elige el suyo; este es el único valor por defecto.
+DEFAULT_SPEED_LIMIT_KMH = 90
+MIN_SPEED_LIMIT_KMH = 20
+MAX_SPEED_LIMIT_KMH = 160
+
 
 class Organization(Base):
     __tablename__ = "organizations"
+    __table_args__ = (
+        CheckConstraint(
+            f"speed_limit_kmh BETWEEN {MIN_SPEED_LIMIT_KMH} AND {MAX_SPEED_LIMIT_KMH}",
+            name="ck_organizations_speed_limit",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)
@@ -27,6 +39,10 @@ class Organization(Base):
         DateTime(timezone=True), default=None
     )
     created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+    speed_limit_kmh: Mapped[int] = mapped_column(
+        default=DEFAULT_SPEED_LIMIT_KMH,
+        server_default=text(str(DEFAULT_SPEED_LIMIT_KMH)),
+    )
 
     users: Mapped[list["User"]] = relationship(back_populates="organization")
     trucks: Mapped[list["Truck"]] = relationship(back_populates="organization")

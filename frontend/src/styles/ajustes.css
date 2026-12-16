@@ -1,7 +1,9 @@
 /* Ajustes: dos tarjetas lado a lado, cada una con el alto de su contenido. */
 .section-page.ajustes-page{
   grid-template-columns:repeat(auto-fit,minmax(300px,420px));
-  align-content:start;overflow:auto;
+  /* Filas del alto de su contenido: con cuatro tarjetas y alto fijo, las filas
+     `auto` se aplastarían en vez de dejar que la sección haga scroll. */
+  grid-auto-rows:max-content;align-content:start;overflow:auto;
 }
 .side-foot a.avatar{text-decoration:none}
 .perfil-cuenta{margin:-6px 0 14px;font-size:13px;color:var(--muted)}
@@ -16,3 +18,34 @@
   background:var(--m-glass-solid);color:var(--m-ink);font-size:16px;
 }
 .m-ajustes .btn-primary{min-height:var(--m-tap);background:var(--m-accent);color:#fff}
+
+/* Equipo: invitación e integrantes. Los selectores `ul` y `li button` de
+   dashboard.css son de la lista de flota y acá hay que anularlos. */
+.equipo-botones{display:flex;gap:8px}
+.equipo-botones > .btn-secondary{flex:1}
+.equipo-lista{flex:none;margin:0;padding:0;border:0;overflow:visible;list-style:none}
+.equipo-fila{display:flex;align-items:center;gap:12px;padding:12px 0}
+.equipo-fila + .equipo-fila{border-top:1px solid var(--line)}
+.equipo-datos{flex:1;min-width:0;display:grid;gap:2px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.equipo-datos b{font-size:14px;font-weight:600;color:var(--ink)}
+.equipo-estado{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ink)}
+.equipo-estado .st-ico{width:15px;height:15px}
+.equipo-lista .row-menu-btn{padding:0;grid-template-columns:none}
+
+.m-ajustes .equipo-datos{color:var(--m-muted)}
+.m-ajustes .equipo-datos b,.m-ajustes .equipo-estado{color:var(--m-ink)}
+.m-ajustes .equipo-fila + .equipo-fila{border-top-color:var(--m-line)}
+.m-ajustes .equipo-lista .row-menu-btn{width:var(--m-tap);height:var(--m-tap);color:var(--m-muted)}
+.m-ajustes .btn-secondary{
+  min-height:var(--m-tap);border:1px solid var(--m-line);border-radius:12px;
+  background:var(--m-fill);color:var(--m-ink);
+}
+
+/* Depósito: un formulario por depósito (normalmente uno). Las sugerencias usan
+   los estilos de Rutas; en móvil toman los tokens `--m-*`. */
+.deposito-form + .deposito-form{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.m-ajustes .deposito-form + .deposito-form{border-top-color:var(--m-line)}
+.m-ajustes .dest-lista{background:var(--m-glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+.m-ajustes .dest-lista li{min-height:var(--m-tap);justify-content:center;color:var(--m-ink)}
+.m-ajustes .dest-sub{color:var(--m-muted)}
+.m-ajustes .dest-lista li[aria-selected='true']{background:var(--m-accent-soft);color:var(--m-accent-ink)}

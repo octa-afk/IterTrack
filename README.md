@@ -24,7 +24,7 @@ Plataforma de rastreo y telemetría satelital GPS para flotas de camiones en tie
 ## 🚀 Características
 
 * **Panel en vivo:** mapa **Leaflet + MapLibre** (mosaicos de OpenFreeMap) con el marcador de cada camión rotado según su rumbo y el recorrido del último tramo continuo.
-* **Secciones:** `Panel` (mapa), `Camiones` (tabla de flota), `Rutas` (viajes y destinos), `Reportes` (solo escritorio) y `Ajustes` (perfil y contraseña). Hay vistas propias para móvil.
+* **Secciones:** `Panel` (mapa), `Camiones` (tabla de flota), `Rutas` (viajes y destinos), `Reportes` (solo escritorio) y `Ajustes` (perfil, contraseña y equipo). Hay vistas propias para móvil.
 * **Viajes tercerizados:** dador de carga, camión, chofer y paradas con coordenada. El mapa dibuja la ruta por calles hasta la próxima parada y el viaje avanza solo con la telemetría.
 * **Ingesta por dispositivo:** cada equipo tiene su propio token (hash SHA-256, visible una sola vez) y emite por `POST /devices/ingest`. No hay forma de inyectar posiciones con una cuenta humana.
 * **Alertas de ingesta:** los puntos rechazados se agrupan por equipo y tipo de problema, con su evidencia.
@@ -158,18 +158,19 @@ La referencia completa e interactiva de endpoints es **Swagger** en `/docs`, apa
 | Camiones | `/trucks`, `/trucks/{id}/location`, `/trucks/{id}/iter` | Bearer (alta: `org_admin`) |
 | Dispositivos | `/devices` (alta, reasignar, rotar token, revocar) | admin |
 | Ingesta | `POST /devices/ingest` | Token de dispositivo |
-| Viajes | `/chargers`, `/depots`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
+| Viajes | `/chargers`, `/depots`, `/depots/{id}`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
 | Alertas | `/alerts`, `/alerts/{id}/close` | Bearer (cerrar: `org_admin`) |
-| Organizaciones | `/organizations`, `/organizations/{id}/invitation` | admin |
+| Organizaciones | `/organizations`, `/organizations/{id}/invitation`, `/organizations/{id}/members`, `/organizations/{id}/members/{user_id}` | admin |
+| Ajustes | `/organizations/{id}/settings` (velocidad máxima) | Bearer (cambiar: `org_admin`) |
 
-**Autenticación en la API:** `POST /auth/login` con `username` y `password` como *form-data* devuelve un JWT; se envía como `Authorization: Bearer <token>` (expira según `ACCESS_TOKEN_EXPIRE_MINUTES`, 60 por defecto). `POST /auth/register` exige un `invitation_code` activo; uno revocado o vencido responde `400`.
+**Autenticación en la API:** `POST /auth/login` con `username` y `password` como *form-data* devuelve un JWT; se envía como `Authorization: Bearer <token>` (expira según `ACCESS_TOKEN_EXPIRE_MINUTES`, 60 por defecto). `POST /auth/register` exige un `invitation_code` activo; uno revocado o vencido responde `400`. Un usuario deshabilitado no puede iniciar sesión (`403`).
 
 **Roles** (reforzados por un `CHECK CONSTRAINT` en la base):
 
 | Rol | Alcance | Puede |
 |---|---|---|
 | `platform_admin` | Toda la plataforma | Crear organizaciones, operar en cualquiera y leer todas las flotas |
-| `org_admin` | Una organización | Camiones, dispositivos, viajes e invitaciones de la suya |
+| `org_admin` | Una organización | Camiones, dispositivos, viajes, invitaciones e integrantes de la suya |
 | `member` | Una organización | Solo lectura: mapa e historial |
 
 **Seguridad:**

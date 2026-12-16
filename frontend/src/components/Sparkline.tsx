@@ -1,15 +1,17 @@
-import { SPEED_LIMIT } from '../lib/trucks';
+import { useDashboard } from '../state/useDashboard';
 
 /*
  * Speed-history sparkline, ported from buildSparkline() in
  * source/static/js/truck-charts.js (rendered as JSX instead of an HTML string).
  */
 export function Sparkline({ data }: { data: number[] }) {
+  const { speedLimit } = useDashboard();
   if (data.length < 2) return null;
 
   const width = 300;
   const height = 64;
-  const max = Math.max(120, ...data);
+  // El límite entra en la escala: si no, con uno alto su línea queda fuera.
+  const max = Math.max(120, speedLimit, ...data);
   const x = (i: number) => (i * width) / (data.length - 1);
   const y = (v: number) => height - 4 - ((height - 10) * v) / max;
 
@@ -21,7 +23,7 @@ export function Sparkline({ data }: { data: number[] }) {
     const center = (x0 + x1) / 2;
     path += ` C${center},${y0} ${center},${y1} ${x1},${y1}`;
   }
-  const limitY = y(SPEED_LIMIT);
+  const limitY = y(speedLimit);
 
   return (
     <svg

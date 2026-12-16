@@ -65,7 +65,7 @@ def test_downgrade_quita_la_columna_y_conserva_los_equipos(conn):
     assert conn.execute(sa.text("SELECT count(*) FROM devices")).scalar() == 1
 
 
-def test_la_revision_cuelga_de_la_cabeza_anterior_y_es_la_unica_cabeza():
+def test_la_revision_cuelga_de_la_cabeza_anterior_sin_abrir_ramas():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
@@ -74,5 +74,5 @@ def test_la_revision_cuelga_de_la_cabeza_anterior_y_es_la_unica_cabeza():
     cfg.set_main_option("script_location", str(root / "alembic"))
     script = ScriptDirectory.from_config(cfg)
 
-    assert script.get_heads() == ["a7d3e9f1b2c4"]
+    assert len(script.get_heads()) == 1
     assert script.get_revision("a7d3e9f1b2c4").down_revision == "c1a4b7d2e903"

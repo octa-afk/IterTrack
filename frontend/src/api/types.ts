@@ -26,11 +26,44 @@ export interface UserResponse {
   disabled: boolean;
   /** `platform_admin` | `org_admin` | `member`. Decide si se ofrecen acciones. */
   role: string;
+  organization_id: number;
 }
 
 export interface Token {
   access_token: string;
   token_type: string;
+}
+
+// ---- Organización (source/schemas/organization.py) ----
+
+export interface Organization {
+  id: number;
+  name: string;
+  invitation_code: string;
+  invitation_expires_at: string | null;
+  invitation_revoked_at: string | null;
+  /** Lo calcula el servidor: ni revocada ni vencida. */
+  invitation_active: boolean;
+}
+
+/** GET/PATCH /organizations/{id}/settings. */
+export interface OrganizationSettings {
+  speed_limit_kmh: number;
+}
+
+export interface Member {
+  id: number;
+  username: string;
+  full_name: string;
+  email: string;
+  role: string;
+  disabled: boolean;
+}
+
+/** PATCH /organizations/{id}/members/{user_id}: sólo viaja lo que cambia. */
+export interface MemberChanges {
+  role?: 'org_admin' | 'member';
+  disabled?: boolean;
 }
 
 // ---- Trucks (source/schemas/truck.py + source/models/truck.py) ----
@@ -109,6 +142,9 @@ export interface Depot {
   lng: number;
   radius_m: number;
 }
+
+/** POST /depots; PATCH /depots/{id} manda sólo lo que cambia. */
+export type DepotPayload = Omit<Depot, 'id'>;
 
 export interface TripStop {
   id: number;

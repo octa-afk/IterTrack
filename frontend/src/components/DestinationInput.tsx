@@ -20,6 +20,10 @@ interface Props {
   onChange: (texto: string) => void;
   /** Sugerencia elegida, o `null` cuando el texto se edita a mano. */
   onPick: (sugerencia: DestinationSuggestion | null) => void;
+  /** Nombre accesible del campo. */
+  etiqueta?: string;
+  /** `false` cuando la dirección es sólo una ayuda para completar otro dato. */
+  obligatorio?: boolean;
 }
 
 /** Texto con en negrita sólo lo que coincide con lo escrito (tolera errores de tipeo). */
@@ -33,7 +37,13 @@ function Marcado({ texto, consulta }: { texto: string; consulta: string }) {
   );
 }
 
-export function DestinationInput({ value, onChange, onPick }: Props) {
+export function DestinationInput({
+  value,
+  onChange,
+  onPick,
+  etiqueta = 'Destino',
+  obligatorio = true,
+}: Props) {
   const [opciones, setOpciones] = useState<DestinationSuggestion[]>([]);
   const [abierto, setAbierto] = useState(false);
   const [activa, setActiva] = useState(-1);
@@ -125,15 +135,15 @@ export function DestinationInput({ value, onChange, onPick }: Props) {
         onFocus={() => opciones.length > 0 && setAbierto(true)}
         onBlur={() => window.setTimeout(() => setAbierto(false), 120)}
         placeholder="Av. Colón 1234, Córdoba"
-        aria-label="Destino"
+        aria-label={etiqueta}
         role="combobox"
         aria-expanded={hayLista}
         aria-controls={`${id}-lista`}
         aria-autocomplete="list"
         aria-activedescendant={activa >= 0 ? `${id}-op-${activa}` : undefined}
         autoComplete="off"
-        required
-        minLength={3}
+        required={obligatorio}
+        minLength={obligatorio ? 3 : undefined}
       />
       {buscando && <span className="dest-busca" role="status" aria-label="Buscando lugares" />}
       {hayLista && (

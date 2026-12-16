@@ -225,6 +225,39 @@ def create_depot(
     return depot
 
 
+@depots_router.patch("/{depot_id}", response_model=schemas.DepotResponse)
+def update_depot(
+    depot_id: int,
+    changes: schemas.DepotUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_org_admin),
+):
+    depot = (
+        db.query(models.Depot)
+        .filter(
+            models.Depot.id == depot_id,
+            models.Depot.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
+    if depot is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Depósito no encontrado"
+        )
+    for field, value in changes.model_dump(exclude_unset=True).items():
+        setattr(depot, field, value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe un depósito con ese nombre",
+        ) from None
+    db.refresh(depot)
+    return depot
+
+
 OPEN_TRIP_STATUSES = ("planned", "in_progress")
 # Destino de la ruta: la próxima parada sin llegar. Una parada ya alcanzada
 # (`arrived`) no se vuelve a pedir: el camión ya está en su radio y lo que sigue

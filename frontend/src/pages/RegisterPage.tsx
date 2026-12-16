@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mark } from '../components/Mark';
 import { ApiError, setToken } from '../api/client';
 import { login, register } from '../api/auth';
@@ -30,8 +30,10 @@ function errorMessage(err: unknown): string {
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [fullName, setFullName] = useState('');
-  const [invitationCode, setInvitationCode] = useState('');
+  // El enlace de invitación trae el código en `?code=`.
+  const [invitationCode, setInvitationCode] = useState(() => searchParams.get('code') ?? '');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [pass, setPass] = useState('');

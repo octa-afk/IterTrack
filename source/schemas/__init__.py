@@ -6,6 +6,7 @@ from .destination import (
     ChargerResponse,
     DepotCreate,
     DepotResponse,
+    DepotUpdate,
     DestinationSuggestion,
     StopCoordinates,
     StopCreate,
@@ -22,7 +23,15 @@ from .device import (
     DeviceResponse,
 )
 from .ingestion import DeviceIngestBatch, DeviceIngestPoint
-from .organization import InvitationRotate, OrganizationCreate, OrganizationResponse
+from .organization import (
+    InvitationRotate,
+    MemberResponse,
+    MemberUpdate,
+    OrganizationCreate,
+    OrganizationResponse,
+    OrganizationSettings,
+    OrganizationSettingsUpdate,
+)
 from .truck import Truck
 
 __all__ = [
@@ -30,6 +39,7 @@ __all__ = [
     "ChargerResponse",
     "DepotCreate",
     "DepotResponse",
+    "DepotUpdate",
     "DestinationSuggestion",
     "DeviceAssignmentInfo",
     "DeviceCreate",
@@ -39,8 +49,12 @@ __all__ = [
     "DeviceReassign",
     "DeviceResponse",
     "InvitationRotate",
+    "MemberResponse",
+    "MemberUpdate",
     "OrganizationCreate",
     "OrganizationResponse",
+    "OrganizationSettings",
+    "OrganizationSettingsUpdate",
     "PasswordChange",
     "StopCoordinates",
     "StopCreate",

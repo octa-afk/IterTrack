@@ -12,6 +12,31 @@ class DepotCreate(BaseModel):
     radius_m: int = Field(default=150, ge=10, le=5000)
 
 
+class DepotUpdate(BaseModel):
+    """Cambios sobre un depósito: sólo viaja lo que cambia."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    radius_m: int | None = Field(default=None, ge=10, le=5000)
+
+    @field_validator("name", "lat", "lng", "radius_m")
+    @classmethod
+    def reject_null(cls, v: str | float | None) -> str | float:
+        # Omitir un campo lo deja como está; mandar `null` es un error.
+        if v is None:
+            raise ValueError("El campo no puede ser nulo")
+        return v
+
+    @model_validator(mode="after")
+    def require_both_coordinates(self) -> "DepotUpdate":
+        if ("lat" in self.model_fields_set) != ("lng" in self.model_fields_set):
+            raise ValueError("lat y lng deben venir juntas o no venir")
+        return self
+
+
 class DepotResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
