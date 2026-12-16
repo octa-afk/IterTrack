@@ -29,7 +29,8 @@ class UserCreate(BaseModel):
 class UserResponse(BaseModel):
     id: int
     username: str
-    email: EmailStr
+    # str y no EmailStr: la validación corresponde a la entrada (UserCreate); el dato guardado puede tener dominios reservados como .local.
+    email: str
     full_name: str
     disabled: bool
     role: str

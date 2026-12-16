@@ -42,7 +42,6 @@ Este documento define el contexto, las reglas arquitectónicas, los estándares 
 ### Mensajes de commit
 
 * **Siempre en español.** El prefijo conventional (`feat`, `fix`, `docs`, `refactor`, `chore`, `test`) queda en inglés porque lo consume el tooling; la descripción va en español neutro y en modo imperativo: `fix(simulador): renovar el JWT de admin antes de recuperar un dispositivo`.
-* Sin atribución de IA y sin `Co-Authored-By`.
 * Un commit por unidad de trabajo revisable: el código con sus tests y su documentación juntos.
 
 ---
