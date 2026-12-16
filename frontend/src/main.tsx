@@ -13,6 +13,7 @@ import './styles/fleet.css';
 import './styles/timeline.css';
 import './styles/scroll.css';
 import './styles/reports.css';
+import './styles/ajustes.css';
 import './styles/dark.css';
 
 iniciarTema();

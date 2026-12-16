@@ -24,7 +24,7 @@ Plataforma de rastreo y telemetría satelital GPS para flotas de camiones en tie
 ## 🚀 Características
 
 * **Panel en vivo:** mapa **Leaflet + MapLibre** (mosaicos de OpenFreeMap) con el marcador de cada camión rotado según su rumbo y el recorrido del último tramo continuo.
-* **Secciones:** `Panel` (mapa), `Camiones` (tabla de flota) y `Rutas` (viajes y destinos). `Reportes` y `Ajustes` figuran como próximas. Hay vistas propias para móvil.
+* **Secciones:** `Panel` (mapa), `Camiones` (tabla de flota), `Rutas` (viajes y destinos), `Reportes` (solo escritorio) y `Ajustes` (perfil y contraseña). Hay vistas propias para móvil.
 * **Viajes tercerizados:** dador de carga, camión, chofer y paradas con coordenada. El mapa dibuja la ruta por calles hasta la próxima parada y el viaje avanza solo con la telemetría.
 * **Ingesta por dispositivo:** cada equipo tiene su propio token (hash SHA-256, visible una sola vez) y emite por `POST /devices/ingest`. No hay forma de inyectar posiciones con una cuenta humana.
 * **Alertas de ingesta:** los puntos rechazados se agrupan por equipo y tipo de problema, con su evidencia.
@@ -154,7 +154,7 @@ La referencia completa e interactiva de endpoints es **Swagger** en `/docs`, apa
 
 | Grupo | Endpoints | Quién |
 |---|---|---|
-| Auth | `/auth/register`, `/auth/login`, `/auth/me` | Público / Bearer |
+| Auth | `/auth/register`, `/auth/login`, `/auth/me`, `/auth/me/password` | Público / Bearer |
 | Camiones | `/trucks`, `/trucks/{id}/location`, `/trucks/{id}/iter` | Bearer (alta: `org_admin`) |
 | Dispositivos | `/devices` (alta, reasignar, rotar token, revocar) | admin |
 | Ingesta | `POST /devices/ingest` | Token de dispositivo |

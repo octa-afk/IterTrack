@@ -5,7 +5,7 @@ SPA en **React 19 + TypeScript + Vite**. FastAPI la sirve desde `frontend/dist`
 `odd/tasks/react-frontend-migration.md`.
 
 - **Rutas:** `/` (login), `/register`, `/map` (panel), `/fleet` (Camiones) y
-  `/viajes` (Rutas) — React Router.
+  `/viajes` (Rutas), `/reportes` y `/ajustes` (Mi perfil) — React Router.
 - **API client:** `src/api/` — wrappers tipados sobre `/auth`, `/config`, `/trucks`
   y viajes/destinos (`/trips`, `/chargers`, `/depots`). Contrato: `source/schemas/`,
   `source/services/`.
@@ -48,7 +48,7 @@ npm run dev
 
 `npm run build` genera `dist/` con assets hasheados. FastAPI los monta en
 `/assets` y devuelve `index.html` en `/`, `/register`, `/map`, `/fleet` y
-`/viajes`; si el build no existe, esas rutas responden `503`.
+`/viajes`, `/reportes` y `/ajustes`; si el build no existe, esas rutas responden `503`.
 
 `dist/` está en `.gitignore`: cualquier despliegue debe compilar el frontend
 antes de levantar el servidor.

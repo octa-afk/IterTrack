@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useDashboard } from '../state/useDashboard';
 import { Mark } from './Mark';
 import { ThemeToggle } from './ThemeToggle';
@@ -43,6 +43,7 @@ const NAV_ITEMS: {
   { label: 'Reportes', to: '/reportes', icon: <path d="M3 12h4l3-8 4 16 3-8h4" /> },
   {
     label: 'Ajustes',
+    to: '/ajustes',
     // Engranaje de ocho dientes (Lucide `settings`). El path anterior tenía la
     // geometría cruzada y a 21 px se veía como un borrón.
     icon: (
@@ -132,9 +133,9 @@ export function Sidebar({ navOpen, onToggleNav, onLogout }: SidebarProps) {
             {alertCount} alertas
           </button>
           <ThemeToggle />
-          <div className="avatar" title="Tu perfil" aria-label="Tu perfil">
+          <Link className="avatar" to="/ajustes" title="Tu perfil" aria-label="Tu perfil">
             {userInitials}
-          </div>
+          </Link>
         </div>
 
         <button className="logout" id="btn-logout" type="button" onClick={onLogout}>

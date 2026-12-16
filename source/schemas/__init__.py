@@ -1,6 +1,6 @@
 """Pydantic request/response schemas."""
 
-from .auth import Token, UserCreate, UserResponse
+from .auth import PasswordChange, Token, UserCreate, UserResponse, UserUpdate
 from .destination import (
     ChargerCreate,
     ChargerResponse,
@@ -41,6 +41,7 @@ __all__ = [
     "InvitationRotate",
     "OrganizationCreate",
     "OrganizationResponse",
+    "PasswordChange",
     "StopCoordinates",
     "StopCreate",
     "StopResponse",
@@ -51,4 +52,5 @@ __all__ = [
     "Truck",
     "UserCreate",
     "UserResponse",
+    "UserUpdate",
 ]
