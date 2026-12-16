@@ -1,9 +1,9 @@
 name: itertrack
 
-# Runs the demo on a single host: Caddy terminates TLS, the web service runs
-# FastAPI (and migrates on boot), the worker feeds the demo fleet through the
-# same ingest endpoint an ESP32 uses, and Postgres keeps its data in a named
-# volume.
+# Runs IterTrack on a single host: Caddy terminates TLS, the web service runs
+# FastAPI (and migrates on boot) and Postgres keeps its data in a named volume.
+# With the `demo` profile a worker also feeds a simulated fleet through the same
+# ingest endpoint an ESP32 uses. See docs/DEPLOYMENT.md.
 #
 # Postgres publishes no port on purpose. It is reachable only from this Compose
 # network; to inspect it from your laptop, open an SSH tunnel instead.
@@ -34,7 +34,7 @@ services:
     environment:
       RUN_MIGRATIONS: "true"
       BOOTSTRAP_PLATFORM: ${BOOTSTRAP_PLATFORM:-true}
-      SEED_DEMO_ON_BOOT: ${SEED_DEMO_ON_BOOT:-true}
+      SEED_DEMO_ON_BOOT: ${SEED_DEMO_ON_BOOT:-false}
       PORT: "8000"
     depends_on:
       postgres:
@@ -42,6 +42,9 @@ services:
 
   worker:
     <<: *app
+    # Simulador de la demo: sólo arranca con `COMPOSE_PROFILES=demo` y necesita
+    # la imagen `itertrack-demo`. Un despliegue del producto no lo levanta.
+    profiles: ["demo"]
     # Same image, different command. RUN_MIGRATIONS=false so the worker never
     # races the web service on the same migration.
     command:

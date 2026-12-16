@@ -1,7 +1,8 @@
 name: Publish image
 
-# Builds the Dockerfile once and pushes it to GitHub Container Registry, so the
-# VM only pulls. GHCR keeps the image independent from the hosting provider:
+# Builds the two Dockerfile targets (`itertrack`, the product, and
+# `itertrack-demo`) and pushes them to GitHub Container Registry, so the VM only
+# pulls. GHCR keeps the image independent from the hosting provider:
 # moving to another host means pointing it at the same tag.
 
 on:
@@ -31,7 +32,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - id: meta
+      - id: meta-product
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.IMAGE_NAME }}
@@ -40,11 +41,33 @@ jobs:
             type=semver,pattern={{version}}
             type=sha,prefix=sha-
 
-      - uses: docker/build-push-action@v6
+      - name: Publicar el producto
+        uses: docker/build-push-action@v6
         with:
           context: .
+          target: product
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.meta-product.outputs.tags }}
+          labels: ${{ steps.meta-product.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - id: meta-demo
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}-demo
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-
+
+      - name: Publicar la demo
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: demo
+          push: true
+          tags: ${{ steps.meta-demo.outputs.tags }}
+          labels: ${{ steps.meta-demo.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
