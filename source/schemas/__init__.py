@@ -1,11 +1,13 @@
 """Pydantic request/response schemas."""
 
-from .auth import Token, UserCreate, UserResponse
+from .auth import PasswordChange, Token, UserCreate, UserResponse, UserUpdate
 from .destination import (
     ChargerCreate,
     ChargerResponse,
     DepotCreate,
     DepotResponse,
+    DepotUpdate,
+    DestinationSuggestion,
     StopCoordinates,
     StopCreate,
     StopResponse,
@@ -21,7 +23,15 @@ from .device import (
     DeviceResponse,
 )
 from .ingestion import DeviceIngestBatch, DeviceIngestPoint
-from .organization import InvitationRotate, OrganizationCreate, OrganizationResponse
+from .organization import (
+    InvitationRotate,
+    MemberResponse,
+    MemberUpdate,
+    OrganizationCreate,
+    OrganizationResponse,
+    OrganizationSettings,
+    OrganizationSettingsUpdate,
+)
 from .truck import Truck
 
 __all__ = [
@@ -29,6 +39,8 @@ __all__ = [
     "ChargerResponse",
     "DepotCreate",
     "DepotResponse",
+    "DepotUpdate",
+    "DestinationSuggestion",
     "DeviceAssignmentInfo",
     "DeviceCreate",
     "DeviceIngestBatch",
@@ -37,8 +49,13 @@ __all__ = [
     "DeviceReassign",
     "DeviceResponse",
     "InvitationRotate",
+    "MemberResponse",
+    "MemberUpdate",
     "OrganizationCreate",
     "OrganizationResponse",
+    "OrganizationSettings",
+    "OrganizationSettingsUpdate",
+    "PasswordChange",
     "StopCoordinates",
     "StopCreate",
     "StopResponse",
@@ -49,4 +66,5 @@ __all__ = [
     "Truck",
     "UserCreate",
     "UserResponse",
+    "UserUpdate",
 ]

@@ -14,14 +14,31 @@ flowchart LR
     K["worker<br/>simulador por dispositivo"] -->|POST /devices/ingest| W
 ```
 
-Cuatro servicios en un solo host (`docker-compose.yml`):
+La demo son cuatro servicios en un solo host (`docker-compose.yml`):
 
 | Servicio | Qué hace | Regla |
 |---|---|---|
 | `caddy` | TLS y reverse proxy | Único que publica puertos (80/443) |
 | `web` | FastAPI + SPA | Único que corre migraciones |
-| `worker` | Flota simulada de la demo | `RUN_MIGRATIONS=false` |
+| `worker` | Flota simulada de la demo | Profile `demo`; `RUN_MIGRATIONS=false` |
 | `postgres` | Base de datos | **Sin puertos publicados** |
+
+### Producto y demo
+
+Son dos despliegues separados (host, base, `.env`, dominio y claves propios) del mismo código. Cambian la imagen y la configuración:
+
+| | Demo | Producto |
+|---|---|---|
+| Imagen (`IMAGE`) | `ghcr.io/octa-afk/itertrack-demo:main` | `ghcr.io/octa-afk/itertrack:main` |
+| `COMPOSE_PROFILES` | `demo` | sin definir |
+| `SEED_DEMO_ON_BOOT` | `true` | sin definir (`false`) |
+| `DEMO_MODE` | `true` | sin definir (`false`) |
+| Servicios | `caddy`, `web`, `worker`, `postgres` | `caddy`, `web`, `postgres` |
+| Cron de reset y renovación | sí | no |
+
+La imagen del producto no trae el simulador, el seed ni los circuitos: aunque alguien active el profile `demo` por error, no hay qué ejecutar. No copies el `.env` de la demo para armar el del producto.
+
+> **Migrar una demo ya desplegada.** Hacerlo **antes** del primer `pull` posterior a este cambio: en el `.env` de la VM poné `IMAGE=ghcr.io/octa-afk/itertrack-demo:main`, `COMPOSE_PROFILES=demo` y `SEED_DEMO_ON_BOOT=true`, y copiá el `docker-compose.yml` nuevo. Con el compose viejo y la imagen del producto, `web` no arranca porque el entrypoint busca el seed.
 
 ## 2. Dónde se hostea
 
@@ -64,7 +81,7 @@ Lo único atado a Azure es la VM que alquila. Cuando vencen los 12 meses, se lev
 
 1. Cuenta de **Azure for Students** activa (con email institucional).
 2. Un **dominio** apuntando a la VM (registro `A`). El `.me` gratuito de Namecheap del Student Pack alcanza.
-3. La imagen publicada en GHCR por el workflow `publish-image.yml`. Publica un tag por rama al pushear a `main` o `develop`: el despliegue sale de `main`, así que el tag es `:main` (`IMAGE=ghcr.io/octa-afk/itertrack:main` en el `.env` de la VM; el compose cae a `:latest`, que sólo se publica al pushear un tag `v*`). **Verificar que el run esté en verde antes de desplegar**: `docker manifest inspect` devuelve `unauthorized` tanto si el paquete es privado como si el tag no existe.
+3. La imagen publicada en GHCR por el workflow `publish-image.yml`. Publica un tag por rama al pushear a `main` o `develop`: el despliegue sale de `main`, así que el tag es `:main` (`IMAGE=ghcr.io/octa-afk/itertrack-demo:main` en el `.env` de la VM de la demo, `itertrack:main` en la del producto; el compose cae a `:latest`, que sólo se publica al pushear un tag `v*`). **Verificar que el run esté en verde antes de desplegar**: `docker manifest inspect` devuelve `unauthorized` tanto si el paquete es privado como si el tag no existe.
 4. Acceso SSH a la VM.
 5. Un **Personal Access Token** de GitHub con scope `read:packages`, si el paquete de GHCR es privado.
 
@@ -72,6 +89,8 @@ Lo único atado a Azure es la VM que alquila. Cuando vencen los 12 meses, se lev
 >
 > - **Recomendado:** PAT con `read:packages` y `docker login ghcr.io` en la VM.
 > - Alternativa: poner el paquete como público en *Package settings → Change visibility*. Si GitHub lo permite para un repo privado, evita el token; comprobalo en la UI antes de contar con eso.
+>
+> Son dos paquetes (`itertrack` e `itertrack-demo`), cada uno con su visibilidad.
 >
 > El token del PAT **no** va al repositorio ni al `docker-compose.yml`: se guarda en `~/.docker/config.json` de la VM.
 
@@ -265,6 +284,56 @@ ssh -L 5433:localhost:5432 -i <clave_ssh> <usuario>@<IP_VM>
 ### Límite de intentos
 
 El login se limita por IP + usuario y por IP (`LOGIN_MAX_FAILURES_PER_USER`: 5 fallos por minuto, `LOGIN_MAX_FAILURES_PER_IP`: 20) y el registro por IP (`REGISTER_MAX_PER_HOUR`: 10). Los contadores viven en memoria y se pierden al reiniciar. Con más de un worker o réplica cada proceso contaría por separado, así que escalar exige moverlos a un almacén compartido. El servicio `web` no debe publicar puertos: uvicorn confía en `X-Forwarded-For`, y sólo Caddy puede alcanzarlo.
+
+## 7b. Gateway TCP para equipos Teltonika
+
+El gateway (`python -m source.gateway`) recibe por TCP las posiciones de los
+equipos Teltonika FMC125 y las ingresa por la misma lógica que `POST
+/devices/ingest`. Es opcional: sin él, la demo y los ESP32 siguen funcionando
+igual. Diseño y decisiones en `odd/tasks/teltonika-gateway.md`.
+
+**Antes de levantarlo** (acciones del responsable del deploy, no de un agente):
+
+1. Desplegar una imagen que incluya la migración `devices.protocol` (la rama
+   `feat/teltonika-gateway` o lo que se integre de ella en `main`).
+2. Abrir el puerto TCP en el firewall / grupo de seguridad de la VM
+   (`GATEWAY_PORT`, por defecto `5027`). Si se puede, restringir el origen al
+   rango de IPs del operador de las SIM.
+3. Revisar en el `.env` los límites `GATEWAY_*` (ver `.env.example`).
+
+```bash
+# En la VM
+docker compose --profile gateway up -d gateway
+docker compose logs -f gateway     # "Gateway Teltonika escuchando en ..."
+```
+
+**Alta de un equipo.** El identificador es el IMEI de 15 dígitos del equipo
+(impreso en su etiqueta) y el protocolo `teltonika`:
+
+```bash
+env/bin/python scripts/provision_device.py --identifier <IMEI> --truck-id <id_camion> --protocol teltonika
+# o POST /devices con {"identifier": "<IMEI>", "truck_id": N, "protocol": "teltonika"}
+```
+
+**Configuración del equipo** (Teltonika Configurator, por USB o Bluetooth):
+*System → Records* con el dominio público de la demo (`<DOMINIO>`) y el puerto
+del gateway, protocolo **TCP**, y *Codec* 8 o 8 Extended; el APN de la SIM lo
+da el operador.
+
+**Verificación:**
+
+- [ ] `docker compose logs gateway` no muestra «IMEI desconocido» para el equipo.
+- [ ] El camión aparece en el mapa y se mueve.
+- [ ] `GET /alerts` no muestra `tcp_rejected` ni `no_gps_fix` sostenidos.
+  `no_gps_fix` al arrancar en interiores es normal: el equipo aún no tiene fix.
+
+Sin cifrado en esta versión y el IMEI no es secreto: los límites del gateway y
+la restricción de origen en el firewall son la defensa. Una SIM con APN privado
+evita exponer el puerto a internet.
+
+**Simular sin hardware:**
+`env/bin/python scripts/simulate_trucks.py --transport teltonika --gateway-host <host> --force`.
+`--force` hace falta si el camión ya tiene el dispositivo simulado HTTP.
 
 ## 8. Rollback
 

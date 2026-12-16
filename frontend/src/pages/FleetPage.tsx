@@ -1,8 +1,8 @@
-import { useNavigate } from 'react-router-dom';
 import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
-import { TruckDetail } from '../components/TruckDetail';
+import { UnitPanel } from '../components/UnitPanel';
 import { FleetSearch } from '../components/FleetSearch';
+import { StateIcon } from '../components/StateIcon';
 
 /*
  * Camiones: la flota completa en tabla. Reusa el store y los filtros del
@@ -23,11 +23,9 @@ const COLUMNS: { key: SortKey | null; label: string; numeric?: boolean }[] = [
   { key: 'speed', label: 'Velocidad', numeric: true },
   { key: 'updated', label: 'Último reporte' },
   { key: null, label: 'Rumbo', numeric: true },
-  { key: null, label: '' },
 ];
 
 export default function FleetPage() {
-  const navigate = useNavigate();
   const { trucks, visibleTrucks, selectedId, filters, select, setFilter } = useDashboard();
 
   const ordenar = (key: SortKey) => {
@@ -38,14 +36,10 @@ export default function FleetPage() {
     setFilter({ sort: key, dir: key === 'plate' ? 'asc' : 'desc' });
   };
 
-  const verEnMapa = (id: number) => {
-    select(id);
-    navigate('/map');
-  };
-
   return (
-    <div className="section-page">
-      <div className="card fleetcard">
+    <div className="section-page solo">
+      <div className="card fleet-split">
+      <div className="fleetcard">
         <div className="card-h">
           <h3>Camiones</h3>
           <span className="tag">
@@ -53,19 +47,20 @@ export default function FleetPage() {
           </span>
         </div>
 
-        <FleetSearch />
-
-        <div className="chips">
-          {CHIP_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              className="chip"
-              aria-pressed={filters.status === opt.value}
-              onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="fleet-bar">
+          <FleetSearch />
+          <div className="seg" role="group" aria-label="Filtrar por estado">
+            {CHIP_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={filters.status === opt.value}
+                onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="fleet-wrap">
@@ -121,14 +116,7 @@ export default function FleetPage() {
                   </td>
                   <td>
                     <span className="estado">
-                      <span
-                        className="dot"
-                        style={{
-                          background: truck.active
-                            ? STATUS[truck.status].color
-                            : 'var(--muted)',
-                        }}
-                      />
+                      <StateIcon kind={truck.active ? truck.status : 'stop'} />
                       {truck.active ? STATUS[truck.status].label : 'Sin telemetría'}
                     </span>
                   </td>
@@ -137,22 +125,6 @@ export default function FleetPage() {
                   </td>
                   <td>{truck.updated ? ago(truck.updated) : 'Sin señal'}</td>
                   <td className="num">{truck.updated ? `${Math.round(truck.heading)}°` : '—'}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="ir-mapa"
-                      title="Ver en el mapa"
-                      aria-label={`Ver ${truck.plate} en el mapa`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        verEnMapa(truck.id);
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M5 12h13M13 6l6 6-6 6" />
-                      </svg>
-                    </button>
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -160,8 +132,7 @@ export default function FleetPage() {
         </div>
       </div>
 
-      <div className="col">
-        <TruckDetail />
+      <UnitPanel />
       </div>
     </div>
   );

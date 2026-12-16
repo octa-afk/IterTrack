@@ -13,11 +13,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Provision a GPS device and assign it to a truck.")
     parser.add_argument("--identifier", required=True, help="Hardware identifier, e.g. MAC address")
     parser.add_argument("--truck-id", required=True, type=int, help="Truck to assign the device to")
+    parser.add_argument(
+        "--protocol", choices=["http", "teltonika"], default="http",
+        help="Device protocol; teltonika requires a 15-digit IMEI as identifier",
+    )
     args = parser.parse_args()
+    if args.protocol == "teltonika" and not (
+        args.identifier.isascii() and args.identifier.isdigit() and len(args.identifier) == 15
+    ):
+        print("A Teltonika identifier must be a 15-digit IMEI", file=sys.stderr)
+        return 1
 
     db = SessionLocal()
     try:
-        token = provision_device(db, args.identifier, args.truck_id)
+        token = provision_device(db, args.identifier, args.truck_id, args.protocol)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1

@@ -26,15 +26,15 @@ def built_css() -> str:
 @requires_build
 def test_pin_geometry_and_heading_rotation():
     text = built_css()
-    assert re.search(r"\.pin\{[^}]*width:32px[^}]*height:62px", text)
-    assert re.search(r"\.pin \.truck-img\{[^}]*width:32px[^}]*height:62px", text)
+    assert re.search(r"\.pin\{[^}]*width:23px[^}]*height:45px", text)
+    assert re.search(r"\.pin \.truck-img\{[^}]*width:23px[^}]*height:45px", text)
     assert ".pin .lbl" in text
     assert ".pin.sel .truck-img" in text
     assert "rotate(var(--heading,0deg))" in text
     # El marcador se achica al alejar el zoom; el JS publica --pin-scale y el
     # CSS lo compone con el rumbo (y la etiqueta sigue el tamaño escalado).
     assert "scale(var(--pin-scale,1))" in text
-    assert re.search(r"\.pin \.lbl\{top:calc\(50% \+ 31px \* var\(--pin-scale,1\)", text)
+    assert re.search(r"\.pin \.lbl\{top:calc\(50% \+ 23px \* var\(--pin-scale,1\)", text)
 
 
 @requires_build
@@ -55,8 +55,8 @@ def test_selected_pin_label_is_deep_blue_with_white_text():
 
 
 @requires_build
-def test_stop_pins_are_neutral_and_only_the_target_pulses():
-    """Las paradas del viaje son negras; el destino se distingue por el halo.
+def test_stop_pins_share_one_style_and_only_the_target_pulses():
+    """Todas las paradas comparten el azul de la ruta; el destino lleva el halo.
 
     El color de las paradas competía con la ruta azul: se retiró el rojo de las
     pendientes y el gris de las entregadas (queda sólo la opacidad). La parada a
@@ -65,7 +65,8 @@ def test_stop_pins_are_neutral_and_only_the_target_pulses():
     """
     text = built_css()
     pin = re.search(r"\.stop-pin\{([^}]*)\}", text)
-    assert pin and "background:#1f2a3d" in pin.group(1)
+    assert pin and "background:#2a52c4" in pin.group(1)
+    assert "border:3px solid #1b3a99" in pin.group(1)
     assert not re.search(r"\.stop-pin\.pending\{", text)
     assert "stop-halo" in text
     # El minificador reescribe `::after` como `:after` y reordena las
@@ -79,8 +80,10 @@ def test_stop_pins_are_neutral_and_only_the_target_pulses():
 @requires_build
 def test_dashboard_glass_layer():
     text = built_css()
-    assert "--g-bg:#173674b8" in text  # rgba(23,54,116,.72)
-    assert "--g-bg:#ffffffe6" in text  # rgba(255,255,255,.90)
+    assert "--g-bg:#173674c4" in text  # rgba(23,54,116,.77)
+    # Los paneles grandes son casi opacos (92 %) y el cristal queda para lo pequeño.
+    assert "--panel-bg:#ffffffeb" in text  # rgba(255,255,255,.92)
+    assert "--g-bg:var(--panel-bg)" in text
     assert ".content,.grid,.grid>.col:first-child,.mapcard{display:contents}" in text
     assert re.search(r"\.mapbox\{[^}]*position:absolute[^}]*inset:0", text)
     # El estilo heredado de `data-mobile-view` ya no existe: el shell móvil
@@ -105,7 +108,7 @@ def test_el_acceso_usa_sus_propios_estilos_acotados():
     text = built_css()
     assert re.search(r"body:has\(\.login-page\)\{[^}]*padding:0", text)
     assert ".login-page .lg-card{" in text
-    assert "prefers-color-scheme:dark" in text
+    assert re.search(r"\[data-theme=.?dark.?\][^{]*\.login-page", text)
 
 
 @requires_build
@@ -114,7 +117,7 @@ def test_pastilla_del_mapa_con_logo_y_sin_tarjeta_flotante():
 
     La pastilla lleva el logo de IterTrack sólo con el lateral plegado: abierto,
     la marca ya está en el lateral. La tarjeta del camión ya no existe: su
-    detalle se despliega dentro de la fila elegida (`.dc-embedded`).
+    detalle es una tarjeta debajo del listado (`.detailcard`).
     """
     text = built_css()
     logo = re.search(r"\.mapcard \.card-h \.map-mark\{([^}]*)\}", text)
@@ -125,7 +128,7 @@ def test_pastilla_del_mapa_con_logo_y_sin_tarjeta_flotante():
     ), "con el lateral abierto el logo no debe repetirse en la pastilla"
     assert "truck-float" not in text
     assert re.search(r"\.listcard li\.sel\{[^}]*background", text)
-    assert ".dc-embedded{" in text
+    assert ".detailcard{" in text
 
 
 @requires_build
@@ -142,8 +145,10 @@ def test_panel_de_flota_se_comprime_hacia_arriba():
     assert re.search(r"\.fleet-collapse\{[^}]*cursor:pointer", text)
     # El cuerpo se apaga: `display:flex` le gana al `[hidden]` del navegador.
     assert re.search(r"\.listcard \.listcard-body\[hidden\]\{display:none\}", text)
-    # Comprimido, la columna deja de estirarse hasta abajo.
-    assert re.search(r":has\(\.listcard\.is-collapsed\)\{[^}]*bottom:auto", text)
+    # Comprimido, la columna sigue anclada abajo: la tarjeta de detalle va pegada
+    # al borde inferior y no sube junto al panel plegado.
+    assert not re.search(r":has\(\.listcard\.is-collapsed\)", text)
+    assert re.search(r"\.detailcard\{[^}]*margin-top:auto", text)
     # El minificador escribe `flex:none`, que es exactamente `0 0 auto`.
     assert re.search(r"\.listcard\.is-collapsed\{[^}]*flex:(none|0 0 auto)", text)
 
@@ -186,13 +191,29 @@ def test_lateral_concentra_busqueda_y_perfil_sin_barra_superior():
 @requires_build
 def test_fleet_panel_and_truck_panel_surfaces():
     text = built_css()
-    # Panel de flota: cada unidad es una tarjeta con dot, patente y velocidad.
-    assert re.search(r"\.listcard li button\{[^}]*grid-template-columns:10px", text)
+    # Panel de flota: cada unidad es una tarjeta con ícono, patente y velocidad.
+    assert re.search(r"\.listcard li button\{[^}]*grid-template-columns:18px", text)
     assert re.search(r"\.listcard \.sp\{[^}]*grid-(column:3|area:1/3)", text)
     # Panel del camión: grilla 2x2 de métricas y el resumen de la próxima parada.
     assert ".dc-tiles{" in text
     assert ".dc-tile{" in text
     assert ".dc-trip{" in text
+
+
+@requires_build
+def test_el_estado_va_en_el_icono_y_no_en_el_fondo():
+    """Estados y avisos: ícono de color, texto en tinta y sin fondo teñido."""
+    text = built_css()
+    icono = re.search(r"\.st-ico\{([^}]*)\}", text)
+    assert icono and "fill:none" in icono.group(1)
+    assert "background" not in icono.group(1)
+    for estado in ("move", "idle", "alert", "ok"):
+        assert re.search(rf"\.st-ico\[data-s=\"?{estado}\"?\]", text), estado
+    # El color no cambia el fondo del aviso: no quedan variantes teñidas.
+    for variante in (".aviso.ok", ".aviso.error", ".m-aviso--error"):
+        assert variante not in text
+    for punto in (r"\.m-dot\b", r"\.dot\{"):
+        assert not re.search(punto, text), "quedó el punto de color anterior"
 
 
 @requires_build
@@ -233,6 +254,28 @@ def test_mobile_design_is_scoped_to_the_mobile_shell():
     for selector in (".m-screen{", ".m-sheet{", ".m-drawer{", ".m-chip{"):
         assert selector in text
     assert ".m-app :where(button)" in text
+
+
+@requires_build
+def test_mobile_glass_va_en_la_capa_flotante_con_respaldo_opaco():
+    """Móvil: se desenfoca lo que flota; el contenido sólo es translúcido.
+
+    Desenfocar cada tarjeta de una lista cuesta rendimiento y sobre el fondo
+    suave no se nota. Con transparencia reducida todo pasa a opaco.
+    """
+    text = built_css()
+    for selector in ("m-searchbar", "m-appbar", "m-sheet", "m-drawer", "m-btn-round"):
+        reglas = re.findall(rf"\.{selector}\{{([^}}]*)\}}", text)
+        assert any("backdrop-filter:var(--m-blur)" in r for r in reglas), selector
+    for selector in ("m-card", "m-stat", "m-chart", "m-chip"):
+        reglas = re.findall(rf"\.{selector}\{{([^}}]*)\}}", text)
+        assert not any("backdrop-filter" in r for r in reglas), selector
+    reducido = re.search(
+        r"prefers-reduced-transparency:\s*reduce\)[^{]*\{\s*\.m-app\{([^}]*)\}", text
+    )
+    assert reducido, "falta el respaldo opaco con transparencia reducida"
+    assert re.search(r"--m-glass:\s*var\(--m-glass-solid\)", reducido.group(1))
+    assert re.search(r"--m-blur:\s*none", reducido.group(1))
 
 
 @requires_build
@@ -318,3 +361,18 @@ def test_mobile_layout_no_depende_del_ancho_de_la_ventana():
     app = (DIST.parent / "src" / "App.tsx").read_text(encoding="utf-8")
     assert "(hover: none) and (pointer: coarse)" in app
     assert "max-width" not in app
+
+
+@requires_build
+def test_el_tema_oscuro_cuelga_del_atributo_y_no_del_sistema():
+    """El botón claro/oscuro manda: ninguna hoja lee `prefers-color-scheme` por su cuenta."""
+    text = built_css()
+    propios = Path(__file__).resolve().parent.parent / "frontend" / "src" / "styles"
+    # La librería del mapa trae sus propias reglas de sistema: sólo cuentan las del proyecto.
+    for hoja in propios.glob("*.css"):
+        assert "prefers-color-scheme" not in hoja.read_text(encoding="utf-8"), hoja.name
+    assert re.search(r"\[data-theme=.?dark.?\]", text)
+    # El dashboard oscuro cambia la tinta y las superficies, no sólo el fondo.
+    assert re.search(r"\[data-theme=.?dark.?\]\{[^}]*--ink:#eef3ff", text)
+    assert re.search(r"\[data-theme=.?dark.?\]\{[^}]*--panel-bg:#101e3eeb", text)
+    assert ".tema-btn{" in text

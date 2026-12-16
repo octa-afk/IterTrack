@@ -1,6 +1,6 @@
 /* Destinos y viajes. Contract: source/services/destinations.py. */
 import { apiRequest } from './client';
-import type { Charger, Depot, Trip, TripCreatePayload, TripRoute } from './types';
+import type { Charger, Depot, DepotPayload, Trip, TripCreatePayload, TripRoute } from './types';
 
 /** GET /chargers — dadores de carga de la organización. */
 export function listChargers(): Promise<Charger[]> {
@@ -19,6 +19,22 @@ export function createCharger(name: string): Promise<Charger> {
 /** GET /depots */
 export function listDepots(): Promise<Depot[]> {
   return apiRequest<Depot[]>('/depots');
+}
+
+export function createDepot(payload: DepotPayload): Promise<Depot> {
+  return apiRequest<Depot>('/depots', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateDepot(depotId: number, changes: Partial<DepotPayload>): Promise<Depot> {
+  return apiRequest<Depot>(`/depots/${depotId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  });
 }
 
 /** GET /trips — viajes de la organización, más reciente primero. */
@@ -45,4 +61,32 @@ export function createTrip(payload: TripCreatePayload): Promise<Trip> {
 export function getTripRoute(tripId: number): Promise<TripRoute> {
   // Cambia con cada entrega y con cada metro del camión: nunca reusar caché.
   return apiRequest<TripRoute>(`/trips/${tripId}/route`, { cache: 'no-store' });
+}
+
+/** Un lugar real (OpenStreetMap) para elegir como destino. */
+export interface DestinationSuggestion {
+  /** Lugar y zona juntos, separados por coma: es lo que queda en el campo. */
+  label: string;
+  /** El lugar o la calle con número. */
+  primary?: string;
+  /** Barrio, ciudad y provincia. */
+  secondary?: string;
+  lat: number;
+  lng: number;
+}
+
+/** GET /destinations/suggest — lugares que coinciden con lo escrito. */
+export function suggestDestinations(
+  q: string,
+  signal?: AbortSignal,
+): Promise<DestinationSuggestion[]> {
+  return apiRequest<DestinationSuggestion[]>(
+    `/destinations/suggest?q=${encodeURIComponent(q)}&limit=6`,
+    { signal },
+  );
+}
+
+/** DELETE /trips/{id} — borra el viaje y sus destinos (no se puede deshacer). */
+export function deleteTrip(tripId: number): Promise<void> {
+  return apiRequest<void>(`/trips/${tripId}`, { method: 'DELETE' });
 }

@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Mark } from '../components/Mark';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useDashboard } from '../state/useDashboard';
 import { Icon } from './icons';
 
@@ -13,6 +14,7 @@ const NAV = [
   { to: '/map', icon: 'home', label: 'Panel' },
   { to: '/fleet', icon: 'truck', label: 'Camiones' },
   { to: '/viajes', icon: 'route', label: 'Rutas' },
+  { to: '/ajustes', icon: 'settings', label: 'Ajustes' },
 ] as const;
 
 /*
@@ -49,6 +51,7 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
             <Mark decorative />
             IterTrack
           </div>
+          <ThemeToggle className="m-btn-ghost m-btn-ghost--fill m-tema" />
           <button
             className="m-btn-ghost m-btn-ghost--fill"
             type="button"
@@ -74,10 +77,6 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
           <a className="m-soon" aria-disabled="true" title="Próximamente">
             <Icon name="report" size={22} stroke={1.8} />
             Reportes
-          </a>
-          <a className="m-soon" aria-disabled="true" title="Próximamente">
-            <Icon name="settings" size={22} stroke={1.8} />
-            Ajustes
           </a>
         </div>
 

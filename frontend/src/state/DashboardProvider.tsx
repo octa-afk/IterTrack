@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError, clearToken, getToken } from '../api/client';
 import { me } from '../api/auth';
+import { getSettings, updateSettings } from '../api/organizations';
 import { getHistory, listLiveTrucks } from '../api/trucks';
 import {
   DEFAULT_FILTERS,
+  DEFAULT_SPEED_LIMIT,
   POLL_MS,
   TRIP_LIMIT,
   aplicarEstado,
@@ -24,6 +26,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [userInitials, setUserInitials] = useState('FL');
   const [role, setRole] = useState('member');
+  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [speedLimit, setSpeedLimit] = useState(DEFAULT_SPEED_LIMIT);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -59,6 +63,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setUserInitials(String(user.username || 'FL').slice(0, 2).toUpperCase());
           setRole(user.role || 'member');
+          setOrganizationId(user.organization_id);
+          // No frena el arranque; si falla, queda el valor por defecto.
+          getSettings(user.organization_id)
+            .then((settings) => {
+              if (!cancelled) setSpeedLimit(settings.speed_limit_kmh);
+            })
+            .catch(() => {});
         }
       } catch {
         clearToken();
@@ -109,12 +120,20 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     })();
   };
 
+  const saveSpeedLimit = async (kmh: number) => {
+    if (organizationId === null) throw new Error('Sesión sin organización');
+    const settings = await updateSettings(organizationId, { speed_limit_kmh: kmh });
+    setSpeedLimit(settings.speed_limit_kmh);
+  };
+
   const value: DashboardState = {
     trucks,
     selectedId,
     filters,
     userInitials,
     role,
+    speedLimit,
+    saveSpeedLimit,
     ready,
     visibleTrucks,
     selectedTruck,

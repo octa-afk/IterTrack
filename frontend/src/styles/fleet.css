@@ -1,0 +1,69 @@
+/* ===== Sección Camiones: tarjetas de resumen, barra de filtros y detalle de unidad ===== */
+.fleetcard{padding:22px 22px 18px}
+.fleetcard .card-h h3{font-size:22px;font-weight:700;color:var(--ink)}
+
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{
+  all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;cursor:pointer;
+  padding:14px 16px;border-radius:16px;background:var(--g-fill);
+  transition:background-color .18s cubic-bezier(.2,0,0,1);
+}
+.kpi:hover{background:var(--g-fill2)}
+.kpi[aria-pressed='true']{background:#dfe8fd}
+.kpi:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.kpi-l{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted)}
+.kpi b{font-size:24px;line-height:1;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi-dot{width:8px;height:8px;border-radius:50%;background:#616e8a}
+.kpi[data-k='all'] .kpi-dot{background:#0c7b6c}
+.kpi[data-k='move'] .kpi-dot{background:#2a52c4}
+.kpi[data-k='idle'] .kpi-dot{background:#9e5f00}
+
+.fleet-bar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.fleet-bar .fleet-search{flex:1;max-width:none;margin-bottom:0}
+.fleet-bar .seg{flex:none;display:inline-flex;gap:2px;padding:3px;border-radius:999px;margin:0}
+.fleet-bar .seg button{padding:7px 12px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:500 12.5px Poppins,system-ui,sans-serif;cursor:pointer}
+.fleet-bar .seg button[aria-pressed='true']{background:#fff;font-weight:600;box-shadow:0 2px 6px rgba(25,45,95,.10)}
+
+.fleet-table tbody tr.sel{background:#eef3fe}
+.fleet-table tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 #2a52c4}
+
+/* Un solo panel flotante partido en dos: la flota a la izquierda y el detalle de
+   unidad a la derecha, separados por una línea fina. */
+.fleet-split{
+  display:grid;grid-template-columns:minmax(0,1fr) var(--rp);min-height:0;padding:0;overflow:hidden;
+}
+.fleet-split .fleetcard{min-width:0}
+.fleet-split .unit{border-left:1px solid var(--surface-line)}
+
+/* Detalle de unidad: encabezado, datos en dos columnas, línea de paradas y acción */
+.unit{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+.unit-empty{padding:28px 20px;color:var(--muted);font-size:14px;text-align:center}
+.unit-cap{font-size:13px;color:var(--muted)}
+.unit-h{display:flex;flex-direction:column;gap:8px;padding:20px 22px 16px;border-bottom:1px solid var(--surface-line)}
+.unit-h h3{margin:0;font-size:22px;line-height:28px;font-weight:700;color:var(--ink)}
+.unit-estado{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;font-size:15px;font-weight:600;color:var(--ink)}
+.unit-estado .st-ico{width:20px;height:20px}
+.unit-upd{font-size:13px;color:var(--muted)}
+.unit-body{display:flex;flex-direction:column;min-height:0;overflow-y:auto;flex:1}
+.unit-datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px;margin:0;padding:18px 22px;border-bottom:1px solid var(--surface-line)}
+.unit-datos div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.unit-datos dt{font-size:13px;color:var(--muted)}
+.unit-datos dd{margin:0;font-size:18px;line-height:24px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.unit-datos dd.unit-vacio{font-weight:400;color:var(--muted)}
+.unit-stops{display:flex;flex-direction:column;gap:14px;padding:18px 22px 8px}
+.unit-none{margin:0;font-size:14px;color:var(--ink)}
+.unit-stops .dc-add-route{align-self:flex-start}
+
+.unit-f{padding:14px 22px 20px;border-top:1px solid var(--surface-line)}
+.unit-mapa{
+  width:100%;height:48px;border:0;border-radius:999px;background:#2a52c4;color:#fff;cursor:pointer;
+  font:600 15px Poppins,system-ui,sans-serif;transition:background-color .18s cubic-bezier(.2,0,0,1),transform .18s cubic-bezier(.2,0,0,1);
+}
+.unit-mapa:hover{background:#21429f}
+.unit-mapa:active{transform:scale(.98)}
+.unit-mapa:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+
+/* Columnas de la flota centradas, encabezados incluidos (incluye las numéricas). */
+.fleet-table th,
+.fleet-table td { text-align: center; }
+.fleet-table th button { justify-content: center; }

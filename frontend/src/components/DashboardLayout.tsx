@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { clearToken } from '../api/client';
 import { DashboardProvider } from '../state/DashboardProvider';
 import { Sidebar } from './Sidebar';
 import MapView from './MapView';
+import { FondoMapa } from './FondoMapa';
+import { capturarFondoMapa } from '../lib/fondoMapa';
 
 const NAV_KEY = 'itertrack-nav';
 
@@ -25,6 +27,13 @@ export function DashboardLayout() {
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(() => localStorage.getItem(NAV_KEY) !== '0');
   const enPanel = pathname === '/map';
+
+  /* Al salir del panel se toma la captura que se desenfoca de fondo. */
+  const veniaDelPanel = useRef(enPanel);
+  useEffect(() => {
+    if (veniaDelPanel.current && !enPanel) void capturarFondoMapa();
+    veniaDelPanel.current = enPanel;
+  }, [enPanel]);
 
   const toggleNav = () => {
     setNavOpen((open) => {
@@ -70,6 +79,7 @@ export function DashboardLayout() {
           <div className={enPanel ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!enPanel}>
             <MapView />
           </div>
+          {!enPanel && <FondoMapa />}
           <Outlet />
         </div>
       </div>

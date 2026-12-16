@@ -176,6 +176,10 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     limiter.clear(user_key)
+    # Recién después de verificar la contraseña: a quien no la sabe no se le
+    # revela que la cuenta existe y está deshabilitada.
+    if user.disabled:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuario deshabilitado")
     access_token = create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
 
@@ -183,3 +187,59 @@ def login(
 @router.get("/me", response_model=schemas.UserResponse)
 def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
+
+
+def forbid_demo_account(user: models.User) -> None:
+    """La cuenta demo es compartida y su contraseña es pública: no se edita."""
+    if settings.demo_enabled and user.username == settings.demo_username:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La cuenta demo no se puede modificar",
+        )
+
+
+@router.patch("/me", response_model=schemas.UserResponse)
+def update_users_me(
+    changes: schemas.UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    forbid_demo_account(current_user)
+    data = changes.model_dump(exclude_unset=True)
+    email = data.get("email")
+    if email and (
+        db.query(models.User)
+        .filter(models.User.email == email, models.User.id != current_user.id)
+        .first()
+    ):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El email ya está registrado")
+    for field, value in data.items():
+        setattr(current_user, field, value)
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    payload: schemas.PasswordChange,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    forbid_demo_account(current_user)
+    # Mismo tope que el login: con un token robado no se puede adivinar la clave.
+    key = f"password:{current_user.id}"
+    retry_after = limiter.retry_after(
+        key, settings.login_max_failures_per_user, LOGIN_WINDOW_SECONDS
+    )
+    if retry_after:
+        raise _too_many_attempts(retry_after)
+    # 400 y no 401: el cliente toma el 401 como sesión vencida y cierra sesión.
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        limiter.record(key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña actual no es correcta"
+        )
+    limiter.clear(key)
+    current_user.hashed_password = hash_password(payload.new_password)
+    db.commit()

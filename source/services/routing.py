@@ -10,6 +10,7 @@ haga falta, `OSRM_URL` apunta a una instancia propia sin tocar este módulo.
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Protocol
 
 import httpx
@@ -42,6 +43,18 @@ class NullRouter:
         return None
 
 
+@lru_cache(maxsize=1)
+def _cliente() -> httpx.Client:
+    """Cliente HTTP compartido por todos los pedidos de ruta.
+
+    Un `httpx.get` suelto abre una conexión nueva cada vez (DNS, TCP y TLS): contra un
+    OSRM remoto eso es la mayor parte de los ~0,8 s de cada ruta. Con el cliente
+    compartido la conexión se reutiliza y los pedidos siguientes bajan a ~0,25 s.
+    `httpx.Client` es seguro entre hilos, que es como corren los endpoints sincrónicos.
+    """
+    return httpx.Client(limits=httpx.Limits(max_keepalive_connections=4, keepalive_expiry=30.0))
+
+
 class OsrmRouter:
     """Cliente mínimo del endpoint `/route` de OSRM."""
 
@@ -58,7 +71,7 @@ class OsrmRouter:
         # hemisferio equivocado.
         coordinates = ";".join(f"{lng},{lat}" for lat, lng in points)
         try:
-            response = httpx.get(
+            response = _cliente().get(
                 f"{self.base_url}/route/v1/driving/{coordinates}",
                 params={
                     "overview": "full",

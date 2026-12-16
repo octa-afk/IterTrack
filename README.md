@@ -24,7 +24,7 @@ Plataforma de rastreo y telemetría satelital GPS para flotas de camiones en tie
 ## 🚀 Características
 
 * **Panel en vivo:** mapa **Leaflet + MapLibre** (mosaicos de OpenFreeMap) con el marcador de cada camión rotado según su rumbo. Al seleccionar uno se dibujan sus paradas y la ruta hasta la próxima, y su detalle (velocidad, combustible, chofer, rumbo y gráfico) se despliega en la fila del panel de flota.
-* **Secciones:** `Panel` (mapa), `Camiones` (tabla de flota) y `Rutas` (viajes y destinos). `Reportes` y `Ajustes` figuran como próximas. Hay vistas propias para móvil.
+* **Secciones:** `Panel` (mapa), `Camiones` (tabla de flota), `Rutas` (viajes y destinos), `Reportes` (solo escritorio) y `Ajustes` (perfil, contraseña y equipo). Hay vistas propias para móvil.
 * **Viajes tercerizados:** dador de carga, camión, chofer y paradas con coordenada. El mapa dibuja la ruta por calles hasta la próxima parada y el viaje avanza solo con la telemetría.
 * **Ingesta por dispositivo:** cada equipo tiene su propio token (hash SHA-256, visible una sola vez) y emite por `POST /devices/ingest`. No hay forma de inyectar posiciones con una cuenta humana.
 * **Alertas de ingesta:** los puntos rechazados se agrupan por equipo y tipo de problema, con su evidencia.
@@ -103,7 +103,7 @@ uvicorn source.main:app --reload --port 8000
 ```
 
 * Login: <http://127.0.0.1:8000/> · Panel: <http://127.0.0.1:8000/map>
-* Swagger UI: <http://127.0.0.1:8000/docs> · ReDoc: <http://127.0.0.1:8000/redoc>
+* Swagger UI: <http://127.0.0.1:8000/docs> · ReDoc: <http://127.0.0.1:8000/redoc> (requieren `ENABLE_DOCS=true` en el `.env`; vienen apagados)
 
 Sin `frontend/dist`, las rutas de la SPA responden `503`.
 
@@ -151,26 +151,27 @@ git checkout IterTrack-Hardware
 
 ## 📡 API, roles y seguridad
 
-La referencia completa e interactiva de endpoints es **Swagger** en `/docs`. Los grupos principales:
+La referencia completa e interactiva de endpoints es **Swagger** en `/docs`, apagada por defecto (`ENABLE_DOCS=true` en desarrollo). Los grupos principales:
 
 | Grupo | Endpoints | Quién |
 |---|---|---|
-| Auth | `/auth/register`, `/auth/login`, `/auth/me` | Público / Bearer |
+| Auth | `/auth/register`, `/auth/login`, `/auth/me`, `/auth/me/password` | Público / Bearer |
 | Camiones | `/trucks`, `/trucks/live`, `/trucks/{id}/location`, `/trucks/{id}/iter` | Bearer (alta: `org_admin`) |
 | Dispositivos | `/devices` (alta, reasignar, rotar token, revocar) | admin |
 | Ingesta | `POST /devices/ingest` | Token de dispositivo |
-| Viajes | `/chargers`, `/depots`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
+| Viajes | `/chargers`, `/depots`, `/depots/{id}`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
 | Alertas | `/alerts`, `/alerts/{id}/close` | Bearer (cerrar: `org_admin`) |
-| Organizaciones | `/organizations`, `/organizations/{id}/invitation` | admin |
+| Organizaciones | `/organizations`, `/organizations/{id}/invitation`, `/organizations/{id}/members`, `/organizations/{id}/members/{user_id}` | admin |
+| Ajustes | `/organizations/{id}/settings` (velocidad máxima) | Bearer (cambiar: `org_admin`) |
 
-**Autenticación en la API:** `POST /auth/login` con `username` y `password` como *form-data* devuelve un JWT; se envía como `Authorization: Bearer <token>` (expira según `ACCESS_TOKEN_EXPIRE_MINUTES`, 60 por defecto). `POST /auth/register` exige un `invitation_code` activo; uno revocado o vencido responde `400`.
+**Autenticación en la API:** `POST /auth/login` con `username` y `password` como *form-data* devuelve un JWT; se envía como `Authorization: Bearer <token>` (expira según `ACCESS_TOKEN_EXPIRE_MINUTES`, 60 por defecto). `POST /auth/register` exige un `invitation_code` activo; uno revocado o vencido responde `400`. Un usuario deshabilitado no puede iniciar sesión (`403`).
 
 **Roles** (reforzados por un `CHECK CONSTRAINT` en la base):
 
 | Rol | Alcance | Puede |
 |---|---|---|
 | `platform_admin` | Toda la plataforma | Crear organizaciones, operar en cualquiera y leer todas las flotas |
-| `org_admin` | Una organización | Camiones, dispositivos, viajes e invitaciones de la suya |
+| `org_admin` | Una organización | Camiones, dispositivos, viajes, invitaciones e integrantes de la suya |
 | `member` | Una organización | Solo lectura: mapa e historial |
 
 **Seguridad:**
@@ -192,7 +193,7 @@ La demo corre en un host aislado con su propia base. El login tiene un botón **
 
 La contraseña de `demo` es pública por diseño ([`deploy/.env.example`](./deploy/.env.example)). Las de `demo-admin` y `platform_admin` nunca salen del servidor: con el admin público, cualquiera podía borrar el historial o desactivar camiones. Los datos se resetean cada 24 h y un cron cada 15 min reinicia los viajes terminados.
 
-El despliegue usa la imagen publicada en **GHCR** con Docker Compose (Caddy para TLS, `web`, `worker` y Postgres sin puertos publicados). El runbook completo está en [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
+El despliegue usa imágenes publicadas en **GHCR** con Docker Compose (Caddy para TLS, `web` y Postgres sin puertos publicados). Hay dos: `itertrack` es el producto, sin nada de demo, e `itertrack-demo` agrega el simulador y el seed; el servicio `worker` solo arranca con el profile `demo`. El runbook completo está en [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
 
 ---
 

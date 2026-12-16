@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from source import models, schemas
 from source.database.database import get_db
+from source.models.organization import DEFAULT_SPEED_LIMIT_KMH
 from source.schemas.truck import TruckActive, TruckLive, TruckReassign
 from source.services.auth import (
     get_current_user,
@@ -24,10 +25,9 @@ org_router = APIRouter(prefix="/organizations", tags=["trucks"])
 MEASUREMENT_ORDER = (models.TrackingPoint.recorded_at.desc(), models.TrackingPoint.id.desc())
 
 # Reglas del estado de un camión en el mapa. Sin reporte en 10 minutos se lo da
-# por apagado; arriba de 90 km/h es una alerta; debajo de 3 km/h, el ruido del
-# GPS de un camión parado.
+# por apagado; arriba de la velocidad máxima de su organización es una alerta;
+# debajo de 3 km/h, el ruido del GPS de un camión parado.
 STALE_AFTER = timedelta(minutes=10)
-SPEED_LIMIT_KMH = 90
 IDLE_BELOW_KMH = 3
 
 def _persist_truck(
@@ -226,13 +226,17 @@ def _as_utc(moment: datetime) -> datetime:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
-def truck_status(point: models.TrackingPoint | None, now: datetime) -> str:
+def truck_status(
+    point: models.TrackingPoint | None,
+    now: datetime,
+    speed_limit_kmh: int = DEFAULT_SPEED_LIMIT_KMH,
+) -> str:
     """`move`, `idle`, `stop` o `alert` según el último punto medido."""
     if point is None:
         return "stop"
     if now - _as_utc(point.recorded_at) > STALE_AFTER:
         return "stop"
-    if point.speed > SPEED_LIMIT_KMH:
+    if point.speed > speed_limit_kmh:
         return "alert"
     if point.speed < IDLE_BELOW_KMH:
         return "idle"
@@ -265,6 +269,10 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
         .order_by(models.Truck.id)
     ).all()
 
+    organization = db.get(models.Organization, current_user.organization_id)
+    speed_limit = (
+        organization.speed_limit_kmh if organization else DEFAULT_SPEED_LIMIT_KMH
+    )
     now = datetime.now(UTC)
     return [
         TruckLive(
@@ -276,7 +284,7 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
             speed=last.speed if last else None,
             heading=last.heading if last else None,
             recorded_at=_as_utc(last.recorded_at) if last else None,
-            status=truck_status(last, now),
+            status=truck_status(last, now, speed_limit),
         )
         for truck, last in rows
     ]

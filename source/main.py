@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import TypedDict
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -11,6 +12,7 @@ from source.services.destinations import depots_router, destinations_router, tri
 from source.services.destinations import router as chargers_router
 from source.services.devices import router as devices_router
 from source.services.organizations import router as organizations_router
+from source.services.reports import router as reports_router
 from source.services.tracking import org_router
 from source.services.tracking import router as tracking_router
 
@@ -18,7 +20,21 @@ from source.services.tracking import router as tracking_router
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 FAVICON = Path(__file__).resolve().parent / "static" / "isologo.png"
 
-app = FastAPI()
+
+class DocsUrls(TypedDict):
+    docs_url: str | None
+    redoc_url: str | None
+    openapi_url: str | None
+
+
+def docs_urls(enabled: bool) -> DocsUrls:
+    """URLs de la documentación interactiva; `None` las quita de la API."""
+    if enabled:
+        return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
+app = FastAPI(**docs_urls(settings.enable_docs))
 app.include_router(tracking_router)
 app.include_router(org_router)
 app.include_router(auth_router)
@@ -29,6 +45,7 @@ app.include_router(chargers_router)
 app.include_router(depots_router)
 app.include_router(trips_router)
 app.include_router(destinations_router)
+app.include_router(reports_router)
 
 # Only the hashed build assets are exposed as files; every route is answered
 # with index.html so React Router owns the client-side routing.
@@ -94,6 +111,17 @@ def view_fleet():
 @app.get("/viajes")
 def view_trips():
     """Sección Rutas. `/trips` es la API de viajes, por eso la página usa /viajes."""
+    return _index()
+
+
+@app.get("/reportes")
+def view_reports():
+    """Sección Reportes. `/reports` es la API de reportes, por eso la página usa /reportes."""
+    return _index()
+
+
+@app.get("/ajustes")
+def view_settings():
     return _index()
 
 

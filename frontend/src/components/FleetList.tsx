@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import { FleetSearch } from './FleetSearch';
-import { TruckDetail } from './TruckDetail';
+import { StateIcon } from './StateIcon';
 
 /*
  * El panel se recuerda comprimido entre visitas: quien mira el mapa con el
@@ -132,12 +132,7 @@ export function FleetList() {
         {visibleTrucks.map((truck) => (
           <li key={truck.id} className={truck.id === selectedId ? 'sel' : undefined}>
             <button type="button" onClick={() => select(truck.id)}>
-              <span
-                className="dot"
-                style={{
-                  background: truck.active ? STATUS[truck.status].color : 'var(--muted)',
-                }}
-              />
+              <StateIcon kind={truck.active ? truck.status : 'stop'} />
               <span className="nm">
                 {truck.plate}
                 {!truck.active && <span className="badge-off">Inactivo</span>}
@@ -153,7 +148,6 @@ export function FleetList() {
                 ].join(' · ')}
               </span>
             </button>
-            {truck.id === selectedId && <TruckDetail embedded />}
           </li>
         ))}
       </ul>

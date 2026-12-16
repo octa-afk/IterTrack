@@ -38,7 +38,7 @@
   background-attachment: fixed;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme='dark'] {
   .auth-page {
     color-scheme: dark;
     --bg1: #121a31;
@@ -72,7 +72,7 @@
   backdrop-filter: blur(25px) saturate(170%);
   background: var(--form);
 }
-@media (prefers-color-scheme: dark) {
+:root[data-theme='dark'] {
   .auth-page .shell { border-color: rgba(255, 255, 255, 0.12); }
 }
 
@@ -95,14 +95,7 @@
   letter-spacing: 0.2px;
   position: relative;
 }
-.auth-page .logo svg { width: 39px; height: 39px; }
-/* El panel de marca es azul: el isotipo va en blanco. */
-.auth-page .brand .logo {
-  --mark-center: #ffffff;
-  --mark-inner: #ffffff;
-  --mark-outer: rgba(255, 255, 255, 0.72);
-  --mark-signal: #2fd6bd;
-}
+.auth-page .logo .mark { width: 34px; height: 34px; }
 .auth-page .brand h2 {
   font-size: 29px;
   line-height: 1.25;

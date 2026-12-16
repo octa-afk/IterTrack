@@ -50,6 +50,14 @@ const REINTENTO_RUTA_MS = 15_000;
 
 const INICIAL: EstadoViaje = { cargado: false, viaje: null, ruta: null, sinRuta: false };
 
+/*
+ * Cuánto se conserva el último estado de un camión después de que nadie lo mira.
+ * Volver a elegirlo dentro de ese plazo muestra enseguida el viaje y la ruta que
+ * ya se tenían (el polling arranca de nuevo y los refresca) en vez de empezar de
+ * cero y esperar al proveedor de ruteo otra vez.
+ */
+const CONSERVAR_MS = 60_000;
+
 const seguimientos = new Map<number, Seguimiento>();
 
 /** Firma del viaje: si cambia, la ruta apunta a otra parada (o a otro lugar). */
@@ -66,6 +74,7 @@ function crearSeguimiento(truckId: number): Seguimiento {
   let firma = '';
   let hayQuePedir = false;
   let reintentarEn = 0;
+  let olvidar: number | undefined;
 
   const publicar = (nuevo: EstadoViaje) => {
     if (
@@ -104,6 +113,11 @@ function crearSeguimiento(truckId: number): Seguimiento {
       sinRuta = false;
       hayQuePedir = true;
       reintentarEn = 0;
+      /* Las paradas ya están: se publican ahora y no después de la ruta. Pedirla al
+         proveedor de ruteo es lo lento (puede tardar segundos) y el panel del camión
+         no tiene por qué esperarla para mostrar el viaje. Se conserva la ruta anterior hasta
+         que llegue la nueva, como antes. */
+      publicar({ cargado: true, viaje, ruta: estado.ruta, sinRuta: estado.sinRuta });
     }
 
     /* La ruta apunta a la primera parada pendiente, como el backend. */
@@ -141,6 +155,7 @@ function crearSeguimiento(truckId: number): Seguimiento {
     subscribe(listener) {
       listeners.add(listener);
       if (listeners.size === 1) {
+        window.clearTimeout(olvidar);
         seguimientos.set(truckId, seguimiento);
         polling = iniciarPolling(latido, POLL_MS);
       }
@@ -149,7 +164,13 @@ function crearSeguimiento(truckId: number): Seguimiento {
         if (listeners.size > 0) return;
         polling?.detener();
         polling = null;
-        if (seguimientos.get(truckId) === seguimiento) seguimientos.delete(truckId);
+        /* Se conserva un rato por si se vuelve a elegir el camión. */
+        window.clearTimeout(olvidar);
+        olvidar = window.setTimeout(() => {
+          if (listeners.size === 0 && seguimientos.get(truckId) === seguimiento) {
+            seguimientos.delete(truckId);
+          }
+        }, CONSERVAR_MS);
       };
     },
     getSnapshot: () => estado,
