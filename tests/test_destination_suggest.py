@@ -191,6 +191,7 @@ def test_photon_geocodifica_con_el_primer_resultado(monkeypatch):
 
     resultado = PhotonGeocoder(base_url="https://photon.test").geocode("Plaza")
 
+    assert resultado is not None
     assert (resultado.lat, resultado.lng, resultado.provider) == (-31.4, -64.2, "photon")
 
 
