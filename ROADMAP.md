@@ -17,7 +17,7 @@ IterTrack es una plataforma de rastreo y telemetría satelital GPS para camiones
 - API REST con FastAPI, PostgreSQL, SQLAlchemy 2.0, Alembic.
 - Registro de camiones, actualización y consulta de ubicación, historial.
 - Mapa en vivo (`/map`) con Leaflet + MapLibre (mosaicos de OpenFreeMap).
-- Simulador de ruta urbana (`scripts/simulate_trucks.py`).
+- Simulador de flota (`scripts/simulate_trucks.py`): cada camión sigue la ruta de su viaje, o su circuito urbano si no tiene.
 
 ### Fase 2 — Identidad y acceso
 - Auth OAuth2 + JWT — completado.
@@ -52,7 +52,7 @@ Implementado: estado activo/inactivo del vehículo, alta y cambio de estado rest
 - Frontend web para seguir la flota en tiempo real.
 - **SPA React entregada:** React 19 + TypeScript + Vite (`frontend/`), compilada a `frontend/dist` y servida por FastAPI. Rutas `/` (login), `/register` (registro), `/map` (panel con guard de token), `/fleet` (Camiones) y `/viajes` (Rutas), más vistas propias para móvil.
 - **Estrategia revisada:** el plan original era vanilla primero y SPA solo al cumplirse ciertos criterios. Se cumplieron (a) rutas propias con varias vistas y (b) estado compartido entre vistas, así que la migración se ejecutó completa y la UI vanilla se retiró. Detalle en `odd/tasks/react-frontend-migration.md`.
-- **Pendiente de esta fase:** completada. El listado y el detalle muestran el estado activo/inactivo del camión (`Inactivo`, punto gris y marcador atenuado) y el recorrido reciente: al seleccionar un camión se dibuja su traza sobre el mapa con km, duración y cantidad de puntos. Detalle en `odd/tasks/fase3-dashboard.md`.
+- **Pendiente de esta fase:** completada. El listado y el detalle muestran el estado activo/inactivo del camión (`Inactivo`, punto gris y marcador atenuado) y la información del camión seleccionado: el mapa dibuja sus paradas y la ruta hasta la próxima, y el panel de flota muestra velocidad, combustible, chofer, rumbo y gráfico. La traza del recorrido sobre el mapa se reemplazó por esa ruta. Detalle en `odd/tasks/fase3-dashboard.md`.
 
 ### Viajes y destinos tercerizados ✅
 - Dadores de carga, depósitos, viajes con chofer y paradas con coordenada; la sección Rutas (`/viajes`) lista los viajes y, para `org_admin`, permite crearlos.
