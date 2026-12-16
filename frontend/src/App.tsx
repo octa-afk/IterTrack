@@ -8,9 +8,11 @@ import MapPage from './pages/MapPage';
 import FleetPage from './pages/FleetPage';
 import TripsPage from './pages/TripsPage';
 import ReportsPage from './pages/ReportsPage';
+import SettingsPage from './pages/SettingsPage';
 import MobileMapPage from './mobile/MobileMapPage';
 import MobileFleetPage from './mobile/MobileFleetPage';
 import MobileTripsPage from './mobile/MobileTripsPage';
+import MobileSettingsPage from './mobile/MobileSettingsPage';
 import { useAtajoLogo } from './lib/logoVariante';
 
 /*
@@ -41,6 +43,7 @@ export default function App() {
           <Route path="/map" element={<MobileMapPage />} />
           <Route path="/fleet" element={<MobileFleetPage />} />
           <Route path="/viajes" element={<MobileTripsPage />} />
+          <Route path="/ajustes" element={<MobileSettingsPage />} />
         </Route>
       ) : (
         <Route element={<DashboardLayout />}>
@@ -48,6 +51,7 @@ export default function App() {
           <Route path="/fleet" element={<FleetPage />} />
           <Route path="/viajes" element={<TripsPage />} />
           <Route path="/reportes" element={<ReportsPage />} />
+          <Route path="/ajustes" element={<SettingsPage />} />
         </Route>
       )}
     </Routes>

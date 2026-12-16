@@ -120,6 +120,11 @@ def view_reports():
     return _index()
 
 
+@app.get("/ajustes")
+def view_settings():
+    return _index()
+
+
 @app.get("/register")
 def view_register():
     return _index()

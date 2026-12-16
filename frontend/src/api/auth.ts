@@ -23,6 +23,24 @@ export function register(payload: UserCreate): Promise<UserResponse> {
   });
 }
 
+/** PATCH /auth/me — sólo viajan los campos que cambian. */
+export function updateMe(changes: { full_name?: string; email?: string }): Promise<UserResponse> {
+  return apiRequest<UserResponse>('/auth/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  });
+}
+
+/** POST /auth/me/password — 204; una contraseña actual errada responde 400. */
+export function changePassword(current_password: string, new_password: string): Promise<void> {
+  return apiRequest<void>('/auth/me/password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_password, new_password }),
+  });
+}
+
 /** GET /auth/me — the current user for the active bearer token. */
 export function me(): Promise<UserResponse> {
   return apiRequest<UserResponse>('/auth/me');

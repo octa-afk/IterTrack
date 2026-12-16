@@ -1,0 +1,18 @@
+/* Ajustes: dos tarjetas lado a lado, cada una con el alto de su contenido. */
+.section-page.ajustes-page{
+  grid-template-columns:repeat(auto-fit,minmax(300px,420px));
+  align-content:start;overflow:auto;
+}
+.side-foot a.avatar{text-decoration:none}
+.perfil-cuenta{margin:-6px 0 14px;font-size:13px;color:var(--muted)}
+
+/* Móvil: el formulario usa los tokens `--m-*`, que ya contemplan el tema. */
+.m-ajustes .perfil-cuenta{color:var(--m-muted)}
+.m-ajustes .card-h{margin-bottom:12px}
+.m-ajustes .trip-form{gap:12px}
+.m-ajustes .field,.m-ajustes .hint{color:var(--m-muted)}
+.m-ajustes .field input{
+  height:var(--m-tap);border:1px solid var(--m-line);border-radius:12px;
+  background:var(--m-glass-solid);color:var(--m-ink);font-size:16px;
+}
+.m-ajustes .btn-primary{min-height:var(--m-tap);background:var(--m-accent);color:#fff}

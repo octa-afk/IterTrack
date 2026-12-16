@@ -14,6 +14,7 @@ const NAV = [
   { to: '/map', icon: 'home', label: 'Panel' },
   { to: '/fleet', icon: 'truck', label: 'Camiones' },
   { to: '/viajes', icon: 'route', label: 'Rutas' },
+  { to: '/ajustes', icon: 'settings', label: 'Ajustes' },
 ] as const;
 
 /*
@@ -76,10 +77,6 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
           <a className="m-soon" aria-disabled="true" title="Próximamente">
             <Icon name="report" size={22} stroke={1.8} />
             Reportes
-          </a>
-          <a className="m-soon" aria-disabled="true" title="Próximamente">
-            <Icon name="settings" size={22} stroke={1.8} />
-            Ajustes
           </a>
         </div>
 
