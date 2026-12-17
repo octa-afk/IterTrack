@@ -68,7 +68,11 @@ def _url(org):
 def test_cualquier_integrante_lee_el_limite_por_defecto(as_user, test_org, name):
     response = as_user(name).get(_url(test_org))
     assert response.status_code == 200
-    assert response.json() == {"speed_limit_kmh": 90}
+    assert response.json() == {
+        "speed_limit_kmh": 90,
+        "stale_after_min": 10,
+        "idle_below_kmh": 3,
+    }
 
 
 def test_la_plataforma_lee_cualquier_organizacion(as_user, test_org2):
@@ -93,8 +97,8 @@ def test_el_admin_cambia_el_limite(as_user, db_session, test_org, test_org2):
     client = as_user("admin")
     response = client.patch(_url(test_org), json={"speed_limit_kmh": 80})
     assert response.status_code == 200
-    assert response.json() == {"speed_limit_kmh": 80}
-    assert client.get(_url(test_org)).json() == {"speed_limit_kmh": 80}
+    assert response.json()["speed_limit_kmh"] == 80
+    assert client.get(_url(test_org)).json()["speed_limit_kmh"] == 80
     db_session.refresh(test_org2)
     assert test_org2.speed_limit_kmh == 90
 
@@ -198,4 +202,4 @@ def test_la_migracion_es_la_unica_cabeza():
     cfg = Config()
     cfg.set_main_option("script_location", str(ROOT / "alembic"))
 
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["b4c8d1e6f2a9"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["c5d9e2f7a3b1"]

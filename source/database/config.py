@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     photon_url: str = "https://photon.komoot.io"
     geocoder_user_agent: str = "IterTrack/1.0 (fleet telemetry; contacto@itertrack.local)"
 
+    # Zona horaria de las fechas en los CSV de Reportes (el JSON siempre va en UTC).
+    report_timezone: str = "America/Argentina/Cordoba"
+
     # Ruteo por calles entre la posición del camión y las paradas del viaje.
     # `none` deja el mapa con la línea recta entre destinos. Valores: none | osrm.
     # `routing_url` acepta una instancia propia: el servidor público de OSRM es

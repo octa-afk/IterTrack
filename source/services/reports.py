@@ -16,14 +16,16 @@ import math
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from itertools import pairwise
 from typing import Any, Literal, NamedTuple
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from source import models
+from source.database.config import settings
 from source.database.database import get_db
 from source.models.user import ROLE_PLATFORM_ADMIN
 from source.schemas.report import (
@@ -44,6 +46,8 @@ DEFAULT_RANGE = timedelta(hours=24)
 MAX_RANGE = timedelta(days=31)
 # Filas que devuelve un listado, y puntos que se cargan para calcular tramos.
 MAX_ROWS = 5000
+# El CSV es para descargar y abrir en Excel: admite muchas más filas que la pantalla.
+CSV_MAX_ROWS = 50_000
 MAX_POINTS = 50_000
 # Un alto más corto que esto es un semáforo, no una detención: se absorbe en el
 # recorrido. Un tramo en movimiento de menos de `MIN_DRIVE_M` es ruido de GPS.
@@ -96,8 +100,40 @@ def _scoped_trucks(db: Session, user: models.User, truck_id: int | None) -> list
 
 
 # --- CSV --------------------------------------------------------------------
+#
+# Pensado para Excel en configuración es-AR: separador `;`, coma decimal, fechas
+# `dd/mm/yyyy HH:MM:SS` en hora local y unidades legibles. El JSON no cambia.
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+CSV_DELIMITER = ";"
+# Argentina no tiene horario de verano: si el entorno no trae tzdata, UTC-3 es exacto.
+_FALLBACK_TZ = timezone(timedelta(hours=-3))
+
+# Textos de la pantalla (`frontend/src/lib/reportes.ts`).
+RESULT_LABELS = {"accepted": "Aceptado", "rejected": "Rechazado"}
+REASON_LABELS = {
+    "invalid_point": "Punto inválido",
+    "no_assignment": "Sin camión asignado",
+    "inactive_truck": "Camión inactivo",
+    "no_truck": "Camión inexistente",
+}
+
+# (encabezado, clave, tipo). `{tz}` en el encabezado se reemplaza por la zona.
+Column = tuple[str, str, str]
+
+
+def _report_tz() -> tzinfo:
+    try:
+        return ZoneInfo(settings.report_timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        return _FALLBACK_TZ
+
+
+def _tz_label() -> str:
+    key = settings.report_timezone
+    if key == "America/Argentina/Cordoba":
+        return "hora de Córdoba"
+    return f"hora {key}"
 
 
 def _safe_cell(value: object) -> object:
@@ -107,33 +143,85 @@ def _safe_cell(value: object) -> object:
     return value
 
 
+def _decimal(value: float, places: int) -> str:
+    text = f"{value:.{places}f}"
+    if text.startswith("-") and not text.strip("-0."):
+        text = text[1:]  # un -0,000000 no es un número que se quiera ver
+    return text.replace(".", ",")
+
+
+def _duration(seconds: int) -> str:
+    hours, rest = divmod(int(seconds), 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}"
+
+
+def _format_cell(value: Any, kind: str, tz: tzinfo) -> object:
+    """Los números van como número (sin comilla aunque sean negativos); sólo el texto se protege."""
+    if value is None:
+        return ""
+    if kind == "dt":
+        return _utc(value).astimezone(tz).strftime("%d/%m/%Y %H:%M:%S")
+    if kind == "speed":
+        return _decimal(value, 1)
+    if kind == "heading":
+        return _decimal(value, 0)
+    if kind == "coord":
+        return _decimal(value, 6)
+    if kind == "km":
+        return _decimal(value / 1000, 2)
+    if kind == "dur":
+        return _duration(value)
+    if kind == "int":
+        return str(int(value))
+    if kind == "result":
+        return RESULT_LABELS.get(value, value)
+    if kind == "reason":
+        return REASON_LABELS.get(value, value)
+    return _safe_cell(value)
+
+
 def _csv_response(
     name: str,
-    columns: Sequence[tuple[str, str]],
+    columns: Sequence[Column],
     rows: Sequence[dict[str, Any]],
+    truncated: bool = False,
 ) -> Response:
+    tz = _report_tz()
+    label = _tz_label()
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow([header for header, _ in columns])
+    writer = csv.writer(buffer, delimiter=CSV_DELIMITER, lineterminator="\r\n")
+    writer.writerow([header.replace("{tz}", label) for header, _, _ in columns])
     for row in rows:
-        writer.writerow([_safe_cell(row[key]) for _, key in columns])
+        writer.writerow([_format_cell(row[key], kind, tz) for _, key, kind in columns])
+    headers = {}
+    if truncated:
+        writer.writerow(
+            [
+                f"Se muestran las primeras {len(rows)} filas; "
+                "acotá el período o el camión",
+                *[""] * (len(columns) - 1),
+            ]
+        )
+        headers["X-Truncated"] = "true"
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
+    headers["Content-Disposition"] = f'attachment; filename="{name}-{stamp}.csv"'
     return Response(
-        content="﻿" + buffer.getvalue(),  # BOM: Excel abre bien los acentos
+        content="\ufeff" + buffer.getvalue(),  # BOM: Excel abre bien los acentos
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{name}-{stamp}.csv"'},
+        headers=headers,
     )
 
 
 # --- Posiciones -------------------------------------------------------------
 
-POSITION_COLUMNS = [
-    ("Fecha", "recorded_at"),
-    ("Patente", "plate"),
-    ("Latitud", "lat"),
-    ("Longitud", "long"),
-    ("Velocidad (km/h)", "speed"),
-    ("Rumbo (°)", "heading"),
+POSITION_COLUMNS: list[Column] = [
+    ("Fecha ({tz})", "recorded_at", "dt"),
+    ("Patente", "plate", "text"),
+    ("Latitud", "lat", "coord"),
+    ("Longitud", "long", "coord"),
+    ("Velocidad (km/h)", "speed", "speed"),
+    ("Rumbo (°)", "heading", "heading"),
 ]
 
 
@@ -147,6 +235,7 @@ def positions_report(
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
     plates = {t.id: t.plate for t in trucks}
+    cap = CSV_MAX_ROWS if format == "csv" else MAX_ROWS
     rows = (
         db.query(models.TrackingPoint)
         .filter(
@@ -155,7 +244,7 @@ def positions_report(
             models.TrackingPoint.recorded_at <= period.end,
         )
         .order_by(models.TrackingPoint.recorded_at.desc(), models.TrackingPoint.id.desc())
-        .limit(MAX_ROWS + 1)
+        .limit(cap + 1)
         .all()
     )
     items = [
@@ -169,14 +258,14 @@ def positions_report(
             speed=p.speed,
             heading=p.heading,
         )
-        for p in rows[:MAX_ROWS]
+        for p in rows[:cap]
     ]
-    report = PositionsReport(items=items, truncated=len(rows) > MAX_ROWS)
+    truncated = len(rows) > cap
     if format == "csv":
         return _csv_response(
-            "posiciones", POSITION_COLUMNS, [i.model_dump(mode="json") for i in items]
+            "posiciones", POSITION_COLUMNS, [i.model_dump() for i in items], truncated
         )
-    return report
+    return PositionsReport(items=items, truncated=truncated)
 
 
 # --- Recorridos y detenciones ----------------------------------------------
@@ -216,13 +305,33 @@ def _path_length_m(points: list[_Point]) -> float:
     return sum(_haversine_m(a, b) for a, b in pairwise(points))
 
 
-def _split_runs(points: list[_Point]) -> list[_Run]:
+@dataclass(frozen=True)
+class Thresholds:
+    """Umbrales de la organización dueña del camión."""
+
+    stale_after: timedelta = STALE_AFTER
+    idle_below_kmh: int = IDLE_BELOW_KMH
+
+
+def _thresholds(db: Session, trucks: list[models.Truck]) -> dict[int, Thresholds]:
+    """Umbrales por camión con una sola consulta: cada uno usa los de su organización."""
+    org_ids = {t.organization_id for t in trucks}
+    if not org_ids:
+        return {}
+    by_org = {
+        org.id: Thresholds(timedelta(minutes=org.stale_after_min), org.idle_below_kmh)
+        for org in db.query(models.Organization).filter(models.Organization.id.in_(org_ids))
+    }
+    return {t.id: by_org.get(t.organization_id, Thresholds()) for t in trucks}
+
+
+def _split_runs(points: list[_Point], th: Thresholds = Thresholds()) -> list[_Run]:
     """Agrupa puntos consecutivos con el mismo estado (movimiento o detenido)."""
     runs: list[_Run] = []
     for point in points:
-        moving = point.speed >= IDLE_BELOW_KMH
+        moving = point.speed >= th.idle_below_kmh
         last = runs[-1] if runs else None
-        gap = last is not None and point.at - last.points[-1].at > STALE_AFTER
+        gap = last is not None and point.at - last.points[-1].at > th.stale_after
         if last is None or gap or last.moving != moving:
             runs.append(_Run(moving=moving, points=[point], gap_before=gap))
         else:
@@ -250,8 +359,10 @@ def _absorb_short_stops(runs: list[_Run]) -> list[_Run]:
     return out
 
 
-def _segments(points: list[_Point]) -> tuple[list[_Run], list[_Run]]:
-    runs = _absorb_short_stops(_split_runs(points))
+def _segments(
+    points: list[_Point], th: Thresholds = Thresholds()
+) -> tuple[list[_Run], list[_Run]]:
+    runs = _absorb_short_stops(_split_runs(points, th))
     drives: list[_Run] = []
     stops: list[_Run] = []
     for run in runs:
@@ -320,52 +431,57 @@ def _drive_row(truck: models.Truck, run: _Run) -> DriveRow:
     )
 
 
-DRIVE_COLUMNS = [
-    ("Patente", "plate"),
-    ("Inicio", "start_at"),
-    ("Fin", "end_at"),
-    ("Duración (s)", "duration_s"),
-    ("Distancia (m)", "distance_m"),
-    ("Velocidad media (km/h)", "avg_speed_kmh"),
-    ("Velocidad máxima (km/h)", "max_speed_kmh"),
-    ("Latitud inicial", "start_lat"),
-    ("Longitud inicial", "start_long"),
-    ("Latitud final", "end_lat"),
-    ("Longitud final", "end_long"),
+DRIVE_COLUMNS: list[Column] = [
+    ("Patente", "plate", "text"),
+    ("Inicio ({tz})", "start_at", "dt"),
+    ("Fin ({tz})", "end_at", "dt"),
+    ("Duración (h:mm:ss)", "duration_s", "dur"),
+    ("Distancia (km)", "distance_m", "km"),
+    ("Velocidad media (km/h)", "avg_speed_kmh", "speed"),
+    ("Velocidad máxima (km/h)", "max_speed_kmh", "speed"),
+    ("Latitud inicial", "start_lat", "coord"),
+    ("Longitud inicial", "start_long", "coord"),
+    ("Latitud final", "end_lat", "coord"),
+    ("Longitud final", "end_long", "coord"),
 ]
 
-STOP_COLUMNS = [
-    ("Patente", "plate"),
-    ("Inicio", "start_at"),
-    ("Fin", "end_at"),
-    ("Duración (s)", "duration_s"),
-    ("Latitud", "lat"),
-    ("Longitud", "long"),
+STOP_COLUMNS: list[Column] = [
+    ("Patente", "plate", "text"),
+    ("Inicio ({tz})", "start_at", "dt"),
+    ("Fin ({tz})", "end_at", "dt"),
+    ("Duración (h:mm:ss)", "duration_s", "dur"),
+    ("Latitud", "lat", "coord"),
+    ("Longitud", "long", "coord"),
 ]
 
-SUMMARY_COLUMNS = [
-    ("Patente", "plate"),
-    ("Puntos", "points"),
-    ("Primer punto", "first_at"),
-    ("Último punto", "last_at"),
-    ("Distancia (m)", "distance_m"),
-    ("Velocidad media (km/h)", "avg_speed_kmh"),
-    ("Velocidad máxima (km/h)", "max_speed_kmh"),
-    ("En movimiento (s)", "moving_s"),
-    ("Detenido (s)", "stopped_s"),
-    ("Recorridos", "drives"),
-    ("Detenciones", "stops"),
+SUMMARY_COLUMNS: list[Column] = [
+    ("Patente", "plate", "text"),
+    ("Puntos", "points", "int"),
+    ("Primer punto ({tz})", "first_at", "dt"),
+    ("Último punto ({tz})", "last_at", "dt"),
+    ("Distancia (km)", "distance_m", "km"),
+    ("Velocidad media (km/h)", "avg_speed_kmh", "speed"),
+    ("Velocidad máxima (km/h)", "max_speed_kmh", "speed"),
+    ("En movimiento (h:mm:ss)", "moving_s", "dur"),
+    ("Detenido (h:mm:ss)", "stopped_s", "dur"),
+    ("Recorridos", "drives", "int"),
+    ("Detenciones", "stops", "int"),
 ]
 
 
 def _respond(
     name: str,
-    columns: Sequence[tuple[str, str]],
+    columns: Sequence[Column],
     rows: Sequence[Any],
     format: Format,
 ) -> Any:
     if format == "csv":
-        return _csv_response(name, columns, [r.model_dump(mode="json") for r in rows])
+        return _csv_response(
+            name,
+            columns,
+            [r.model_dump() for r in rows[:CSV_MAX_ROWS]],
+            truncated=len(rows) > CSV_MAX_ROWS,
+        )
     return rows
 
 
@@ -379,10 +495,11 @@ def drives_report(
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
     points = _load_points(db, trucks, period)
+    limits = _thresholds(db, trucks)
     rows = [
         _drive_row(truck, run)
         for truck in trucks
-        for run in _segments(points.get(truck.id, []))[0]
+        for run in _segments(points.get(truck.id, []), limits[truck.id])[0]
     ]
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("recorridos", DRIVE_COLUMNS, rows, format)
@@ -398,6 +515,7 @@ def stops_report(
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
     points = _load_points(db, trucks, period)
+    limits = _thresholds(db, trucks)
     rows = [
         StopRow(
             truck_id=truck.id,
@@ -409,7 +527,7 @@ def stops_report(
             long=run.points[0].long,
         )
         for truck in trucks
-        for run in _segments(points.get(truck.id, []))[1]
+        for run in _segments(points.get(truck.id, []), limits[truck.id])[1]
     ]
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("detenciones", STOP_COLUMNS, rows, format)
@@ -425,10 +543,11 @@ def summary_report(
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
     points = _load_points(db, trucks, period)
+    limits = _thresholds(db, trucks)
     rows: list[SummaryRow] = []
     for truck in trucks:
         pts = points.get(truck.id, [])
-        drives, stops = _segments(pts)
+        drives, stops = _segments(pts, limits[truck.id])
         distance = sum(d.distance_m for d in drives)
         moving = sum((d.duration for d in drives), timedelta())
         rows.append(
@@ -452,14 +571,19 @@ def summary_report(
 
 # --- Registros de ingesta ---------------------------------------------------
 
-LOG_COLUMNS = [
-    ("Fecha", "at"),
-    ("Equipo", "device"),
-    ("Patente", "plate"),
-    ("Resultado", "result"),
-    ("Motivo", "reason"),
-    ("Datos", "data"),
+LOG_COLUMNS: list[Column] = [
+    ("Fecha ({tz})", "at", "dt"),
+    ("Equipo", "device", "text"),
+    ("Patente", "plate", "text"),
+    ("Resultado", "result", "result"),
+    ("Motivo", "reason", "reason"),
 ]
+# El mensaje crudo del equipo es diagnóstico de IterTrack, no del cliente.
+RAW_LOG_COLUMN: Column = ("Datos", "data", "text")
+
+
+def _sees_raw_data(user: models.User) -> bool:
+    return bool(user.role == ROLE_PLATFORM_ADMIN)
 
 
 def _clip(text: str) -> str:
@@ -467,7 +591,7 @@ def _clip(text: str) -> str:
 
 
 def _log_rows(
-    db: Session, user: models.User, truck_id: int | None, period: Period
+    db: Session, user: models.User, truck_id: int | None, period: Period, cap: int
 ) -> list[LogRow]:
     accepted_q = (
         db.query(models.IngestedPoint, models.Device, models.Truck)
@@ -498,10 +622,11 @@ def _log_rows(
         accepted_q = accepted_q.filter(models.IngestedPoint.truck_id == truck_id)
         rejected_q = rejected_q.filter(models.DeviceAssignment.truck_id == truck_id)
 
+    raw = _sees_raw_data(user)
     rows: list[LogRow] = []
     for point, device, truck in (
         accepted_q.order_by(models.IngestedPoint.received_at.desc())
-        .limit(MAX_ROWS + 1)
+        .limit(cap + 1)
         .all()
     ):
         data = json.dumps(
@@ -523,12 +648,12 @@ def _log_rows(
                 plate=truck.plate,
                 result="accepted",
                 reason=None,
-                data=data,
+                **({"data": data} if raw else {}),
             )
         )
     for rejected, device, truck in (
         rejected_q.order_by(models.RejectedIngestPoint.rejected_at.desc())
-        .limit(MAX_ROWS + 1)
+        .limit(cap + 1)
         .all()
     ):
         rows.append(
@@ -538,14 +663,14 @@ def _log_rows(
                 plate=truck.plate if truck else None,
                 result="rejected",
                 reason=rejected.reason,
-                data=_clip(rejected.raw_payload),
+                **({"data": _clip(rejected.raw_payload)} if raw else {}),
             )
         )
     rows.sort(key=lambda r: r.at, reverse=True)
     return rows
 
 
-@router.get("/logs", response_model=LogsReport)
+@router.get("/logs", response_model=LogsReport, response_model_exclude_unset=True)
 def logs_report(
     truck_id: int | None = Query(None),
     format: Format = "json",
@@ -555,10 +680,14 @@ def logs_report(
 ) -> Any:
     if truck_id is not None:
         _scoped_trucks(db, current_user, truck_id)  # 404 si el camión es ajeno
-    rows = _log_rows(db, current_user, truck_id, period)
-    items = rows[:MAX_ROWS]
+    cap = CSV_MAX_ROWS if format == "csv" else MAX_ROWS
+    rows = _log_rows(db, current_user, truck_id, period, cap)
+    items = rows[:cap]
     if format == "csv":
-        return _csv_response("registros", LOG_COLUMNS, [i.model_dump(mode="json") for i in items])
-    return LogsReport(items=items, truncated=len(rows) > MAX_ROWS)
+        columns = [*LOG_COLUMNS, RAW_LOG_COLUMN] if _sees_raw_data(current_user) else LOG_COLUMNS
+        return _csv_response(
+            "registros", columns, [i.model_dump() for i in items], len(rows) > cap
+        )
+    return LogsReport(items=items, truncated=len(rows) > cap)
 
 

@@ -23,23 +23,13 @@
   --m-r-sheet: 32px;
   --m-r-pill: 999px;
   --m-tap: 44px;
-  /* Cristal: los mismos materiales que el panel de escritorio. */
-  --m-glass: rgba(255, 255, 255, 0.78);
-  --m-glass-thick: rgba(255, 255, 255, 0.86);
-  --m-glass-card: rgba(255, 255, 255, 0.72);
-  --m-glass-solid: #f8fafe;
-  --m-glass-edge: rgba(255, 255, 255, 0.78);
-  --m-glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --m-glass-sh: 0 12px 39px rgba(25, 45, 95, 0.18);
+  /* Superficies opacas y planas: sin cristal. El desenfoque queda sólo detrás de las ventanas. */
+  --m-plano: #ffffff;
+  --m-fill: #eef1f7; /* relleno secundario: campos y botones neutros */
   --m-shadow-card: 0 6px 18px rgba(25, 45, 95, 0.08);
-  --m-fill: rgba(31, 42, 61, 0.06);
-  --m-blur: blur(25px) saturate(170%);
-  /* Fondo de las pantallas sin mapa: le da al cristal algo que dejar pasar. */
-  --m-wash:
-    radial-gradient(420px 320px at 0% 4%, rgba(120, 165, 240, 0.38), transparent 70%),
-    radial-gradient(460px 340px at 100% 0%, rgba(165, 210, 245, 0.55), transparent 70%),
-    radial-gradient(440px 380px at 0% 100%, rgba(185, 180, 240, 0.28), transparent 70%),
-    linear-gradient(160deg, #e3ecf9, #d3e1f5);
+  --m-shadow-flota: 0 12px 39px rgba(25, 45, 95, 0.18);
+  /* Fondo de las pantallas sin mapa: un degradé casi plano, fijo al desplazar. */
+  --m-wash: linear-gradient(180deg, #e8eef9, #e2e9f6);
   --m-top: calc(env(safe-area-inset-top, 0px) + 16px);
   --m-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
 
@@ -131,7 +121,7 @@
   position: absolute;
   inset: 0;
   overflow-y: auto;
-  padding: calc(var(--m-top) + 40px) 16px 32px;
+  padding: var(--m-top) 16px calc(32px + env(safe-area-inset-bottom, 0px));
   background: var(--m-wash);
   pointer-events: auto;
 }
@@ -169,11 +159,6 @@
   width: 48px;
   height: 48px;
   border-radius: var(--m-r-pill);
-  background: var(--m-glass);
-  border: 1px solid var(--m-glass-edge);
-  -webkit-backdrop-filter: var(--m-blur);
-  backdrop-filter: var(--m-blur);
-  box-shadow: var(--m-glass-hi), var(--m-glass-sh);
   display: grid;
   place-items: center;
   flex: none;
@@ -202,7 +187,7 @@
   padding: 0 20px;
   border-radius: var(--m-r-pill);
   background: var(--m-ink);
-  color: #fff;
+  color: var(--m-surface);
   font-size: 14px;
   font-weight: 500;
   display: inline-flex;
@@ -233,24 +218,23 @@
   margin: 0 -4px 20px;
   padding: 6px 8px 6px 6px;
   position: sticky;
-  /* Compensa los 40px de más del relleno superior: fija a `--m-top`, como el buscador. */
-  top: -40px;
+  /* El `padding-top` de `.m-screen` ya aporta `--m-top` (incluido el safe-area). */
+  top: 0;
   z-index: 5;
   border-radius: var(--m-r-sheet);
-  background: var(--m-glass-thick);
-  border: 1px solid var(--m-glass-edge);
-  -webkit-backdrop-filter: var(--m-blur);
-  backdrop-filter: var(--m-blur);
-  box-shadow: var(--m-glass-hi), var(--m-glass-sh);
 }
 
-/* Dentro de la barra, el botón usa relleno: nunca cristal sobre cristal. */
+/* Dentro de la barra, el botón usa relleno; menú y volver van directo sobre la píldora. */
 .m-appbar .m-btn-round {
   background: var(--m-fill);
   border: 0;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+.m-appbar > .m-btn-round:first-child {
+  background: transparent;
 }
 
 .m-appbar h1 {
@@ -297,11 +281,6 @@
   align-items: center;
   gap: 4px;
   border-radius: var(--m-r-pill);
-  background: var(--m-glass);
-  border: 1px solid var(--m-glass-edge);
-  -webkit-backdrop-filter: var(--m-blur);
-  backdrop-filter: var(--m-blur);
-  box-shadow: var(--m-glass-hi), var(--m-glass-sh);
 }
 
 .m-searchbar input {
@@ -314,64 +293,90 @@
   font-size: 14px;
 }
 
+.m-searchbar input:focus-visible {
+  outline: 0;
+}
+
+/* El foco marca la píldora entera y no un rectángulo adentro. */
+.m-searchbar:focus-within {
+  outline: 3px solid var(--m-accent);
+  outline-offset: 2px;
+}
+
 .m-searchbar__icon {
   color: var(--m-muted);
   flex: none;
 }
 
 /* ===== Chips y herramientas ===== */
+/* Riel segmentado: plano, porque vive dentro del scroll. */
 .m-chips {
+  flex: none;
+  margin-bottom: 16px;
+  padding: 4px;
+  border-radius: var(--m-r-pill);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
+}
+
+.m-chips__pista {
+  position: relative;
   display: flex;
-  gap: 8px;
+  gap: 2px;
   overflow-x: auto;
-  margin: 0 -16px 16px;
-  padding: 0 16px;
+  border-radius: var(--m-r-pill);
   scrollbar-width: none;
 }
 
-.m-chips::-webkit-scrollbar {
+.m-chips__pista::-webkit-scrollbar {
   display: none;
+}
+
+/* Desvanecido sólo del lado donde quedan opciones. */
+.m-chips__pista[data-antes],
+.m-chips__pista[data-despues] {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--m-fade-izq, 0px),
+    #000 calc(100% - var(--m-fade-der, 0px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--m-fade-izq, 0px),
+    #000 calc(100% - var(--m-fade-der, 0px)),
+    transparent
+  );
+}
+
+.m-chips__pista[data-antes] {
+  --m-fade-izq: 28px;
+}
+
+.m-chips__pista[data-despues] {
+  --m-fade-der: 28px;
 }
 
 .m-chip {
   height: var(--m-tap);
-  flex: none;
-  padding: 0 18px;
+  flex: 1 0 auto;
+  padding: 0 16px;
   border-radius: var(--m-r-pill);
-  background: var(--m-glass-card);
-  border: 1px solid var(--m-glass-edge);
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
   font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.m-app .m-chip:focus-visible {
+  outline-offset: -3px;
 }
 
 .m-chip[aria-pressed='true'] {
-  background: var(--m-ink);
-  border-color: transparent;
+  background: var(--m-primary);
   color: #fff;
-  font-weight: 500;
-}
-
-.m-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 13px;
-  color: var(--m-muted);
-}
-
-.m-toolbar button {
-  height: var(--m-tap);
-  padding: 0 16px;
-  border-radius: var(--m-r-pill);
-  background: var(--m-glass-card);
-  border: 1px solid var(--m-glass-edge);
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
-  font-size: 14px;
-  color: var(--m-ink);
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 /* ===== Tarjetas ===== */
@@ -386,14 +391,14 @@
   width: 100%;
   padding: 16px;
   border-radius: var(--m-r-card);
-  background: var(--m-glass-card);
-  border: 1px solid var(--m-glass-edge);
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
   text-align: left;
 }
 
-.m-card--selected {
-  background: var(--m-accent-soft);
+.m-app button.m-card:active {
+  background: var(--m-fill);
 }
 
 .m-card__head {
@@ -471,10 +476,10 @@
   margin: 0 0 12px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--m-glass-card);
+  background: var(--m-plano);
   color: var(--m-ink);
   font-size: 13px;
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
+  box-shadow: var(--m-shadow-card);
 }
 
 /* ===== Aviso (solo lectura) ===== */
@@ -484,8 +489,8 @@
   align-items: flex-start;
   padding: 18px 16px;
   border-radius: var(--m-r-card);
-  background: var(--m-glass-card);
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
+  background: var(--m-plano);
+  box-shadow: var(--m-shadow-card);
 }
 
 .m-notice__icon {
@@ -506,7 +511,7 @@
   margin-top: 4px;
   font-size: 13px;
   line-height: 1.5;
-  color: #3a4157;
+  color: var(--m-muted);
 }
 
 /* ===== Detalle del camión ===== */
@@ -520,9 +525,9 @@
 .m-stat {
   padding: 14px 16px;
   border-radius: 22px;
-  background: var(--m-glass-card);
-  border: 1px solid var(--m-glass-edge);
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
 }
 
 .m-stat__value {
@@ -549,9 +554,9 @@
   gap: 12px;
   padding: 16px;
   border-radius: 22px;
-  background: var(--m-glass-card);
-  border: 1px solid var(--m-glass-edge);
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
   margin-bottom: 10px;
   font-size: 15px;
 }
@@ -568,9 +573,9 @@
 .m-chart {
   padding: 16px;
   border-radius: 22px;
-  background: var(--m-glass-card);
-  border: 1px solid var(--m-glass-edge);
-  box-shadow: var(--m-glass-hi), var(--m-shadow-card);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
 }
 
 .m-chart p {
@@ -587,7 +592,7 @@
 
 .m-cta {
   position: sticky;
-  bottom: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
   margin-top: 16px;
   width: 100%;
   height: 56px;
@@ -628,11 +633,9 @@
   width: 100%;
   padding: 10px 14px 14px;
   border-radius: var(--m-r-sheet);
-  background: var(--m-glass-thick);
-  border: 1px solid var(--m-glass-edge);
-  -webkit-backdrop-filter: var(--m-blur);
-  backdrop-filter: var(--m-blur);
-  box-shadow: var(--m-glass-hi), var(--m-glass-sh);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-flota);
 }
 
 .m-sheet__handle {
@@ -640,7 +643,8 @@
   height: 4px;
   margin: 0 auto 12px;
   border-radius: var(--m-r-pill);
-  background: rgba(31, 42, 61, 0.22);
+  background: var(--m-muted);
+  opacity: 0.35;
 }
 
 .m-sheet__selected {
@@ -650,7 +654,7 @@
   width: 100%;
   padding: 12px 14px;
   border-radius: 22px;
-  background: #eaeefc;
+  background: var(--m-fill);
   text-align: left;
 }
 
@@ -782,6 +786,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-height: var(--m-tap);
   padding: 11px 12px;
   border-radius: 16px;
   background: var(--m-fill);
@@ -789,7 +794,12 @@
 }
 
 .m-flota-row--sel {
-  background: var(--m-accent-soft);
+  background: var(--m-primary);
+  color: #fff;
+}
+
+.m-flota-row--sel :is(.m-flota-row__meta, .m-flota-row__speed, .m-flota-row__speed b, .st-ico) {
+  color: #fff;
 }
 
 .m-flota-row__plate {
@@ -852,20 +862,23 @@
   top: 0;
   bottom: 0;
   width: min(312px, 86%);
-  padding: calc(var(--m-top) + 40px) 16px 28px;
+  padding: calc(var(--m-top) + 40px) calc(16px + env(safe-area-inset-right, 0px))
+    calc(28px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   border-radius: 0 var(--m-r-sheet) var(--m-r-sheet) 0;
-  background: var(--m-glass-thick);
-  border: 1px solid var(--m-glass-edge);
-  -webkit-backdrop-filter: var(--m-blur);
-  backdrop-filter: var(--m-blur);
-  box-shadow: var(--m-glass-hi), 10px 0 40px rgba(27, 32, 51, 0.2);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  /* La sombra sólo abierto: cerrado asomaba por el borde izquierdo de la pantalla. */
+  box-shadow: none;
   transform: translateX(-105%);
-  transition: transform 0.25s ease;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
 }
 
 .m-drawer--on {
+  box-shadow: 10px 0 40px rgba(27, 32, 51, 0.2);
   transform: none;
 }
 
@@ -915,11 +928,6 @@
   font-weight: 500;
 }
 
-.m-nav a.m-soon {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .m-nav__alerts {
   margin-top: 16px;
   height: 52px;
@@ -947,7 +955,7 @@
 .m-drawer__user {
   margin-top: auto;
   padding: 12px 12px 12px 16px;
-  border-top: 1px solid rgba(31, 42, 61, 0.12);
+  border-top: 1px solid var(--m-line);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -955,8 +963,52 @@
   font-weight: 500;
 }
 
-.m-drawer__user span:nth-child(2) {
+.m-drawer__cuenta {
   flex: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--m-tap);
+  white-space: nowrap;
+}
+
+/* ===== Ajustes: apariencia ===== */
+.m-apariencia fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.m-apariencia label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  border-radius: var(--m-r-pill);
+  border: 1px solid var(--m-line);
+  background: var(--m-fill);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.m-apariencia label:has(:checked) {
+  border-color: transparent;
+  background: var(--m-ink);
+  color: var(--m-surface);
+}
+
+.m-apariencia label:has(:focus-visible) {
+  outline: 3px solid var(--m-accent);
+  outline-offset: 2px;
+}
+
+.m-apariencia input {
+  position: absolute;
+  opacity: 0;
 }
 
 .m-avatar {
@@ -975,38 +1027,594 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  height: var(--m-tap);
   padding: 0 14px;
   border-radius: var(--m-r-pill);
   background: var(--m-fill);
   font-size: 14px;
 }
 
-/* ===== Respaldos del cristal: opaco cuando no se puede o no se quiere ===== */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .m-app {
-    --m-glass: var(--m-glass-solid);
-    --m-glass-thick: var(--m-glass-solid);
+/* ===== Rutas: detalle y alta ===== */
+.m-rutas-meta {
+  margin-top: 0;
+}
+
+.m-rutas-stops {
+  padding: 16px;
+}
+
+.m-rutas .m-btn-dark {
+  width: 100%;
+}
+
+.m-rutas .tl-dir,
+.m-rutas .tl-colapsa b {
+  color: var(--m-ink);
+}
+
+.m-rutas .tl-rec,
+.m-rutas .tl-sub,
+.m-rutas .tl-estado,
+.m-rutas .tl-colapsa svg {
+  color: var(--m-muted);
+}
+
+.m-rutas .tl-colapsa svg {
+  stroke: currentColor;
+}
+
+.m-rutas .tl-lista li[data-e='next'] .tl-mk::before,
+.m-rutas .tl-lista li[data-e='todo'] .tl-mk::before {
+  background: var(--m-surface);
+}
+
+.m-rutas .tl-chip {
+  background: var(--m-accent-soft);
+  color: var(--m-accent-ink);
+}
+
+.m-rutas .tl-colapsa {
+  min-height: var(--m-tap);
+}
+
+/* ===== Línea de paradas móvil (compacta con badges) ===== */
+.m-tl-head {
+  margin-bottom: 12px;
+}
+
+.m-app .m-tl-lista li:not(:last-child)::after {
+  border-left-color: #c5ccdb;
+  border-left-style: dashed;
+}
+
+.m-app .m-tl-lista li[data-e='done']:not(:last-child)::after {
+  border-left-color: #15803d;
+  border-left-style: solid;
+}
+
+.m-app .m-tl-lista li[data-e='done'] .tl-mk::before {
+  background: #15803d;
+}
+
+.m-app .m-tl-lista li[data-e='next'] .tl-mk::before {
+  border-color: #15803d;
+  background: var(--m-plano);
+}
+
+.m-app .m-tl-lista li[data-e='next'] .tl-mk::after {
+  background: #15803d;
+}
+
+.m-app .m-tl-lista li[data-e='todo'] .tl-mk::before {
+  border-color: #c5ccdb;
+  background: var(--m-plano);
+}
+
+.m-app .m-tl-lista .tl-dir {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.m-app .m-tl-lista li[data-e='next'] .tl-dir {
+  font-weight: 700;
+  font-size: 14.5px;
+}
+
+.m-app .m-tl-lista .tl-sub {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.m-tl-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.m-tl-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--m-r-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.m-tl-badge--proxima {
+  background: #15803d;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+
+.m-tl-badge--hecha {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.m-tl-badge--gris {
+  background: var(--m-fill);
+  color: var(--m-muted);
+}
+
+.m-tl-badge--warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.m-rutas-danger {
+  color: #c22b26;
+}
+
+:root[data-theme='dark'] .m-rutas-danger {
+  color: #ff9d95;
+}
+
+/* Las tarjetas de formulario respiran más que las de la lista. */
+.m-card.m-rutas-form {
+  padding: 20px;
+}
+
+.m-rutas-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.m-rutas-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--m-muted);
+}
+
+.m-rutas-form .field input,
+.m-rutas-form .sel-campo,
+.m-rutas-form .dtp-trigger {
+  height: 48px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-plano);
+  color: var(--m-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.m-rutas-form input::placeholder,
+.m-rutas-form .sel-valor[data-vacio],
+.m-rutas-form .dtp-value[data-empty] {
+  color: var(--m-muted);
+}
+
+.m-rutas-form .sel-campo svg,
+.m-rutas-form .dtp-trigger svg {
+  stroke: var(--m-muted);
+}
+
+.m-rutas-form .hint,
+.m-rutas .hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--m-muted);
+}
+
+.m-rutas-form .inline-add {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.m-rutas-form .inline-add input,
+.m-rutas-form .inline-add .sel-campo {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-rutas-form .btn-secondary {
+  height: 48px;
+  min-width: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r-pill);
+  background: var(--m-fill);
+  color: var(--m-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.m-rutas-form .dador-acc {
+  width: 48px;
+  height: 48px;
+}
+
+.m-rutas-form .dador-acc[data-abierto] {
+  width: 104px;
+}
+
+.m-rutas-form .dador-acc[data-solo] {
+  width: 48px;
+}
+
+.m-rutas-form .dador-acc .btn-secondary {
+  width: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.m-rutas-form .dador-acc .btn-mas:not(.btn-ok) {
+  background: var(--m-plano);
+}
+
+.m-rutas-form .btn-mas svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.m-rutas-form .btn-mas.is-x svg {
+  transform: rotate(45deg);
+}
+
+.m-rutas-form .btn-primary {
+  width: 100%;
+  height: 48px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--m-accent);
+  color: var(--m-surface);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.m-rutas-form .btn-primary:disabled {
+  opacity: 0.45;
+}
+
+.m-rutas-form .dest-lista {
+  z-index: 30;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-plano);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--m-shadow-card);
+  max-height: min(240px, 40dvh);
+}
+
+.m-rutas-form .dest-lista li {
+  min-height: var(--m-tap);
+  justify-content: center;
+  color: var(--m-ink);
+}
+
+.m-rutas-form .dest-sub {
+  color: var(--m-muted);
+}
+
+.m-rutas-form .dest-lista li[aria-selected='true'] {
+  background: var(--m-accent-soft);
+  color: var(--m-accent-ink);
+}
+
+/* ===== Camiones: búsqueda y orden ===== */
+/* Buscador y orden comparten fila; no flotan, van planos. */
+.m-flota-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.m-searchbar--fija {
+  position: static;
+  flex: 1 1 120px;
+  min-width: 120px;
+  height: var(--m-tap);
+  padding: 0 12px;
+  gap: 8px;
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
+}
+
+.m-flota-orden {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.m-app .m-flota-filtros .sel-campo {
+  flex: none;
+  width: 140px;
+  height: var(--m-tap);
+  padding: 0 12px;
+  gap: 4px;
+  justify-content: space-between;
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r-pill);
+  box-shadow: var(--m-shadow-card);
+  color: var(--m-ink);
+  font-size: 14px;
+}
+
+.m-sort-dir {
+  width: var(--m-tap);
+  height: var(--m-tap);
+  border-radius: var(--m-r-pill);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
+  color: var(--m-ink);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.m-flota-filtros .sel-campo svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ===== Detalle del camión: viaje abierto ===== */
+.m-detalle__ruta,
+.m-detalle__paradas {
+  margin-bottom: 10px;
+}
+
+.m-detalle__paradas .m-label {
+  margin-bottom: 14px;
+}
+
+/* ===== Reportes ===== */
+.m-reportes__acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.m-reportes .m-reportes__acciones > button {
+  width: 48px;
+  height: 48px;
+  margin-top: 0;
+  padding: 0;
+  flex: none;
+}
+
+.m-reportes__acciones > button:disabled {
+  opacity: 0.45;
+}
+
+.m-reportes__acciones svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.m-reportes__acciones [aria-busy='true'] svg {
+  animation: m-ocupado 0.9s ease-in-out infinite;
+}
+
+@keyframes m-ocupado {
+  50% {
+    opacity: 0.35;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .m-reportes__acciones [aria-busy='true'] svg {
+    animation: none;
+    opacity: 0.55;
+  }
+}
+
+.m-reportes__titulo {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.m-reportes__datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 8px;
+  margin: 12px 0 0;
+}
+
+.m-reportes__datos > div {
+  min-width: 0;
+}
+
+.m-reportes__datos dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.m-reportes__ancho {
+  grid-column: 1 / -1;
+}
+
+.m-reportes .estado {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.m-reportes__crudo summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--m-tap);
+  font-size: 13px;
+  color: var(--m-accent-ink);
+  cursor: pointer;
+}
+
+.m-reportes .rep-data {
+  overflow-wrap: anywhere;
+  display: block;
+  font:
+    12px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  color: var(--m-muted);
+  white-space: pre-wrap;
+}
+
+/* Los portales (toast, selector, calendario) no viven dentro de `.m-app`:
+   respetan el safe-area y nunca se salen del alto de la pantalla. */
+body:has(.m-app) .toast-zona {
+  top: calc(env(safe-area-inset-top, 0px) + 88px);
+}
+
+body:has(.m-screen--map) .toast-zona {
+  top: calc(env(safe-area-inset-top, 0px) + 78px);
+}
+
+body:has(.m-app) .dtp-pop {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+/* La atribución del mapa entra en una línea en la franja libre bajo la hoja. */
+/* Sin el desplazamiento del lateral de escritorio (`--lx` en dashboard.css). */
+.m-app .leaflet-bottom.leaflet-right {
+  left: auto;
+  right: 0;
+}
+
+.m-app .leaflet-control-attribution {
+  font-size: 9.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  background: var(--m-plano);
+  color: var(--m-muted);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Áreas táctiles de los portales compartidos con escritorio. */
+body:has(.m-app) .sel-op,
+body:has(.m-app) .row-menu-item,
+body:has(.m-app) .dtp-opt,
+body:has(.m-app) .dtp-btn {
+  min-height: 44px;
+}
+
+body:has(.m-app) .dtp-opt {
+  flex-shrink: 0;
+}
+
+body:has(.m-app) .sel-buscar {
+  height: 48px;
+}
+
+body:has(.m-app) .dtp-nav button {
+  width: 44px;
+  height: 44px;
+}
+
+body:has(.m-app) .dtp-head {
+  height: 44px;
+  flex: none;
+}
+
+/* En oscuro, el brillo blanco del borde superior se ve como un aro. */
+:root[data-theme='dark'] body:has(.m-app) :is(.dialogo, .dtp-pop, .sel-menu, .row-menu, .toast) {
+  border: 1px solid rgba(205, 220, 255, 0.14);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+/* Poca altura (horizontal o teclado abierto): la flota no tapa el buscador. */
+@media (max-height: 540px) {
+  .m-sheet__flota--open ~ .m-sheet__foot {
+    margin-top: 6px;
+  }
+
+  .m-sheet:has(.m-sheet__flota--open) .m-sheet__selected,
+  .m-map-bottom:has(.m-sheet__flota--open) .m-map-controls {
+    display: none;
+  }
+
+  .m-flota-lista {
+    max-height: max(48px, calc(100dvh - 210px));
+  }
+}
+
+/* ===== Lo que flota sobre el contenido =====
+   Opaco: un borde y una sombra sobrios lo despegan del mapa y de las listas. */
+.m-app :is(.m-appbar, .m-searchbar:not(.m-searchbar--fija), .m-btn-round--locate) {
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-flota);
+}
+
+/* ===== Ventanas =====
+   El único desenfoque del móvil: toda la pantalla de atrás se desenfoca y
+   atenúa para pedir atención; el diálogo es opaco. */
+body:has(.m-app) .dialogo-fondo,
+.m-app .m-ajustes .clave-dialogo::backdrop {
+  background: rgba(11, 23, 51, 0.45);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .m-app {
-    --m-glass: var(--m-glass-solid);
-    --m-glass-thick: var(--m-glass-solid);
-    --m-glass-card: var(--m-glass-solid);
-    --m-blur: none;
+  body:has(.m-app) .dialogo-fondo,
+  .m-app .m-ajustes .clave-dialogo::backdrop {
+    background: rgba(11, 23, 51, 0.7);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
 @media (prefers-contrast: more) {
   .m-app {
-    --m-glass-edge: #6b7490;
+    --m-line: #6b7490 !important;
   }
 
   .m-aviso,
   .m-notice {
-    border: 1px solid var(--m-glass-edge);
+    border: 1px solid var(--m-line);
   }
 }
 
@@ -1031,4 +1639,277 @@ body:has(.m-app) {
   display: block;
   overflow: hidden;
   background: #f4f6fb;
+}
+
+/* Todos los botones de acción son píldora, también los de los formularios compartidos. */
+.m-app button:is(.btn-primary, .btn-secondary) {
+  border-radius: var(--m-r-pill);
+}
+
+/*
+ * Con el dedo no hay aros de foco ni destello al tocar, tampoco cuando el foco
+ * vuelve por código al cerrar una capa. Con teclado (`data-teclado`, ver
+ * `lib/modalidad.ts`) siguen los de siempre.
+ */
+@media (hover: none) and (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html:not([data-teclado]) *:focus,
+  html:not([data-teclado]) .m-searchbar:focus-within,
+  html:not([data-teclado]) .m-apariencia label:has(:focus) {
+    outline-color: transparent;
+    outline-style: none;
+  }
+
+  html:not([data-teclado]) .sel-campo:focus,
+  html:not([data-teclado]) .sel-campo[aria-expanded='true'] {
+    box-shadow: none;
+  }
+
+  html:not([data-teclado]) .m-app .sel-campo:focus:not([aria-expanded='true']) {
+    border-color: var(--m-line);
+  }
+
+  /* Los campos de texto sólo cambian el color de su borde de 1px. */
+  html:not([data-teclado]) .m-app :is(input, textarea):focus,
+  html:not([data-teclado]) body:has(.m-app) .sel-buscar:focus {
+    border-color: var(--m-accent, #4f6bed);
+    box-shadow: none;
+  }
+
+  /* Estos campos llevan sombra propia de tarjeta: no es un aro, se conserva. */
+  html:not([data-teclado]) .m-app .m-rutas-form .inline-add :is(input, .sel-campo):focus {
+    box-shadow: var(--m-shadow-card);
+  }
+
+  html:not([data-teclado]) .m-app .m-searchbar:focus-within {
+    border-color: var(--m-accent);
+  }
+
+  html:not([data-teclado]) .m-app .m-searchbar input:focus {
+    border-color: transparent;
+  }
+
+  html:not([data-teclado]) .login-page .lg-input:focus,
+  html:not([data-teclado]) .auth-page .input input:focus {
+    outline-style: none;
+  }
+
+  html:not([data-teclado]) .login-page .lg-input:focus {
+    border-color: var(--focus);
+  }
+}
+
+/*
+ * Botones y estados activos con los colores de su equivalente en escritorio
+ * (los de modo oscuro, en `dark.css`). Sólo color: forma y tamaño no cambian.
+ */
+.m-app {
+  --m-primary: #2a52c4; /* `.form-card .btn-primary`, `.unit-mapa` */
+  --m-primary-descarga: #5a7ee6; /* Reportes: `.btn-primary` (`--green`) */
+  --m-neutro-borde: #e6eaf2; /* `--line` */
+  --m-secundario-borde: rgba(11, 23, 51, 0.18); /* `.form-card .btn-secondary` */
+}
+
+.m-app button.btn-primary,
+.m-app button.m-btn-dark {
+  background: var(--m-primary);
+  color: #fff;
+}
+
+/* Desplegar la flota es neutro, como el botón que la comprime en la PC. */
+.m-app .m-sheet__foot button.m-btn-dark {
+  background: var(--m-fill);
+  color: var(--m-ink);
+}
+
+.m-app .m-reportes__acciones button.m-btn-dark {
+  background: var(--m-primary-descarga);
+}
+
+.m-app .m-reportes__acciones button.m-btn-soft {
+  background: var(--m-fill);
+  border: 1px solid var(--m-neutro-borde);
+}
+
+.m-app button.btn-secondary {
+  border: 1px solid var(--m-secundario-borde);
+  color: var(--m-ink);
+}
+
+.m-app .m-ajustes button.btn-secondary {
+  background: transparent;
+}
+
+.m-app .m-apariencia label:has(:checked) {
+  background: var(--m-primary);
+  border-color: transparent;
+  box-shadow: none;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Desplegables, calendario, ventanas y avisos en móvil: planos, sin desenfoque. */
+body:has(.m-app) {
+  --m-plano: #ffffff;
+}
+
+:root body:has(.m-app) :is(.sel-menu, .row-menu, .dtp-pop, .dialogo, .toast, .dest-lista) {
+  background: var(--m-plano);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ===== Prueba de cristal en el mapa (receta en docs/CRISTAL.md) =====
+   Sólo el buscador y la hoja de la flota, y sólo mientras `MobileMapPage` ponga
+   `data-cristal` en su sección. Para revertir: quitar ese atributo. */
+.m-screen--map[data-cristal],
+.m-chips[data-cristal] {
+  --cg-bg: rgba(255, 255, 255, 0.55);
+  --cg-bg-hoja: rgba(255, 255, 255, 0.74);
+  --cg-fill: rgba(31, 42, 61, 0.07);
+  --cg-blur: blur(24px) saturate(170%);
+  --cg-shadow:
+    inset 0 1px 8px rgba(255, 255, 255, 0.55), inset 0 -5px 12px rgba(43, 70, 168, 0.06),
+    0 8px 24px rgba(25, 45, 95, 0.14), 0 1px 3px rgba(25, 45, 95, 0.08);
+  --cg-rim: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 1),
+    rgba(255, 255, 255, 0.35) 22%,
+    rgba(120, 140, 190, 0.14) 50%,
+    rgba(255, 255, 255, 0.3) 78%,
+    rgba(255, 255, 255, 0.95)
+  );
+}
+
+.m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+  background: var(--cg-bg);
+  border: 1px solid transparent;
+  -webkit-backdrop-filter: var(--cg-blur);
+  backdrop-filter: var(--cg-blur);
+  box-shadow: var(--cg-shadow);
+}
+
+.m-screen--map[data-cristal] .m-sheet {
+  position: relative;
+  background: var(--cg-bg-hoja);
+}
+
+/* Canto especular: un degradé recortado a un anillo de 1,2 px con máscara. */
+.m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1.2px;
+  border-radius: inherit;
+  background: var(--cg-rim);
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* Dentro del cristal, rellenos translúcidos y no otro cristal. */
+.m-screen--map[data-cristal] :is(.m-sheet__selected, .m-flota-row:not(.m-flota-row--sel)) {
+  background: var(--cg-fill);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+    background: var(--m-plano);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+    background: var(--m-plano);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .m-screen--map[data-cristal] :is(.m-sheet__selected, .m-flota-row:not(.m-flota-row--sel)) {
+    background: var(--m-fill);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+    border-color: var(--m-line);
+  }
+}
+
+/* Excepción de cristal en el riel segmentado (Segmentos): la opción elegida es
+   una píldora de cristal sobre una pista neutra. Receta en docs/CRISTAL.md; los
+   tokens --cg-* se comparten con el mapa. Para revertir: quitar `data-cristal`
+   de `.m-chips` en Segmentos.tsx. */
+.m-chips[data-cristal] {
+  --rc-pista: #e3e8f2;
+  --rc-sombra:
+    inset 0 1px 6px rgba(255, 255, 255, 0.6), inset 0 -4px 8px rgba(43, 70, 168, 0.06),
+    0 2px 5px rgba(25, 45, 95, 0.16);
+  padding: 0;
+  background: var(--rc-pista);
+  box-shadow: none;
+}
+
+/* El padding pasa a la pista, para que la sombra de la píldora no se recorte. */
+.m-chips[data-cristal] .m-chips__pista {
+  padding: 4px;
+}
+
+.m-chips[data-cristal] .m-chip {
+  position: relative;
+  border: 1px solid transparent;
+  color: var(--m-muted);
+}
+
+.m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+  background: var(--cg-bg);
+  color: var(--m-ink);
+  -webkit-backdrop-filter: var(--cg-blur);
+  backdrop-filter: var(--cg-blur);
+  box-shadow: var(--rc-sombra);
+}
+
+.m-chips[data-cristal] .m-chip[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1.2px;
+  border-radius: inherit;
+  background: var(--cg-rim);
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+    background: var(--m-plano);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+    background: var(--m-plano);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+    border-color: var(--m-ink);
+  }
 }

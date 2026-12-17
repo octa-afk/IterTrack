@@ -41,6 +41,14 @@ export function changePassword(current_password: string, new_password: string): 
   });
 }
 
+/**
+ * POST /auth/me/sessions/revoke — cierra la sesión en todos los dispositivos.
+ * Devuelve un token nuevo para que este siga con sesión.
+ */
+export function revokeSessions(): Promise<Token> {
+  return apiRequest<Token>('/auth/me/sessions/revoke', { method: 'POST' });
+}
+
 /** GET /auth/me — the current user for the active bearer token. */
 export function me(): Promise<UserResponse> {
   return apiRequest<UserResponse>('/auth/me');

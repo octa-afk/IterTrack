@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError, clearToken, getToken } from '../api/client';
 import { me } from '../api/auth';
@@ -6,7 +6,9 @@ import { getSettings, updateSettings } from '../api/organizations';
 import { getHistory, listLiveTrucks } from '../api/trucks';
 import {
   DEFAULT_FILTERS,
+  DEFAULT_IDLE_BELOW_KMH,
   DEFAULT_SPEED_LIMIT,
+  DEFAULT_STALE_AFTER_MIN,
   POLL_MS,
   TRIP_LIMIT,
   aplicarEstado,
@@ -16,7 +18,7 @@ import {
   type Filters,
   type TruckState,
 } from '../lib/trucks';
-import { DashboardContext, type DashboardState } from './DashboardContext';
+import { DashboardContext, type DashboardState, type StatusRules } from './DashboardContext';
 import { iniciarPolling, type Polling } from './polling';
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
@@ -28,7 +30,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState('member');
   const [organizationId, setOrganizationId] = useState<number | null>(null);
   const [speedLimit, setSpeedLimit] = useState(DEFAULT_SPEED_LIMIT);
+  const [statusRules, setStatusRules] = useState<StatusRules>({
+    staleAfterMin: DEFAULT_STALE_AFTER_MIN,
+    idleBelowKmh: DEFAULT_IDLE_BELOW_KMH,
+  });
+  // El estado lo calcula el servidor: tras guardar umbrales se vuelve a leer la flota.
+  const refrescarFlota = useRef<() => Promise<void>>(async () => {});
   const [ready, setReady] = useState(false);
+  const [fleetError, setFleetError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +48,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         // Un solo pedido para toda la flota (antes: 1 + uno por camión).
         const data = await listLiveTrucks();
         if (cancelled) return;
+        setFleetError(false);
         setTrucks((prev) => {
           const existing = new Map(prev.map((t) => [t.id, t]));
           return data.map((live) =>
@@ -49,9 +59,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         if (error instanceof ApiError && error.status === 401) {
           clearToken();
           navigate('/');
+        } else if (!cancelled) {
+          setFleetError(true);
         }
       }
     }
+
+    refrescarFlota.current = refresh;
 
     async function boot() {
       if (!getToken()) {
@@ -67,7 +81,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           // No frena el arranque; si falla, queda el valor por defecto.
           getSettings(user.organization_id)
             .then((settings) => {
-              if (!cancelled) setSpeedLimit(settings.speed_limit_kmh);
+              if (cancelled) return;
+              setSpeedLimit(settings.speed_limit_kmh);
+              setStatusRules({
+                staleAfterMin: settings.stale_after_min,
+                idleBelowKmh: settings.idle_below_kmh,
+              });
             })
             .catch(() => {});
         }
@@ -126,6 +145,19 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setSpeedLimit(settings.speed_limit_kmh);
   };
 
+  const saveStatusRules = async (rules: StatusRules) => {
+    if (organizationId === null) throw new Error('Sesión sin organización');
+    const settings = await updateSettings(organizationId, {
+      stale_after_min: rules.staleAfterMin,
+      idle_below_kmh: rules.idleBelowKmh,
+    });
+    setStatusRules({
+      staleAfterMin: settings.stale_after_min,
+      idleBelowKmh: settings.idle_below_kmh,
+    });
+    await refrescarFlota.current();
+  };
+
   const value: DashboardState = {
     trucks,
     selectedId,
@@ -134,7 +166,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     role,
     speedLimit,
     saveSpeedLimit,
+    statusRules,
+    saveStatusRules,
     ready,
+    fleetError,
     visibleTrucks,
     selectedTruck,
     select,
