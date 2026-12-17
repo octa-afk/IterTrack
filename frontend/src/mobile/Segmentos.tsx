@@ -73,7 +73,7 @@ export function Segmentos({ label, activa, children }: Props) {
   }, [asegurarVisible, marcar]);
 
   return (
-    <div className="m-chips" role="group" aria-label={label}>
+    <div className="m-chips" data-cristal role="group" aria-label={label}>
       <div className="m-chips__pista" ref={pista} onScroll={marcar}>
         {children}
       </div>

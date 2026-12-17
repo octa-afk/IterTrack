@@ -222,7 +222,8 @@
 }
 
 /* Prueba de cristal en el mapa móvil (receta en docs/CRISTAL.md), en oscuro. */
-:root[data-theme='dark'] .m-screen--map[data-cristal] {
+:root[data-theme='dark'] .m-screen--map[data-cristal],
+:root[data-theme='dark'] .m-chips[data-cristal] {
   --cg-bg: rgba(28, 42, 82, 0.6);
   --cg-bg-hoja: rgba(17, 26, 46, 0.74);
   --cg-fill: rgba(205, 220, 255, 0.09);
@@ -237,4 +238,13 @@
     rgba(222, 232, 255, 0.1) 78%,
     rgba(222, 232, 255, 0.36)
   );
+}
+
+/* Riel segmentado con cristal (excepción acotada), en oscuro. */
+:root[data-theme='dark'] .m-chips[data-cristal] {
+  --rc-pista: #0a1124;
+  --rc-sombra:
+    inset 0 1px 6px rgba(205, 220, 255, 0.1), inset 0 -4px 8px rgba(0, 0, 0, 0.2),
+    0 2px 5px rgba(0, 0, 0, 0.45);
+  --cg-bg: rgba(88, 112, 200, 0.42);
 }

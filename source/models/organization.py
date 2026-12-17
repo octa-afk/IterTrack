@@ -15,6 +15,14 @@ if TYPE_CHECKING:
 DEFAULT_SPEED_LIMIT_KMH = 90
 MIN_SPEED_LIMIT_KMH = 20
 MAX_SPEED_LIMIT_KMH = 160
+# Umbrales del estado de un camión. Sin reporte durante `stale_after_min` se lo da
+# por sin señal; debajo de `idle_below_kmh` está detenido (ruido del GPS parado).
+DEFAULT_STALE_AFTER_MIN = 10
+MIN_STALE_AFTER_MIN = 2
+MAX_STALE_AFTER_MIN = 120
+DEFAULT_IDLE_BELOW_KMH = 3
+MIN_IDLE_BELOW_KMH = 1
+MAX_IDLE_BELOW_KMH = 20
 
 
 class Organization(Base):
@@ -23,6 +31,14 @@ class Organization(Base):
         CheckConstraint(
             f"speed_limit_kmh BETWEEN {MIN_SPEED_LIMIT_KMH} AND {MAX_SPEED_LIMIT_KMH}",
             name="ck_organizations_speed_limit",
+        ),
+        CheckConstraint(
+            f"stale_after_min BETWEEN {MIN_STALE_AFTER_MIN} AND {MAX_STALE_AFTER_MIN}",
+            name="ck_organizations_stale_after",
+        ),
+        CheckConstraint(
+            f"idle_below_kmh BETWEEN {MIN_IDLE_BELOW_KMH} AND {MAX_IDLE_BELOW_KMH}",
+            name="ck_organizations_idle_below",
         ),
     )
 
@@ -42,6 +58,14 @@ class Organization(Base):
     speed_limit_kmh: Mapped[int] = mapped_column(
         default=DEFAULT_SPEED_LIMIT_KMH,
         server_default=text(str(DEFAULT_SPEED_LIMIT_KMH)),
+    )
+    stale_after_min: Mapped[int] = mapped_column(
+        default=DEFAULT_STALE_AFTER_MIN,
+        server_default=text(str(DEFAULT_STALE_AFTER_MIN)),
+    )
+    idle_below_kmh: Mapped[int] = mapped_column(
+        default=DEFAULT_IDLE_BELOW_KMH,
+        server_default=text(str(DEFAULT_IDLE_BELOW_KMH)),
     )
 
     users: Mapped[list["User"]] = relationship(back_populates="organization")

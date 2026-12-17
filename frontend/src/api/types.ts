@@ -49,6 +49,10 @@ export interface Organization {
 /** GET/PATCH /organizations/{id}/settings. */
 export interface OrganizationSettings {
   speed_limit_kmh: number;
+  /** Minutos sin reportar para marcar un camión sin señal. */
+  stale_after_min: number;
+  /** Debajo de esta velocidad (km/h) el camión se considera detenido. */
+  idle_below_kmh: number;
 }
 
 export interface Member {

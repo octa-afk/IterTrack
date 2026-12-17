@@ -305,13 +305,33 @@ def _path_length_m(points: list[_Point]) -> float:
     return sum(_haversine_m(a, b) for a, b in pairwise(points))
 
 
-def _split_runs(points: list[_Point]) -> list[_Run]:
+@dataclass(frozen=True)
+class Thresholds:
+    """Umbrales de la organización dueña del camión."""
+
+    stale_after: timedelta = STALE_AFTER
+    idle_below_kmh: int = IDLE_BELOW_KMH
+
+
+def _thresholds(db: Session, trucks: list[models.Truck]) -> dict[int, Thresholds]:
+    """Umbrales por camión con una sola consulta: cada uno usa los de su organización."""
+    org_ids = {t.organization_id for t in trucks}
+    if not org_ids:
+        return {}
+    by_org = {
+        org.id: Thresholds(timedelta(minutes=org.stale_after_min), org.idle_below_kmh)
+        for org in db.query(models.Organization).filter(models.Organization.id.in_(org_ids))
+    }
+    return {t.id: by_org.get(t.organization_id, Thresholds()) for t in trucks}
+
+
+def _split_runs(points: list[_Point], th: Thresholds = Thresholds()) -> list[_Run]:
     """Agrupa puntos consecutivos con el mismo estado (movimiento o detenido)."""
     runs: list[_Run] = []
     for point in points:
-        moving = point.speed >= IDLE_BELOW_KMH
+        moving = point.speed >= th.idle_below_kmh
         last = runs[-1] if runs else None
-        gap = last is not None and point.at - last.points[-1].at > STALE_AFTER
+        gap = last is not None and point.at - last.points[-1].at > th.stale_after
         if last is None or gap or last.moving != moving:
             runs.append(_Run(moving=moving, points=[point], gap_before=gap))
         else:
@@ -339,8 +359,10 @@ def _absorb_short_stops(runs: list[_Run]) -> list[_Run]:
     return out
 
 
-def _segments(points: list[_Point]) -> tuple[list[_Run], list[_Run]]:
-    runs = _absorb_short_stops(_split_runs(points))
+def _segments(
+    points: list[_Point], th: Thresholds = Thresholds()
+) -> tuple[list[_Run], list[_Run]]:
+    runs = _absorb_short_stops(_split_runs(points, th))
     drives: list[_Run] = []
     stops: list[_Run] = []
     for run in runs:
@@ -473,10 +495,11 @@ def drives_report(
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
     points = _load_points(db, trucks, period)
+    limits = _thresholds(db, trucks)
     rows = [
         _drive_row(truck, run)
         for truck in trucks
-        for run in _segments(points.get(truck.id, []))[0]
+        for run in _segments(points.get(truck.id, []), limits[truck.id])[0]
     ]
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("recorridos", DRIVE_COLUMNS, rows, format)
@@ -492,6 +515,7 @@ def stops_report(
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
     points = _load_points(db, trucks, period)
+    limits = _thresholds(db, trucks)
     rows = [
         StopRow(
             truck_id=truck.id,
@@ -503,7 +527,7 @@ def stops_report(
             long=run.points[0].long,
         )
         for truck in trucks
-        for run in _segments(points.get(truck.id, []))[1]
+        for run in _segments(points.get(truck.id, []), limits[truck.id])[1]
     ]
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("detenciones", STOP_COLUMNS, rows, format)
@@ -519,10 +543,11 @@ def summary_report(
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
     points = _load_points(db, trucks, period)
+    limits = _thresholds(db, trucks)
     rows: list[SummaryRow] = []
     for truck in trucks:
         pts = points.get(truck.id, [])
-        drives, stops = _segments(pts)
+        drives, stops = _segments(pts, limits[truck.id])
         distance = sum(d.distance_m for d in drives)
         moving = sum((d.duration for d in drives), timedelta())
         rows.append(

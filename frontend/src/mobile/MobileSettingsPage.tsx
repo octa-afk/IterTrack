@@ -1,7 +1,9 @@
 import { useOutletContext } from 'react-router-dom';
 import { DepotSection } from '../components/DepotSection';
 import { ProfileForms } from '../components/ProfileForms';
+import { SessionsSection } from '../components/SessionsSection';
 import { SpeedLimitSection } from '../components/SpeedLimitSection';
+import { StatusRulesSection } from '../components/StatusRulesSection';
 import { TeamSection } from '../components/TeamSection';
 import { useTema } from '../lib/tema';
 import type { MobileOutletContext } from './context';
@@ -55,7 +57,9 @@ export default function MobileSettingsPage() {
         <Apariencia />
         <TeamSection cardClass="m-card" />
         <SpeedLimitSection cardClass="m-card" />
+      <StatusRulesSection cardClass="m-card" />
         <DepotSection cardClass="m-card" />
+      <SessionsSection cardClass="m-card" />
       </div>
     </section>
   );

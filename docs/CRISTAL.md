@@ -145,3 +145,7 @@ Verificada en la prueba del mapa (claro y oscuro): con `--cg-bg-hoja` en 0,74 el
 ## Dónde se usa
 
 Prueba en curso: sólo el buscador (`.m-searchbar`) y la hoja de la flota (`.m-sheet`) de la pantalla del mapa móvil, bajo `data-cristal` en `MobileMapPage`. El resto del móvil sigue opaco. La decisión final de adoptarlo, ampliarlo o retirarlo es del usuario. Código: bloque «Prueba de cristal en el mapa» al final de `frontend/src/styles/mobile.css` y su par oscuro al final de `frontend/src/styles/dark.css`.
+
+### Excepción: riel segmentado (`Segmentos`)
+
+Prueba acotada en el riel `.m-chips` de Camiones y Reportes, colgada de `data-cristal` en `Segmentos.tsx` (quitarlo la revierte). La opción elegida (`aria-pressed="true"`) es una píldora con la receta: `--cg-bg`, `--cg-blur`, canto en `::before`, sombra propia `--rc-sombra` (más chica, para que el scroll del riel no la recorte). El riel pasa a una pista neutra tintada (`--rc-pista`, `#e3e8f2` en claro y `#0a1124` en oscuro) y el padding se mueve a la pista. Texto elegido en `--m-ink`, el resto en `--m-muted`; sin cambio de peso para que el ancho no varíe. Los tokens `--cg-*` se comparten con el mapa (selector agregado en `mobile.css` y `dark.css`); en oscuro `--cg-bg` sube a `rgba(88, 112, 200, 0.42)` para despegarse de la pista. Fallbacks: sin `backdrop-filter` y con transparencia reducida o contraste alto la píldora es opaca (`--m-plano`), y con contraste alto lleva borde sólido. Código: bloque «Excepción de cristal en el riel segmentado» al final de `mobile.css` y de `dark.css`.

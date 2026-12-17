@@ -1765,7 +1765,8 @@ body:has(.m-app) {
 /* ===== Prueba de cristal en el mapa (receta en docs/CRISTAL.md) =====
    Sólo el buscador y la hoja de la flota, y sólo mientras `MobileMapPage` ponga
    `data-cristal` en su sección. Para revertir: quitar ese atributo. */
-.m-screen--map[data-cristal] {
+.m-screen--map[data-cristal],
+.m-chips[data-cristal] {
   --cg-bg: rgba(255, 255, 255, 0.55);
   --cg-bg-hoja: rgba(255, 255, 255, 0.74);
   --cg-fill: rgba(31, 42, 61, 0.07);
@@ -1840,5 +1841,75 @@ body:has(.m-app) {
 @media (prefers-contrast: more) {
   .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
     border-color: var(--m-line);
+  }
+}
+
+/* Excepción de cristal en el riel segmentado (Segmentos): la opción elegida es
+   una píldora de cristal sobre una pista neutra. Receta en docs/CRISTAL.md; los
+   tokens --cg-* se comparten con el mapa. Para revertir: quitar `data-cristal`
+   de `.m-chips` en Segmentos.tsx. */
+.m-chips[data-cristal] {
+  --rc-pista: #e3e8f2;
+  --rc-sombra:
+    inset 0 1px 6px rgba(255, 255, 255, 0.6), inset 0 -4px 8px rgba(43, 70, 168, 0.06),
+    0 2px 5px rgba(25, 45, 95, 0.16);
+  padding: 0;
+  background: var(--rc-pista);
+  box-shadow: none;
+}
+
+/* El padding pasa a la pista, para que la sombra de la píldora no se recorte. */
+.m-chips[data-cristal] .m-chips__pista {
+  padding: 4px;
+}
+
+.m-chips[data-cristal] .m-chip {
+  position: relative;
+  border: 1px solid transparent;
+  color: var(--m-muted);
+}
+
+.m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+  background: var(--cg-bg);
+  color: var(--m-ink);
+  -webkit-backdrop-filter: var(--cg-blur);
+  backdrop-filter: var(--cg-blur);
+  box-shadow: var(--rc-sombra);
+}
+
+.m-chips[data-cristal] .m-chip[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1.2px;
+  border-radius: inherit;
+  background: var(--cg-rim);
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+    background: var(--m-plano);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+    background: var(--m-plano);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .m-chips[data-cristal] .m-chip[aria-pressed='true'] {
+    border-color: var(--m-ink);
   }
 }

@@ -7,7 +7,11 @@ from sqlalchemy.orm import Session
 
 from source import models, schemas
 from source.database.database import get_db
-from source.models.organization import DEFAULT_SPEED_LIMIT_KMH
+from source.models.organization import (
+    DEFAULT_IDLE_BELOW_KMH,
+    DEFAULT_SPEED_LIMIT_KMH,
+    DEFAULT_STALE_AFTER_MIN,
+)
 from source.schemas.truck import TruckActive, TruckLive, TruckReassign
 from source.services.auth import (
     get_current_user,
@@ -24,11 +28,11 @@ org_router = APIRouter(prefix="/organizations", tags=["trucks"])
 # Lectura ordenada por hora de medición (recorded_at), más nuevo primero; id desempata mediciones iguales.
 MEASUREMENT_ORDER = (models.TrackingPoint.recorded_at.desc(), models.TrackingPoint.id.desc())
 
-# Reglas del estado de un camión en el mapa. Sin reporte en 10 minutos se lo da
-# por apagado; arriba de la velocidad máxima de su organización es una alerta;
-# debajo de 3 km/h, el ruido del GPS de un camión parado.
-STALE_AFTER = timedelta(minutes=10)
-IDLE_BELOW_KMH = 3
+# Reglas del estado de un camión en el mapa. Cada organización fija sus umbrales
+# (`stale_after_min`, `idle_below_kmh`, `speed_limit_kmh`); estos son los valores
+# por defecto, para un punto sin organización a mano.
+STALE_AFTER = timedelta(minutes=DEFAULT_STALE_AFTER_MIN)
+IDLE_BELOW_KMH = DEFAULT_IDLE_BELOW_KMH
 
 def _persist_truck(
     db: Session,
@@ -230,15 +234,17 @@ def truck_status(
     point: models.TrackingPoint | None,
     now: datetime,
     speed_limit_kmh: int = DEFAULT_SPEED_LIMIT_KMH,
+    stale_after: timedelta = STALE_AFTER,
+    idle_below_kmh: int = IDLE_BELOW_KMH,
 ) -> str:
     """`move`, `idle`, `stop` o `alert` según el último punto medido."""
     if point is None:
         return "stop"
-    if now - _as_utc(point.recorded_at) > STALE_AFTER:
+    if now - _as_utc(point.recorded_at) > stale_after:
         return "stop"
     if point.speed > speed_limit_kmh:
         return "alert"
-    if point.speed < IDLE_BELOW_KMH:
+    if point.speed < idle_below_kmh:
         return "idle"
     return "move"
 
@@ -273,6 +279,10 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
     speed_limit = (
         organization.speed_limit_kmh if organization else DEFAULT_SPEED_LIMIT_KMH
     )
+    stale_after = (
+        timedelta(minutes=organization.stale_after_min) if organization else STALE_AFTER
+    )
+    idle_below = organization.idle_below_kmh if organization else IDLE_BELOW_KMH
     now = datetime.now(UTC)
     return [
         TruckLive(
@@ -284,7 +294,7 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
             speed=last.speed if last else None,
             heading=last.heading if last else None,
             recorded_at=_as_utc(last.recorded_at) if last else None,
-            status=truck_status(last, now, speed_limit),
+            status=truck_status(last, now, speed_limit, stale_after, idle_below),
         )
         for truck, last in rows
     ]

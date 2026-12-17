@@ -156,7 +156,8 @@ def update_settings(
     current_user: models.User = Depends(require_org_admin),
 ):
     organization = _ensure_scope(current_user, _get_organization(db, organization_id))
-    organization.speed_limit_kmh = changes.speed_limit_kmh
+    for field, value in changes.model_dump(exclude_unset=True).items():
+        setattr(organization, field, value)
     db.commit()
     db.refresh(organization)
     return organization
