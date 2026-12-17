@@ -26,26 +26,51 @@ export function Segmentos({ label, activa, children }: Props) {
     el.toggleAttribute('data-despues', el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
   }, []);
 
-  useLayoutEffect(() => {
+  const asegurarVisible = useCallback((suave: boolean) => {
     const el = pista.current;
     const elegida = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (el && elegida) {
-      const inicio = elegida.offsetLeft - MARGEN;
-      const fin = elegida.offsetLeft + elegida.offsetWidth + MARGEN - el.clientWidth;
-      const left = inicio < el.scrollLeft ? inicio : fin > el.scrollLeft ? fin : null;
-      const suave =
-        montada.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (left !== null) el.scrollTo({ left, behavior: suave ? 'smooth' : 'auto' });
+    if (!el || !elegida || el.clientWidth <= 0) return;
+
+    const rectPista = el.getBoundingClientRect();
+    const rectElegida = elegida.getBoundingClientRect();
+    const izq = rectElegida.left - rectPista.left + el.scrollLeft;
+    const der = rectElegida.right - rectPista.left + el.scrollLeft;
+    const ancho = rectElegida.width;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+
+    let destino: number | null = null;
+    if (ancho + MARGEN * 2 > el.clientWidth) {
+      destino = Math.max(0, Math.min(maxScroll, izq - (el.clientWidth - ancho) / 2));
+    } else if (izq - MARGEN < el.scrollLeft) {
+      destino = Math.max(0, izq - MARGEN);
+    } else if (der + MARGEN > el.scrollLeft + el.clientWidth) {
+      destino = Math.min(maxScroll, der + MARGEN - el.clientWidth);
     }
+
+    if (destino !== null && Math.abs(destino - el.scrollLeft) > 1) {
+      const animar =
+        suave && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollTo({ left: destino, behavior: animar ? 'smooth' : 'auto' });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    asegurarVisible(montada.current);
     montada.current = true;
     marcar();
-  }, [activa, marcar]);
+  }, [activa, asegurarVisible, marcar]);
 
   useEffect(() => {
-    const observador = new ResizeObserver(marcar);
-    if (pista.current) observador.observe(pista.current);
+    const el = pista.current;
+    if (!el) return;
+    const observador = new ResizeObserver(() => {
+      asegurarVisible(false);
+      marcar();
+    });
+    observador.observe(el);
+    for (const hijo of el.children) observador.observe(hijo);
     return () => observador.disconnect();
-  }, [marcar]);
+  }, [asegurarVisible, marcar]);
 
   return (
     <div className="m-chips" role="group" aria-label={label}>

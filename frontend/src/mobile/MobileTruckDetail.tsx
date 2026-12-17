@@ -136,11 +136,7 @@ export default function MobileTruckDetail({ id }: { id: number }) {
           {paradas.length > 0 && (
             <section className="m-rutas m-detalle__paradas" aria-label="Paradas del viaje">
               <div className="m-card m-rutas-stops">
-                <p className="m-label">
-                  Paradas · {paradas.filter((p) => p.status === 'delivered').length} de{' '}
-                  {paradas.length}
-                </p>
-                <StopTimeline key={truck.id} stops={paradas} truck={truck} />
+                <StopTimeline key={truck.id} stops={paradas} truck={truck} movil />
               </div>
             </section>
           )}

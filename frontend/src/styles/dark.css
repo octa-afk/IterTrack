@@ -188,13 +188,23 @@
 :root[data-theme='dark'] .mark:not([data-tono='blanco']),
 :root[data-theme='dark'] .lg-logo { background-color: #93afff; }
 
-/* La tarjeta del camión elegido tiene un fondo claro fijo de día. */
-:root[data-theme='dark'] .m-sheet__selected { background: var(--m-accent-soft); }
 /* Menú móvil: la sección activa y el avatar, iguales que en el lateral de escritorio. */
+:root[data-theme='dark'] .m-app button.m-card:active { background: #0c1324; }
 :root[data-theme='dark'] .m-nav a.m-on { background: rgba(147, 175, 255, 0.18); box-shadow: none; }
 :root[data-theme='dark'] .m-avatar { background: #4f6bed; }
 /* La patente elegida sobre azul profundo va en blanco: `--m-surface` es oscuro de noche. */
-:root[data-theme='dark'] .m-app .pin.sel .lbl { color: #fff; }
+:root[data-theme='dark'] .m-app .pin.sel .lbl,
+:root[data-theme='dark'] .m-app .m-flota-row--sel .st-ico { color: #fff; }
+
+/* Línea de paradas móvil en oscuro (contraste AA en marcadores y badges) */
+:root[data-theme='dark'] .m-app .m-tl-lista li:not(:last-child)::after { border-left-color: rgba(205, 220, 255, 0.25); }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='done']:not(:last-child)::after { border-left-color: #22c55e; }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='done'] .tl-mk::before { background: #15803d; }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='next'] .tl-mk::before { border-color: #22c55e; background: var(--m-plano); }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='next'] .tl-mk::after { background: #22c55e; }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='todo'] .tl-mk::before { border-color: rgba(205, 220, 255, 0.3); background: var(--m-plano); }
+:root[data-theme='dark'] .m-app .m-tl-badge--hecha { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+:root[data-theme='dark'] .m-app .m-tl-badge--warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
 
 /* Campo de búsqueda de los selectores */
 :root[data-theme='dark'] .sel-buscar { background: #0b1226; color: var(--ink); border-color: rgba(205, 220, 255, 0.22); }
@@ -209,4 +219,22 @@
 
 :root[data-theme='dark'] body:has(.m-app) {
   --m-plano: #111a2e;
+}
+
+/* Prueba de cristal en el mapa móvil (receta en docs/CRISTAL.md), en oscuro. */
+:root[data-theme='dark'] .m-screen--map[data-cristal] {
+  --cg-bg: rgba(28, 42, 82, 0.6);
+  --cg-bg-hoja: rgba(17, 26, 46, 0.74);
+  --cg-fill: rgba(205, 220, 255, 0.09);
+  --cg-shadow:
+    inset 0 1px 8px rgba(205, 220, 255, 0.08), inset 0 -5px 12px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.4);
+  --cg-rim: linear-gradient(
+    135deg,
+    rgba(222, 232, 255, 0.55),
+    rgba(222, 232, 255, 0.14) 22%,
+    rgba(222, 232, 255, 0.04) 50%,
+    rgba(222, 232, 255, 0.1) 78%,
+    rgba(222, 232, 255, 0.36)
+  );
 }

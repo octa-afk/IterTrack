@@ -224,13 +224,17 @@
   border-radius: var(--m-r-sheet);
 }
 
-/* Dentro de la barra, el botón usa relleno: nunca cristal sobre cristal. */
+/* Dentro de la barra, el botón usa relleno; menú y volver van directo sobre la píldora. */
 .m-appbar .m-btn-round {
   background: var(--m-fill);
   border: 0;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+.m-appbar > .m-btn-round:first-child {
+  background: transparent;
 }
 
 .m-appbar h1 {
@@ -393,8 +397,8 @@
   text-align: left;
 }
 
-.m-card--selected {
-  background: var(--m-accent-soft);
+.m-app button.m-card:active {
+  background: var(--m-fill);
 }
 
 .m-card__head {
@@ -650,7 +654,7 @@
   width: 100%;
   padding: 12px 14px;
   border-radius: 22px;
-  background: #eaeefc;
+  background: var(--m-fill);
   text-align: left;
 }
 
@@ -790,7 +794,12 @@
 }
 
 .m-flota-row--sel {
-  background: var(--m-accent-soft);
+  background: var(--m-primary);
+  color: #fff;
+}
+
+.m-flota-row--sel :is(.m-flota-row__meta, .m-flota-row__speed, .m-flota-row__speed b, .st-ico) {
+  color: #fff;
 }
 
 .m-flota-row__plate {
@@ -1068,6 +1077,94 @@
   min-height: var(--m-tap);
 }
 
+/* ===== Línea de paradas móvil (compacta con badges) ===== */
+.m-tl-head {
+  margin-bottom: 12px;
+}
+
+.m-app .m-tl-lista li:not(:last-child)::after {
+  border-left-color: #c5ccdb;
+  border-left-style: dashed;
+}
+
+.m-app .m-tl-lista li[data-e='done']:not(:last-child)::after {
+  border-left-color: #15803d;
+  border-left-style: solid;
+}
+
+.m-app .m-tl-lista li[data-e='done'] .tl-mk::before {
+  background: #15803d;
+}
+
+.m-app .m-tl-lista li[data-e='next'] .tl-mk::before {
+  border-color: #15803d;
+  background: var(--m-plano);
+}
+
+.m-app .m-tl-lista li[data-e='next'] .tl-mk::after {
+  background: #15803d;
+}
+
+.m-app .m-tl-lista li[data-e='todo'] .tl-mk::before {
+  border-color: #c5ccdb;
+  background: var(--m-plano);
+}
+
+.m-app .m-tl-lista .tl-dir {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.m-app .m-tl-lista li[data-e='next'] .tl-dir {
+  font-weight: 700;
+  font-size: 14.5px;
+}
+
+.m-app .m-tl-lista .tl-sub {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.m-tl-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.m-tl-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--m-r-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.m-tl-badge--proxima {
+  background: #15803d;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+
+.m-tl-badge--hecha {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.m-tl-badge--gris {
+  background: var(--m-fill);
+  color: var(--m-muted);
+}
+
+.m-tl-badge--warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
 .m-rutas-danger {
   color: #c22b26;
 }
@@ -1236,14 +1333,16 @@
 /* Buscador y orden comparten fila; no flotan, van planos. */
 .m-flota-filtros {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-bottom: 14px;
 }
 
 .m-searchbar--fija {
   position: static;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 120px;
+  min-width: 120px;
   height: var(--m-tap);
   padding: 0 12px;
   gap: 8px;
@@ -1252,9 +1351,16 @@
   box-shadow: var(--m-shadow-card);
 }
 
+.m-flota-orden {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
 .m-app .m-flota-filtros .sel-campo {
   flex: none;
-  width: 150px;
+  width: 140px;
   height: var(--m-tap);
   padding: 0 12px;
   gap: 4px;
@@ -1265,6 +1371,19 @@
   box-shadow: var(--m-shadow-card);
   color: var(--m-ink);
   font-size: 14px;
+}
+
+.m-sort-dir {
+  width: var(--m-tap);
+  height: var(--m-tap);
+  border-radius: var(--m-r-pill);
+  background: var(--m-plano);
+  border: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-card);
+  color: var(--m-ink);
+  display: grid;
+  place-items: center;
+  flex: none;
 }
 
 .m-flota-filtros .sel-campo svg {
@@ -1385,7 +1504,11 @@
 /* Los portales (toast, selector, calendario) no viven dentro de `.m-app`:
    respetan el safe-area y nunca se salen del alto de la pantalla. */
 body:has(.m-app) .toast-zona {
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 88px);
+}
+
+body:has(.m-screen--map) .toast-zona {
+  top: calc(env(safe-area-inset-top, 0px) + 78px);
 }
 
 body:has(.m-app) .dtp-pop {
@@ -1637,4 +1760,85 @@ body:has(.m-app) {
   background: var(--m-plano);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+/* ===== Prueba de cristal en el mapa (receta en docs/CRISTAL.md) =====
+   Sólo el buscador y la hoja de la flota, y sólo mientras `MobileMapPage` ponga
+   `data-cristal` en su sección. Para revertir: quitar ese atributo. */
+.m-screen--map[data-cristal] {
+  --cg-bg: rgba(255, 255, 255, 0.55);
+  --cg-bg-hoja: rgba(255, 255, 255, 0.74);
+  --cg-fill: rgba(31, 42, 61, 0.07);
+  --cg-blur: blur(24px) saturate(170%);
+  --cg-shadow:
+    inset 0 1px 8px rgba(255, 255, 255, 0.55), inset 0 -5px 12px rgba(43, 70, 168, 0.06),
+    0 8px 24px rgba(25, 45, 95, 0.14), 0 1px 3px rgba(25, 45, 95, 0.08);
+  --cg-rim: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 1),
+    rgba(255, 255, 255, 0.35) 22%,
+    rgba(120, 140, 190, 0.14) 50%,
+    rgba(255, 255, 255, 0.3) 78%,
+    rgba(255, 255, 255, 0.95)
+  );
+}
+
+.m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+  background: var(--cg-bg);
+  border: 1px solid transparent;
+  -webkit-backdrop-filter: var(--cg-blur);
+  backdrop-filter: var(--cg-blur);
+  box-shadow: var(--cg-shadow);
+}
+
+.m-screen--map[data-cristal] .m-sheet {
+  position: relative;
+  background: var(--cg-bg-hoja);
+}
+
+/* Canto especular: un degradé recortado a un anillo de 1,2 px con máscara. */
+.m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1.2px;
+  border-radius: inherit;
+  background: var(--cg-rim);
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* Dentro del cristal, rellenos translúcidos y no otro cristal. */
+.m-screen--map[data-cristal] :is(.m-sheet__selected, .m-flota-row:not(.m-flota-row--sel)) {
+  background: var(--cg-fill);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+    background: var(--m-plano);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+    background: var(--m-plano);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .m-screen--map[data-cristal] :is(.m-sheet__selected, .m-flota-row:not(.m-flota-row--sel)) {
+    background: var(--m-fill);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
+    border-color: var(--m-line);
+  }
 }

@@ -276,6 +276,7 @@ function DetalleViaje({ id, viajes }: { id: number; viajes: TripsState }) {
                   key={viaje.id}
                   stops={viaje.stops}
                   truck={camionDelViaje ?? null}
+                  movil
                 />
               ) : (
                 <p className="m-empty">Este viaje todavía no tiene destinos.</p>

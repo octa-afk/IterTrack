@@ -40,6 +40,7 @@
       .m-chip,
       .m-btn-round,
       .m-btn-ghost,
+      .m-sort-dir,
       .m-btn-dark,
       .m-btn-soft,
       .m-flota-row,
@@ -55,12 +56,19 @@
     transition: transform 0.15s ease-out;
   }
 
+  .m-app button.m-card {
+    transition:
+      transform 0.15s ease-out,
+      background-color 0.12s ease-out;
+  }
+
   .m-app
     :is(
       button.m-card,
       .m-chip,
       .m-btn-round,
       .m-btn-ghost,
+      .m-sort-dir,
       .m-btn-dark,
       .m-btn-soft,
       .m-flota-row,

@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { campoALaVista, esTactil } from '../lib/anclaje';
 import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
@@ -139,14 +140,22 @@ export function DateTimePicker({ value, onChange, min, label, required, invalid 
         setPos({ top, left: r.left });
       }
     };
+    const desplazar = (e: Event) => {
+      if (panel.current?.contains(e.target as Node)) return;
+      // En táctil, sin el campo a la vista el panel quedaría suelto.
+      if (esTactil() && campo.current && !campoALaVista(campo.current)) cerrar(false);
+      else colocar();
+    };
     colocar();
     window.addEventListener('resize', colocar);
-    window.addEventListener('scroll', colocar, true);
+    window.addEventListener('scroll', desplazar, true);
+    window.visualViewport?.addEventListener('scroll', desplazar);
     return () => {
+      window.visualViewport?.removeEventListener('scroll', desplazar);
       window.removeEventListener('resize', colocar);
-      window.removeEventListener('scroll', colocar, true);
+      window.removeEventListener('scroll', desplazar, true);
     };
-  }, [abierto]);
+  }, [abierto, cerrar]);
 
   /* La altura del panel se conoce recién al montarse: se recoloca una vez. */
   const montado = pos !== null;

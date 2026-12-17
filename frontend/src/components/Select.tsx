@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { areaVisible, contenedorDesplazable, esTactil } from '../lib/anclaje';
 import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
@@ -12,7 +13,8 @@ import { useCerrarConAtras } from '../lib/useCerrarConAtras';
  * El menú se dibuja en un portal (un panel con `backdrop-filter` cortaría su
  * propio desenfoque). En táctil se abre SIEMPRE debajo del campo: si no entra,
  * desplaza la pantalla (agregando espacio al final si hace falta) y recorta su
- * alto. Con mouse se abre hacia arriba si no entra debajo.
+ * alto. Con mouse se abre hacia arriba si no entra debajo. En táctil, al
+ * desplazar la pantalla la lista acompaña al campo y se cierra si éste se oculta.
  *
  * Accesible: patrón combobox con lista. El foco se queda en el campo y
  * `aria-activedescendant` indica la opción activa. Flechas, Inicio, Fin, Enter,
@@ -37,16 +39,7 @@ interface Props {
 }
 
 /* En pantallas táctiles la fila mide 44 px (ver `mobile.css`). */
-const esTactil = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 const altoFila = () => (esTactil() ? 44 : 40);
-
-/* El contenedor que desplaza al campo, aunque hoy no tenga de más. */
-function contenedorDesplazable(nodo: HTMLElement): HTMLElement | null {
-  for (let e = nodo.parentElement; e; e = e.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
-  }
-  return null;
-}
 
 /* Sin acentos, espacios ni mayúsculas: «ab 123» encuentra «AB123». */
 const normalizar = (texto: string) =>
@@ -110,7 +103,9 @@ export function Select({
     if (!abierto) return;
     const contenedor = boton.current ? contenedorDesplazable(boton.current) : null;
     const relleno = contenedor?.style.paddingBottom ?? '';
-    const colocar = () => {
+    // `ajustar`: al abrir y al cambiar el tamaño se puede desplazar la pantalla;
+    // mientras la desplaza el usuario, la lista sólo acompaña al campo.
+    const colocar = (ajustar: boolean) => {
       const campoCerrado = boton.current;
       if (!campoCerrado) return;
       let r = campoCerrado.getBoundingClientRect();
@@ -120,8 +115,9 @@ export function Select({
       const visible = window.visualViewport?.height ?? window.innerHeight;
       if (esTactil()) {
         // Sube la pantalla hasta que entre, sin meter el campo bajo la barra superior.
-        const delta = Math.min(r.bottom + 6 + ideal - (visible - 8), r.top - 96);
-        if (contenedor && delta > 1) {
+        const limite = areaVisible(campoCerrado).arriba + 4;
+        const delta = Math.min(r.bottom + 6 + ideal - (visible - 8), r.top - limite);
+        if (ajustar && contenedor && (delta > 1 || r.top < limite - 4)) {
           const resto = contenedor.scrollHeight - contenedor.clientHeight - contenedor.scrollTop;
           if (delta > resto) {
             const actual = parseFloat(getComputedStyle(contenedor).paddingBottom);
@@ -129,6 +125,15 @@ export function Select({
           }
           contenedor.scrollTop += delta;
           r = campoCerrado.getBoundingClientRect();
+        }
+        const { arriba, abajo } = areaVisible(campoCerrado);
+        // Oculto bajo la barra, o sin lugar ni para una fila debajo.
+        if (!ajustar && (r.top < arriba - 1 || r.bottom + 6 + fila > abajo)) {
+          if (caja.current?.contains(document.activeElement)) {
+            campoCerrado.focus({ preventScroll: true });
+          }
+          setAbierto(false);
+          return;
         }
         const alto = Math.max(fila + extra, Math.min(ideal, visible - 8 - (r.bottom + 6)));
         setPos({ top: r.bottom + 6, left: r.left, width: r.width, alto });
@@ -139,14 +144,21 @@ export function Select({
       const top = abajo + ideal > window.innerHeight - 8 ? Math.max(8, r.top - ideal - 6) : abajo;
       setPos({ top, left: r.left, width: r.width, alto: tope });
     };
-    colocar();
-    window.addEventListener('resize', colocar);
-    window.addEventListener('scroll', colocar, true);
-    window.visualViewport?.addEventListener('resize', colocar);
+    const redimensionar = () => colocar(true);
+    const desplazar = (e: Event) => {
+      // Desplazar la propia lista no la mueve ni la cierra.
+      if (!caja.current?.contains(e.target as Node)) colocar(false);
+    };
+    colocar(true);
+    window.addEventListener('resize', redimensionar);
+    window.addEventListener('scroll', desplazar, true);
+    window.visualViewport?.addEventListener('resize', redimensionar);
+    window.visualViewport?.addEventListener('scroll', desplazar);
     return () => {
-      window.visualViewport?.removeEventListener('resize', colocar);
-      window.removeEventListener('resize', colocar);
-      window.removeEventListener('scroll', colocar, true);
+      window.visualViewport?.removeEventListener('scroll', desplazar);
+      window.visualViewport?.removeEventListener('resize', redimensionar);
+      window.removeEventListener('resize', redimensionar);
+      window.removeEventListener('scroll', desplazar, true);
       if (contenedor) contenedor.style.paddingBottom = relleno;
     };
   }, [abierto, buscar, todas.length]);

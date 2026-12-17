@@ -23,12 +23,6 @@ const ORDENES: { value: SortKey; label: string }[] = [
   { value: 'driver', label: 'Chofer' },
 ];
 
-/* Clave y sentido en un solo desplegable. */
-const OPCIONES_ORDEN = ORDENES.flatMap(({ value, label }) => [
-  { value: `${value}:asc`, label: `${label} ↑` },
-  { value: `${value}:desc`, label: `${label} ↓` },
-]);
-
 /*
  * Camiones en móvil. El detalle usa `?truck=<id>` en lugar de una ruta propia
  * (por ejemplo `/fleet/:id`) porque FastAPI sólo sirve la SPA en `/fleet`: un
@@ -37,7 +31,7 @@ const OPCIONES_ORDEN = ORDENES.flatMap(({ value, label }) => [
 export default function MobileFleetPage() {
   const [params] = useSearchParams();
   const truckId = Number(params.get('truck'));
-  const { trucks, visibleTrucks, selectedId, filters, setFilter, ready, fleetError } =
+  const { trucks, visibleTrucks, filters, setFilter, ready, fleetError } =
     useDashboard();
   const { openDrawer } = useOutletContext<MobileOutletContext>();
   const navigate = useNavigate();
@@ -49,6 +43,11 @@ export default function MobileFleetPage() {
   const cambiarFiltro = (status: (typeof FILTROS)[number]['value']) => {
     setFilter({ status, view: 'all' });
   };
+
+  const dirLabel =
+    filters.dir === 'asc'
+      ? 'Orden ascendente; cambiar a descendente'
+      : 'Orden descendente; cambiar a ascendente';
 
   return (
     <section className="m-screen">
@@ -105,15 +104,23 @@ export default function MobileFleetPage() {
             onChange={(event) => setFilter({ q: event.target.value })}
           />
         </div>
-        <Select
-          value={`${filters.sort}:${filters.dir}`}
-          onChange={(valor) => {
-            const [sort, dir] = valor.split(':') as [SortKey, 'asc' | 'desc'];
-            setFilter({ sort, dir });
-          }}
-          label="Ordenar por"
-          opciones={OPCIONES_ORDEN}
-        />
+        <div className="m-flota-orden">
+          <Select
+            value={filters.sort}
+            onChange={(sort) => setFilter({ sort: sort as SortKey })}
+            label="Ordenar por"
+            opciones={ORDENES}
+          />
+          <button
+            className="m-sort-dir"
+            type="button"
+            aria-label={dirLabel}
+            title={dirLabel}
+            onClick={() => setFilter({ dir: filters.dir === 'asc' ? 'desc' : 'asc' })}
+          >
+            <Icon name={filters.dir === 'asc' ? 'arrowUp' : 'arrowDown'} size={18} />
+          </button>
+        </div>
       </div>
 
       <div className="m-list">
@@ -135,7 +142,7 @@ export default function MobileFleetPage() {
           return (
             <button
               key={truck.id}
-              className={`m-card${truck.id === selectedId ? ' m-card--selected' : ''}`}
+              className="m-card"
               type="button"
               onClick={() => navigate(`/fleet?truck=${truck.id}`)}
             >

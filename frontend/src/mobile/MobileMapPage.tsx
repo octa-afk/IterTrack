@@ -95,7 +95,7 @@ export default function MobileMapPage() {
   };
 
   return (
-    <section className="m-screen m-screen--map">
+    <section className="m-screen m-screen--map" data-cristal>
       <h1 className="m-sr-only">Panel</h1>
       <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
       <div className="m-searchbar" role="search">
@@ -181,6 +181,7 @@ export default function MobileMapPage() {
                               t.id === selectedId ? ' m-flota-row--sel' : ''
                             }`}
                             type="button"
+                            aria-pressed={t.id === selectedId}
                             onClick={() => elegirCamion(t.id)}
                           >
                             <StateIcon kind={t.active ? t.status : 'stop'} />
