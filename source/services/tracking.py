@@ -2,7 +2,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from source import models, schemas
@@ -30,44 +30,65 @@ MEASUREMENT_ORDER = (models.TrackingPoint.recorded_at.desc(), models.TrackingPoi
 STALE_AFTER = timedelta(minutes=10)
 IDLE_BELOW_KMH = 3
 
+def _sync_truck_id_sequence(db: Session) -> None:
+    """Pone la secuencia de `trucks.id` por encima de los ids ya usados.
+
+    Los camiones del seed y del simulador entran con id explícito, y en
+    PostgreSQL eso no avanza la secuencia: el primer alta sin id chocaría con
+    uno existente. Se corrige justo antes de pedir un id nuevo.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(
+        text(
+            "SELECT setval(pg_get_serial_sequence('trucks', 'id'), "
+            "(SELECT COALESCE(MAX(id), 1) FROM trucks))"
+        )
+    )
+
+
 def _persist_truck(
     db: Session,
-    truck: schemas.Truck,
+    truck: schemas.TruckCreate,
     organization_id: int,
-) -> None:
+) -> schemas.Truck:
     """Create a truck for an explicit organization.
 
     No tracking point is written: telemetry only enters through
     `POST /devices/ingest`, authenticated with the device credential. A freshly
-    created truck has no position until its device reports one.
+    created truck has no position until its device reports one. Sin `id`, lo
+    asigna la base.
     """
-    if db.query(models.Truck).filter(models.Truck.id == truck.id).first():
+    if truck.id is not None and db.query(models.Truck).filter(models.Truck.id == truck.id).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El camión ya existe")
     if db.query(models.Truck).filter(models.Truck.plate == truck.plate).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La patente ya existe")
 
-    db.add(models.Truck(id=truck.id, plate=truck.plate, organization_id=organization_id))
+    if truck.id is None:
+        _sync_truck_id_sequence(db)
+        row = models.Truck(plate=truck.plate, organization_id=organization_id)
+    else:
+        row = models.Truck(id=truck.id, plate=truck.plate, organization_id=organization_id)
+    db.add(row)
     db.commit()
+    return schemas.Truck(id=row.id, plate=row.plate)
 
 
 #agrega un camión a la base de datos
 @router.post("")
 def add_truck(
-    truck: schemas.Truck,
+    truck: schemas.TruckCreate,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(require_org_admin),
 ):
-    _persist_truck(db, truck, current_user.organization_id)
-    return {
-        "mensaje": "Camión agregado",
-        "truck": truck
-    }
+    created = _persist_truck(db, truck, current_user.organization_id)
+    return {"mensaje": "Camión agregado", "truck": created}
 
 
 @org_router.post("/{organization_id}/trucks")
 def add_truck_for_organization(
     organization_id: int,
-    truck: schemas.Truck,
+    truck: schemas.TruckCreate,
     db: Session = Depends(get_db),
     _current_user: models.User = Depends(require_platform_admin),
 ):
@@ -77,11 +98,8 @@ def add_truck_for_organization(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Organización no encontrada"
         )
-    _persist_truck(db, truck, organization.id)
-    return {
-        "mensaje": "Camión agregado",
-        "truck": truck
-    }
+    created = _persist_truck(db, truck, organization.id)
+    return {"mensaje": "Camión agregado", "truck": created}
 
 # Cambia el estado activo/inactivo de un camión. Solo administradores.
 @router.patch("/{truck_id}/activate")

@@ -9,6 +9,17 @@ class Truck(BaseModel):
         id: int
         plate: str
 
+class TruckCreate(BaseModel):
+    """Alta de camión: la patente es la identidad; el `id` lo asigna el servidor.
+
+    `id` sigue aceptándose por compatibilidad (el simulador y el seed fijan
+    los suyos), pero un cliente nuevo no tiene por qué conocer los ya usados.
+    """
+
+    plate: str
+    id: int | None = None
+
+
 class TruckActive(BaseModel):
         active: bool
 

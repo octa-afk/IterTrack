@@ -57,3 +57,33 @@ def test_new_truck_has_no_location_until_its_device_reports(admin_client):
 
     assert response.status_code == 404
     assert admin_client.get("/trucks/2/iter").json() == []
+
+
+def test_add_truck_without_id_assigns_one(admin_client):
+    response = admin_client.post("/trucks", json={"plate": "FMC1612"})
+    assert response.status_code == 200
+    created = response.json()["truck"]
+    assert created["plate"] == "FMC1612"
+    assert isinstance(created["id"], int)
+    assert [t["plate"] for t in admin_client.get("/trucks").json()] == ["FMC1612"]
+
+
+def test_trucks_without_id_get_distinct_ids(admin_client):
+    first = admin_client.post("/trucks", json={"plate": "AAA111"}).json()["truck"]["id"]
+    second = admin_client.post("/trucks", json={"plate": "BBB222"}).json()["truck"]["id"]
+    assert first != second
+
+
+def test_id_assigned_by_server_skips_explicit_ids(admin_client):
+    assert admin_client.post("/trucks", json={"id": 5, "plate": "EXP005"}).status_code == 200
+    created = admin_client.post("/trucks", json={"plate": "AUTO01"}).json()["truck"]
+    assert created["id"] != 5
+
+
+def test_duplicate_plate_without_id_returns_400(admin_client):
+    assert admin_client.post("/trucks", json={"plate": "DUP123"}).status_code == 200
+    assert admin_client.post("/trucks", json={"plate": "DUP123"}).status_code == 400
+
+
+def test_plate_is_required(admin_client):
+    assert admin_client.post("/trucks", json={"id": 7}).status_code == 422
