@@ -361,6 +361,7 @@ def test_el_dato_crudo_es_solo_de_plataforma(
     assert ("Datos" in filas[0]) is ve_datos
     assert ("secreto" in respuesta.text) is ve_datos
     assert len(filas[1]) == len(filas[0])
+    assert filas[1][4] == "Punto inválido"
 
 
 # --- CSV --------------------------------------------------------------------
@@ -370,7 +371,9 @@ def _filas_csv(respuesta):
     assert respuesta.headers["content-type"].startswith("text/csv")
     assert 'attachment; filename="' in respuesta.headers["content-disposition"]
     assert respuesta.content.startswith(b"\xef\xbb\xbf")  # BOM para Excel
-    return list(csv.reader(io.StringIO(respuesta.content.decode("utf-8-sig"))))
+    return list(
+        csv.reader(io.StringIO(respuesta.content.decode("utf-8-sig")), delimiter=";")
+    )
 
 
 def test_csv_de_posiciones(admin_client, db_session, test_truck):
@@ -379,9 +382,14 @@ def test_csv_de_posiciones(admin_client, db_session, test_truck):
 
     filas = _filas_csv(_get(admin_client, "positions", format="csv"))
     assert filas[0] == [
-        "Fecha", "Patente", "Latitud", "Longitud", "Velocidad (km/h)", "Rumbo (°)",
+        "Fecha (hora de Córdoba)",
+        "Patente",
+        "Latitud",
+        "Longitud",
+        "Velocidad (km/h)",
+        "Rumbo (°)",
     ]
-    assert filas[1][1] == "TEST123" and filas[1][4] == "22.5"
+    assert filas[1][1] == "TEST123" and filas[1][4] == "22,5"
 
 
 @pytest.mark.parametrize("path", ["drives", "stops", "summary", "logs"])
@@ -398,6 +406,226 @@ def test_csv_no_ejecuta_formulas(admin_client, db_session, test_org):
 
     filas = _filas_csv(_get(admin_client, "positions", format="csv"))
     assert filas[1][1] == "'=HYPERLINK(1)"
+    assert filas[1][2] == "-31,400000"  # el número negativo no es texto: sin comilla
+
+
+@pytest.mark.parametrize("prefijo", ["+", "-", "@"])
+def test_csv_bloquea_cada_prefijo_de_formula(admin_client, db_session, test_org, prefijo):
+    db_session.add(Truck(id=7, plate=f"{prefijo}CMD", organization_id=test_org.id))
+    _point(db_session, 7, NOW - timedelta(minutes=5), -31.4, 10)
+    db_session.commit()
+
+    assert _filas_csv(_get(admin_client, "positions", format="csv"))[1][1] == f"'{prefijo}CMD"
+
+
+def test_csv_usa_punto_y_coma_y_coma_decimal(admin_client, db_session, test_truck):
+    _point(db_session, 1, NOW - timedelta(minutes=5), -31.4, 22.5)
+    db_session.commit()
+
+    crudo = _get(admin_client, "positions", format="csv").content.decode("utf-8-sig")
+    linea = crudo.splitlines()[1]
+    assert linea.count(";") == 5
+    assert "-31,400000;-64,180000;22,5;90" in linea
+
+
+def test_csv_fecha_en_hora_de_cordoba(admin_client, db_session, test_truck):
+    _point(db_session, 1, datetime(2026, 3, 5, 15, 30, 45, tzinfo=UTC), -31.4, 10)
+    db_session.commit()
+
+    respuesta = _get(
+        admin_client,
+        "positions",
+        format="csv",
+        **{"from": "2026-03-05T00:00:00Z", "to": "2026-03-06T00:00:00Z"},
+    )
+    assert _filas_csv(respuesta)[1][0] == "05/03/2026 12:30:45"  # UTC-3
+
+
+def test_csv_zona_horaria_configurable(admin_client, db_session, test_truck, monkeypatch):
+    monkeypatch.setattr(reports.settings, "report_timezone", "UTC")
+    _point(db_session, 1, datetime(2026, 3, 5, 15, 30, 45, tzinfo=UTC), -31.4, 10)
+    db_session.commit()
+
+    filas = _filas_csv(
+        _get(
+            admin_client,
+            "positions",
+            format="csv",
+            **{"from": "2026-03-05T00:00:00Z", "to": "2026-03-06T00:00:00Z"},
+        )
+    )
+    assert filas[0][0] == "Fecha (hora UTC)"
+    assert filas[1][0] == "05/03/2026 15:30:45"
+
+
+def test_csv_redondea_sin_ruido_de_coma_flotante(admin_client, db_session, test_truck):
+    db_session.add(
+        TrackingPoint(
+            truck_id=1,
+            lat=-31.123456789,
+            long=-64.1,
+            speed=22.300000000000004,
+            heading=89.99999999,
+            recorded_at=NOW - timedelta(minutes=5),
+        )
+    )
+    db_session.commit()
+
+    fila = _filas_csv(_get(admin_client, "positions", format="csv"))[1]
+    assert fila[2:] == ["-31,123457", "-64,100000", "22,3", "90"]
+
+
+def test_csv_de_recorridos_en_km_y_horas(admin_client, db_session, test_truck):
+    _drive(db_session, 1, T0)
+    db_session.commit()
+
+    filas = _filas_csv(_get(admin_client, "drives", format="csv"))
+    assert "Distancia (km)" in filas[0] and "Duración (h:mm:ss)" in filas[0]
+    assert "Inicio (hora de Córdoba)" in filas[0]
+    fila = dict(zip(filas[0], filas[1], strict=True))
+    assert fila["Duración (h:mm:ss)"] == "0:01:30"
+    assert fila["Distancia (km)"].startswith("0,9") or fila["Distancia (km)"].startswith("1,0")
+    assert len(fila["Distancia (km)"].split(",")[1]) == 2
+    assert fila["Velocidad máxima (km/h)"] == "40,0"
+    assert fila["Latitud inicial"] == "-31,400000"
+
+
+def test_csv_de_detenciones_y_resumen(admin_client, db_session, test_truck):
+    fin = _drive(db_session, 1, T0)
+    _park(db_session, 1, fin, 3750)  # 125 puntos cada 30 s: 1 h 2 min
+    db_session.commit()
+
+    stops = _filas_csv(_get(admin_client, "stops", format="csv"))
+    assert dict(zip(stops[0], stops[1], strict=True))["Duración (h:mm:ss)"] == "1:02:00"
+    resumen = _filas_csv(_get(admin_client, "summary", format="csv"))
+    fila = dict(zip(resumen[0], resumen[1], strict=True))
+    assert fila["En movimiento (h:mm:ss)"] == "0:01:30"
+    assert fila["Detenido (h:mm:ss)"] == "1:02:00"
+    assert fila["Puntos"] == "135"
+
+
+def test_csv_resumen_sin_datos_deja_celdas_vacias(admin_client, test_truck):
+    fila = _filas_csv(_get(admin_client, "summary", format="csv"))[1]
+    assert fila[1] == "0" and fila[2] == "" and fila[3] == ""
+
+
+def test_csv_de_registros_en_espanol(platform_client, db_session, test_truck, test_org):
+    device, assignment = _equipo(db_session, test_org.id, test_truck.id)
+    db_session.add(
+        RejectedIngestPoint(
+            device_id=device.id,
+            assignment_id=assignment.id,
+            batch_id="b",
+            sequence=1,
+            reason="no_assignment",
+            raw_payload="{}",
+            rejected_at=NOW - timedelta(minutes=2),
+        )
+    )
+    db_session.add(
+        IngestedPoint(
+            device_id=device.id,
+            assignment_id=assignment.id,
+            truck_id=test_truck.id,
+            batch_id="b1",
+            sequence=1,
+            lat=-31.4,
+            long=-64.18,
+            speed=30,
+            heading=10,
+            recorded_at=NOW - timedelta(minutes=10),
+            received_at=NOW - timedelta(minutes=9),
+        )
+    )
+    db_session.commit()
+
+    filas = _filas_csv(_get(platform_client, "logs", format="csv"))
+    assert filas[0][3:5] == ["Resultado", "Motivo"]
+    assert filas[1][3:5] == ["Rechazado", "Sin camión asignado"]
+    assert filas[2][3:5] == ["Aceptado", ""]
+    # El JSON conserva los códigos.
+    assert _get(platform_client, "logs").json()["items"][0]["reason"] == "no_assignment"
+
+
+@pytest.mark.parametrize(
+    ("codigo", "texto"),
+    [
+        ("invalid_point", "Punto inválido"),
+        ("no_assignment", "Sin camión asignado"),
+        ("inactive_truck", "Camión inactivo"),
+        ("no_truck", "Camión inexistente"),
+        ("otro_motivo", "otro_motivo"),
+    ],
+)
+def test_csv_traduce_cada_motivo(codigo, texto):
+    assert reports._format_cell(codigo, "reason", reports._report_tz()) == texto
+
+
+def test_csv_truncado_agrega_nota_y_cabecera(admin_client, db_session, test_truck, monkeypatch):
+    for minutes in (30, 20, 10):
+        _point(db_session, 1, NOW - timedelta(minutes=minutes), -31.4, 10)
+    db_session.commit()
+    monkeypatch.setattr(reports, "CSV_MAX_ROWS", 2)
+
+    respuesta = _get(admin_client, "positions", format="csv")
+    assert respuesta.headers["x-truncated"] == "true"
+    filas = _filas_csv(respuesta)
+    assert len(filas) == 1 + 2 + 1
+    assert filas[-1][0] == "Se muestran las primeras 2 filas; acotá el período o el camión"
+    assert set(filas[-1][1:]) == {""} and len(filas[-1]) == len(filas[0])
+    # La pantalla sigue con su propio tope.
+    assert len(_get(admin_client, "positions").json()["items"]) == 3
+
+
+def test_csv_con_mas_filas_que_la_pantalla_no_se_trunca(
+    admin_client, db_session, test_truck, monkeypatch
+):
+    for minutes in (30, 20, 10):
+        _point(db_session, 1, NOW - timedelta(minutes=minutes), -31.4, 10)
+    db_session.commit()
+    monkeypatch.setattr(reports, "MAX_ROWS", 2)
+
+    json_ = _get(admin_client, "positions").json()
+    assert json_["truncated"] is True and len(json_["items"]) == 2
+    respuesta = _get(admin_client, "positions", format="csv")
+    assert "x-truncated" not in respuesta.headers
+    assert len(_filas_csv(respuesta)) == 4
+
+
+@pytest.mark.parametrize("path", ["drives", "stops", "summary"])
+def test_csv_truncado_de_tramos_y_resumen(admin_client, db_session, test_org, monkeypatch, path):
+    for i in range(1, 4):
+        db_session.add(Truck(id=10 + i, plate=f"TR{i}", organization_id=test_org.id))
+        fin = _drive(db_session, 10 + i, T0)
+        _park(db_session, 10 + i, fin, 300)
+    db_session.commit()
+    monkeypatch.setattr(reports, "CSV_MAX_ROWS", 2)
+
+    respuesta = _get(admin_client, path, format="csv")
+    assert respuesta.headers["x-truncated"] == "true"
+    assert _filas_csv(respuesta)[-1][0].startswith("Se muestran las primeras 2 filas")
+
+
+def test_csv_de_registros_truncado(platform_client, db_session, test_truck, test_org, monkeypatch):
+    device, assignment = _equipo(db_session, test_org.id, test_truck.id)
+    for n in range(3):
+        db_session.add(
+            RejectedIngestPoint(
+                device_id=device.id,
+                assignment_id=assignment.id,
+                batch_id=f"b{n}",
+                sequence=n,
+                reason="invalid_point",
+                raw_payload="{}",
+                rejected_at=NOW - timedelta(minutes=n + 1),
+            )
+        )
+    db_session.commit()
+    monkeypatch.setattr(reports, "CSV_MAX_ROWS", 2)
+
+    respuesta = _get(platform_client, "logs", format="csv")
+    assert respuesta.headers["x-truncated"] == "true"
+    assert len(_filas_csv(respuesta)) == 4
 
 
 def test_formato_desconocido_es_422(admin_client, test_truck):
