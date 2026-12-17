@@ -220,7 +220,9 @@ def _equipo(db, org_id, truck_id, identifier="SIM-001"):
     return device, assignment
 
 
-def test_registros_mezclan_aceptados_y_rechazados(admin_client, db_session, test_truck, test_org):
+def test_registros_mezclan_aceptados_y_rechazados(
+    platform_client, db_session, test_truck, test_org
+):
     device, assignment = _equipo(db_session, test_org.id, test_truck.id)
     db_session.add(
         IngestedPoint(
@@ -250,7 +252,7 @@ def test_registros_mezclan_aceptados_y_rechazados(admin_client, db_session, test
     )
     db_session.commit()
 
-    items = _get(admin_client, "logs").json()["items"]
+    items = _get(platform_client, "logs").json()["items"]
     assert [i["result"] for i in items] == ["rejected", "accepted"]  # el más nuevo primero
     rechazado, aceptado = items
     assert rechazado["reason"] == "invalid_point"
@@ -307,7 +309,7 @@ def test_registros_filtrados_por_camion(admin_client, db_session, test_truck, te
     assert [i["device"] for i in solo] == ["SIM-2"]
 
 
-def test_el_dato_rechazado_largo_se_recorta(admin_client, db_session, test_truck, test_org):
+def test_el_dato_rechazado_largo_se_recorta(platform_client, db_session, test_truck, test_org):
     device, assignment = _equipo(db_session, test_org.id, test_truck.id)
     db_session.add(
         RejectedIngestPoint(
@@ -322,8 +324,43 @@ def test_el_dato_rechazado_largo_se_recorta(admin_client, db_session, test_truck
     )
     db_session.commit()
 
-    data = _get(admin_client, "logs").json()["items"][0]["data"]
+    data = _get(platform_client, "logs").json()["items"][0]["data"]
     assert len(data) == reports.MAX_DATA_CHARS + 1 and data.endswith("…")
+
+
+@pytest.mark.parametrize(
+    ("fixture", "ve_datos"),
+    [("admin_client", False), ("client", False), ("platform_client", True)],
+)
+def test_el_dato_crudo_es_solo_de_plataforma(
+    request, db_session, test_user, test_truck, test_org, fixture, ve_datos
+):
+    cliente = request.getfixturevalue(fixture)
+    if fixture == "client":
+        app.dependency_overrides[get_current_user] = lambda: test_user
+    device, assignment = _equipo(db_session, test_org.id, test_truck.id)
+    db_session.add(
+        RejectedIngestPoint(
+            device_id=device.id,
+            assignment_id=assignment.id,
+            batch_id="b",
+            sequence=1,
+            reason="invalid_point",
+            raw_payload='{"secreto": 1}',
+            rejected_at=NOW - timedelta(minutes=1),
+        )
+    )
+    db_session.commit()
+
+    fila = _get(cliente, "logs").json()["items"][0]
+    assert ("data" in fila) is ve_datos
+    assert fila["reason"] == "invalid_point" and fila["plate"] == "TEST123"
+
+    respuesta = _get(cliente, "logs", format="csv")
+    filas = _filas_csv(respuesta)
+    assert ("Datos" in filas[0]) is ve_datos
+    assert ("secreto" in respuesta.text) is ve_datos
+    assert len(filas[1]) == len(filas[0])
 
 
 # --- CSV --------------------------------------------------------------------

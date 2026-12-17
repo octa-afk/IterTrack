@@ -458,8 +458,13 @@ LOG_COLUMNS = [
     ("Patente", "plate"),
     ("Resultado", "result"),
     ("Motivo", "reason"),
-    ("Datos", "data"),
 ]
+# El mensaje crudo del equipo es diagnóstico de IterTrack, no del cliente.
+RAW_LOG_COLUMN = ("Datos", "data")
+
+
+def _sees_raw_data(user: models.User) -> bool:
+    return bool(user.role == ROLE_PLATFORM_ADMIN)
 
 
 def _clip(text: str) -> str:
@@ -498,6 +503,7 @@ def _log_rows(
         accepted_q = accepted_q.filter(models.IngestedPoint.truck_id == truck_id)
         rejected_q = rejected_q.filter(models.DeviceAssignment.truck_id == truck_id)
 
+    raw = _sees_raw_data(user)
     rows: list[LogRow] = []
     for point, device, truck in (
         accepted_q.order_by(models.IngestedPoint.received_at.desc())
@@ -523,7 +529,7 @@ def _log_rows(
                 plate=truck.plate,
                 result="accepted",
                 reason=None,
-                data=data,
+                **({"data": data} if raw else {}),
             )
         )
     for rejected, device, truck in (
@@ -538,14 +544,14 @@ def _log_rows(
                 plate=truck.plate if truck else None,
                 result="rejected",
                 reason=rejected.reason,
-                data=_clip(rejected.raw_payload),
+                **({"data": _clip(rejected.raw_payload)} if raw else {}),
             )
         )
     rows.sort(key=lambda r: r.at, reverse=True)
     return rows
 
 
-@router.get("/logs", response_model=LogsReport)
+@router.get("/logs", response_model=LogsReport, response_model_exclude_unset=True)
 def logs_report(
     truck_id: int | None = Query(None),
     format: Format = "json",
@@ -558,7 +564,8 @@ def logs_report(
     rows = _log_rows(db, current_user, truck_id, period)
     items = rows[:MAX_ROWS]
     if format == "csv":
-        return _csv_response("registros", LOG_COLUMNS, [i.model_dump(mode="json") for i in items])
+        columns = [*LOG_COLUMNS, RAW_LOG_COLUMN] if _sees_raw_data(current_user) else LOG_COLUMNS
+        return _csv_response("registros", columns, [i.model_dump(mode="json") for i in items])
     return LogsReport(items=items, truncated=len(rows) > MAX_ROWS)
 
 
