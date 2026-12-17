@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
  * Selector de fecha y hora del design system de producto (`DateTimePicker`).
@@ -105,6 +106,8 @@ export function DateTimePicker({ value, onChange, min, label, required, invalid 
     setAbierto(false);
     if (devolverFoco) campo.current?.focus();
   }, []);
+
+  useCerrarConAtras(abierto, () => cerrar());
 
   const aceptar = () => {
     if (borrador) onChange(serializar(borrador));

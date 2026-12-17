@@ -1,80 +1,100 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
-import { ApiError } from '../api/client';
-import { listChargers, listTrips } from '../api/destinations';
-import type { Charger, Trip } from '../api/types';
-import { StateIcon, type StateKind } from '../components/StateIcon';
+import { useEffect } from 'react';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DateTimePicker } from '../components/DateTimePicker';
+import { DestinationInput } from '../components/DestinationInput';
+import { Select } from '../components/Select';
+import { StateIcon } from '../components/StateIcon';
+import { StopTimeline } from '../components/StopTimeline';
+import { Toast } from '../components/Toast';
 import { useDashboard } from '../state/useDashboard';
+import {
+  ESTADOS,
+  HORA_LOCAL,
+  ICONO_ESTADO,
+  useTrips,
+  valorLocalPorDefecto,
+} from '../state/useTrips';
 import type { MobileOutletContext } from './context';
 import { Icon } from './icons';
 
-const ESTADOS: Record<string, { label: string; icono: StateKind }> = {
-  planned: { label: 'Planificado', icono: 'planned' },
-  in_progress: { label: 'En curso', icono: 'move' },
-  done: { label: 'Finalizado', icono: 'done' },
-  cancelled: { label: 'Cancelado', icono: 'cancelled' },
-};
-
-const salida = (iso: string) =>
-  new Date(iso).toLocaleString('es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-
 /*
- * Rutas en móvil: los viajes reales de `GET /trips` con su dador de carga.
- * "Ver recorrido" es el mismo camino que en escritorio: enciende el trazo del
- * camión en el contexto y navega al panel, donde el mapa sigue montado.
+ * Rutas en móvil: misma lógica que escritorio (`useTrips`), con detalle en
+ * `/viajes?viaje=<id>` y alta en `/viajes?nuevo=1` (o `?camion=<id>`), el
+ * mismo patrón de query que `/fleet?truck=<id>`.
  */
 export default function MobileTripsPage() {
-  const { role, trucks, verRecorrido } = useDashboard();
+  const [params] = useSearchParams();
+  const viajeParam = params.get('viaje');
+  const viajeId =
+    viajeParam !== null && viajeParam.trim() !== '' && Number.isFinite(Number(viajeParam))
+      ? Number(viajeParam)
+      : null;
+  const camionParam = params.get('camion');
+  const nuevoParam = params.get('nuevo');
+  const altaAbierta = nuevoParam === '1' || camionParam !== null;
+
+  const viajes = useTrips();
+  const { ready } = viajes;
   const { openDrawer } = useOutletContext<MobileOutletContext>();
-  const navigate = useNavigate();
-  const [trips, setTrips] = useState<Trip[]>([]);
-  const [chargers, setChargers] = useState<Charger[]>([]);
-  const [error, setError] = useState('');
-  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    let cancelado = false;
+    if (!ready || !viajes.puedeEditar || !altaAbierta) return;
+    viajes.reiniciarAlta(camionParam ?? '');
+    // Sólo al abrir el alta o cambiar de query de alta; no debe resetear al tipear.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, viajes.puedeEditar, altaAbierta, camionParam, nuevoParam, viajes.reiniciarAlta]);
 
-    async function cargar() {
-      try {
-        const [viajes, dadores] = await Promise.all([listTrips(), listChargers()]);
-        if (cancelado) return;
-        setTrips(viajes);
-        setChargers(dadores);
-        setError('');
-      } catch (fallo) {
-        if (cancelado) return;
-        setError(
-          fallo instanceof ApiError ? fallo.message : 'No se pudieron cargar los viajes',
-        );
-      } finally {
-        if (!cancelado) setCargando(false);
-      }
-    }
+  if (!ready) {
+    return (
+      <section className="m-screen m-rutas">
+        <header className="m-appbar">
+          <button
+            className="m-btn-round"
+            type="button"
+            onClick={openDrawer}
+            aria-label="Abrir menú"
+          >
+            <Icon name="menu" />
+          </button>
+          <h1>{viajeId !== null ? 'Viaje' : 'Rutas'}</h1>
+        </header>
+        <p className="m-empty" role="status">
+          Cargando…
+        </p>
+      </section>
+    );
+  }
 
-    void cargar();
-    return () => {
-      cancelado = true;
-    };
-  }, []);
+  if (viajeId !== null) {
+    return <DetalleViaje id={viajeId} viajes={viajes} />;
+  }
+  if (altaAbierta && viajes.puedeEditar) {
+    return <AltaViaje viajes={viajes} />;
+  }
+  return <ListaViajes viajes={viajes} />;
+}
 
-  const nombreDador = (id: number) => chargers.find((c) => c.id === id)?.name ?? `#${id}`;
-  const patente = (id: number | null) =>
-    id === null ? '—' : (trucks.find((t) => t.id === id)?.plate ?? `#${id}`);
+type TripsState = ReturnType<typeof useTrips>;
 
-  const verRecorridoDelViaje = (truckId: number) => {
-    verRecorrido(truckId);
-    navigate('/map');
-  };
+function ListaViajes({ viajes }: { viajes: TripsState }) {
+  const {
+    trips,
+    cargando,
+    cargaFallida,
+    error,
+    setError,
+    aviso,
+    setAviso,
+    puedeEditar,
+    nombreDador,
+    patente,
+  } = viajes;
+  const { openDrawer } = useOutletContext<MobileOutletContext>();
+  const navigate = useNavigate();
 
   return (
-    <section className="m-screen">
+    <section className="m-screen m-rutas">
       <header className="m-appbar">
         <button
           className="m-btn-round"
@@ -84,30 +104,51 @@ export default function MobileTripsPage() {
         >
           <Icon name="menu" />
         </button>
-        <h1>Viajes</h1>
+        <h1>Rutas</h1>
         <span className="m-count">{trips.length}</span>
+        {puedeEditar && (
+          <button
+            className="m-btn-round"
+            type="button"
+            onClick={() => navigate('/viajes?nuevo=1')}
+            aria-label="Nuevo viaje"
+          >
+            <Icon name="plus" />
+          </button>
+        )}
       </header>
 
-      {error && (
-        <p className="m-aviso">
-          <StateIcon kind="alert" />
-          {error}
-        </p>
-      )}
+      <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
+      <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
 
       <div className="m-list">
-        {!cargando && !trips.length && !error && (
-          <p className="m-empty">Todavía no hay viajes cargados.</p>
+        {cargando && (
+          <p className="m-empty" role="status">
+            Cargando viajes…
+          </p>
+        )}
+
+        {!cargando && !trips.length && (
+          <p className="m-empty">
+            {cargaFallida ? 'No se pudieron cargar los viajes.' : 'Todavía no hay viajes cargados.'}
+          </p>
         )}
 
         {trips.map((trip) => {
-          const estado = ESTADOS[trip.status] ?? { label: trip.status, icono: 'stop' as const };
+          const estado = ESTADOS[trip.status] ?? trip.status;
+          const icono = ICONO_ESTADO[trip.status] ?? 'stop';
           return (
-            <article className="m-card" key={trip.id}>
+            <button
+              className="m-card"
+              type="button"
+              key={trip.id}
+              onClick={() => navigate(`/viajes?viaje=${trip.id}`)}
+            >
               <div className="m-card__head">
-                <StateIcon kind={estado.icono} title={estado.label} />
+                <StateIcon kind={icono} title={estado} />
                 <span className="m-card__title">{nombreDador(trip.charger_id)}</span>
-                <span className="m-card__meta">{salida(trip.departure_at)}</span>
+                <span className="m-card__meta">{HORA_LOCAL(trip.departure_at)}</span>
+                <Icon name="chevronRight" size={18} />
               </div>
               <div className="m-card__grid">
                 <div>
@@ -120,24 +161,14 @@ export default function MobileTripsPage() {
                 </div>
                 <div className="m-card__heading">
                   <div className="m-label">Estado</div>
-                  <div className="m-value">{estado.label}</div>
+                  <div className="m-value">{estado}</div>
                 </div>
               </div>
-              {trip.truck_id !== null && (
-                <button
-                  className="m-btn-soft"
-                  type="button"
-                  onClick={() => verRecorridoDelViaje(trip.truck_id as number)}
-                >
-                  <Icon name="route" size={18} />
-                  Ver recorrido
-                </button>
-              )}
-            </article>
+            </button>
           );
         })}
 
-        {role === 'member' && (
+        {!cargando && !puedeEditar && (
           <div className="m-notice">
             <span className="m-notice__icon">
               <Icon name="lock" size={20} />
@@ -152,6 +183,325 @@ export default function MobileTripsPage() {
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+function DetalleViaje({ id, viajes }: { id: number; viajes: TripsState }) {
+  const {
+    trips,
+    cargando,
+    error,
+    setError,
+    aviso,
+    setAviso,
+    puedeEditar,
+    setABorrar,
+    borrando,
+    viajeABorrar,
+    borrar,
+    nombreDador,
+    patente,
+    verRecorridoDelViaje,
+  } = viajes;
+  const { trucks: flota } = useDashboard();
+  const navigate = useNavigate();
+
+  const viaje = trips.find((t) => t.id === id);
+  const estado = viaje ? (ESTADOS[viaje.status] ?? viaje.status) : '';
+  const icono = viaje ? (ICONO_ESTADO[viaje.status] ?? 'stop') : 'stop';
+  const camionDelViaje =
+    viaje &&
+    viaje.truck_id !== null &&
+    ['planned', 'in_progress'].includes(viaje.status)
+      ? flota.find((t) => t.id === viaje.truck_id)
+      : undefined;
+
+  const confirmarBorrado = async () => {
+    if (!viajeABorrar) return;
+    const ok = await borrar(viajeABorrar.id);
+    if (ok) navigate('/viajes');
+  };
+
+  return (
+    <section className="m-screen m-rutas">
+      <header className="m-appbar">
+        <button
+          className="m-btn-round"
+          type="button"
+          onClick={() => navigate('/viajes')}
+          aria-label="Volver a rutas"
+        >
+          <Icon name="back" />
+        </button>
+        <div className="m-appbar__text">
+          <h1>
+            {viaje
+              ? nombreDador(viaje.charger_id)
+              : cargando
+                ? 'Cargando…'
+                : 'No encontrado'}
+          </h1>
+          {viaje && (
+            <div className="m-appbar__sub">
+              <StateIcon kind={icono} />
+              {estado} · {HORA_LOCAL(viaje.departure_at)}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
+      <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
+
+      {viaje ? (
+        <>
+          <div className="m-list">
+            <div className="m-card">
+              <div className="m-card__grid m-rutas-meta">
+                <div>
+                  <div className="m-label">Camión</div>
+                  <div className="m-value">{patente(viaje.truck_id)}</div>
+                </div>
+                <div>
+                  <div className="m-label">Destinos</div>
+                  <div className="m-value">{viaje.stops.length}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="m-card m-rutas-stops">
+              {viaje.stops.length ? (
+                <StopTimeline
+                  key={viaje.id}
+                  stops={viaje.stops}
+                  truck={camionDelViaje ?? null}
+                />
+              ) : (
+                <p className="m-empty">Este viaje todavía no tiene destinos.</p>
+              )}
+            </div>
+
+            {viaje.truck_id !== null && (
+              <button
+                className="m-btn-dark"
+                type="button"
+                onClick={() => verRecorridoDelViaje(viaje.truck_id as number)}
+              >
+                <Icon name="route" size={20} />
+                Ver recorrido
+              </button>
+            )}
+
+            {puedeEditar && (
+              <button
+                className="m-btn-soft m-rutas-danger"
+                type="button"
+                onClick={() => setABorrar(viaje.id)}
+              >
+                <Icon name="close" size={18} />
+                Borrar ruta
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className="m-empty">
+          {cargando
+            ? 'Cargando el viaje…'
+            : viajes.cargaFallida
+              ? 'No se pudieron cargar los viajes.'
+              : 'Ese viaje no está en tu lista.'}
+        </p>
+      )}
+
+      <ConfirmDialog
+        abierto={viajeABorrar !== undefined}
+        titulo="¿Borrar esta ruta?"
+        accion="Borrar ruta"
+        ocupado={borrando}
+        onCancelar={() => setABorrar(null)}
+        onConfirmar={() => void confirmarBorrado()}
+      >
+        {viajeABorrar && (
+          <>
+            Se eliminan el viaje de <b>{nombreDador(viajeABorrar.charger_id)}</b> (camión{' '}
+            <b>{patente(viajeABorrar.truck_id)}</b>, {HORA_LOCAL(viajeABorrar.departure_at)}) y{' '}
+            {viajeABorrar.stops.length === 1
+              ? 'su destino'
+              : `sus ${viajeABorrar.stops.length} destinos`}.
+            No se puede deshacer.
+          </>
+        )}
+      </ConfirmDialog>
+    </section>
+  );
+}
+
+function AltaViaje({ viajes }: { viajes: TripsState }) {
+  const {
+    chargers,
+    camiones,
+    ocupados,
+    chargerSeleccionado,
+    setChargerId,
+    creandoDador,
+    abrirDador,
+    cerrarDador,
+    nuevoDador,
+    setNuevoDador,
+    agregarDador,
+    truckSeleccionado,
+    setTruckId,
+    camionOcupado,
+    destino,
+    setDestino,
+    setElegido,
+    salida,
+    setSalida,
+    enviando,
+    error,
+    setError,
+    aviso,
+    setAviso,
+    enviar,
+  } = viajes;
+  const navigate = useNavigate();
+
+  const alEnviar = async (event: React.FormEvent) => {
+    const ok = await enviar(event);
+    if (ok) navigate('/viajes');
+  };
+
+  return (
+    <section className="m-screen m-rutas">
+      <header className="m-appbar">
+        <button
+          className="m-btn-round"
+          type="button"
+          onClick={() => navigate('/viajes')}
+          aria-label="Volver a rutas"
+        >
+          <Icon name="back" />
+        </button>
+        <h1>Nuevo viaje</h1>
+      </header>
+
+      <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
+      <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
+
+      <form className="m-card m-rutas-form" onSubmit={(e) => void alEnviar(e)}>
+        <div className="field">
+          <span>Dador de carga</span>
+          <div className="inline-add">
+            {creandoDador || !chargers.length ? (
+              <input
+                value={nuevoDador}
+                onChange={(e) => setNuevoDador(e.target.value)}
+                placeholder="Colchones Sur"
+                aria-label="Nombre del dador de carga"
+                required
+                minLength={2}
+                autoFocus={creandoDador}
+              />
+            ) : (
+              <Select
+                value={chargerSeleccionado}
+                onChange={setChargerId}
+                label="Dador de carga"
+                buscar
+                opciones={chargers.map((c) => ({ value: String(c.id), label: c.name }))}
+              />
+            )}
+            <div
+              className="dador-acc"
+              data-abierto={creandoDador || !chargers.length ? '' : undefined}
+              data-solo={!chargers.length ? '' : undefined}
+            >
+              <button
+                type="button"
+                className="btn-secondary btn-mas btn-ok"
+                onClick={agregarDador}
+                disabled={nuevoDador.trim().length < 2}
+                title="Guardar dador de carga"
+                aria-label="Guardar dador de carga"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </button>
+              {chargers.length > 0 && (
+                <button
+                  type="button"
+                  className={creandoDador ? 'btn-secondary btn-mas is-x' : 'btn-secondary btn-mas'}
+                  title={creandoDador ? 'Cancelar' : 'Agregar dador de carga'}
+                  aria-label={
+                    creandoDador
+                      ? 'Cancelar alta de dador de carga'
+                      : 'Agregar dador de carga'
+                  }
+                  onClick={() => (creandoDador ? cerrarDador() : abrirDador())}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="field">
+          <span>Camión</span>
+          <Select
+            value={truckSeleccionado}
+            onChange={setTruckId}
+            label="Camión"
+            buscar
+            opciones={[
+              { value: '', label: 'Sin asignar' },
+              ...camiones.map((t) => ({
+                value: String(t.id),
+                label: `${t.plate}${ocupados.has(t.id) ? ' · con viaje abierto' : ''}`,
+              })),
+            ]}
+          />
+          {camionOcupado && (
+            <p className="hint">
+              {camiones.find((t) => String(t.id) === truckSeleccionado)?.plate} tiene un viaje
+              abierto: al crear este, el anterior queda cancelado.
+            </p>
+          )}
+        </div>
+
+        <div className="field">
+          <span>Destino</span>
+          <DestinationInput
+            value={destino}
+            onChange={setDestino}
+            onPick={(sugerencia) => setElegido(sugerencia)}
+          />
+        </div>
+
+        <div className="field">
+          <span>Salida</span>
+          <DateTimePicker
+            value={salida}
+            onChange={setSalida}
+            min={valorLocalPorDefecto().slice(0, 10) + 'T00:00'}
+            label="Hora de salida"
+            required
+          />
+        </div>
+
+        <button className="btn-primary" type="submit" disabled={enviando || !chargers.length}>
+          {enviando ? 'Creando…' : 'Crear viaje'}
+        </button>
+        <p className="hint">
+          Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda
+          pendiente de revisión.
+        </p>
+      </form>
     </section>
   );
 }

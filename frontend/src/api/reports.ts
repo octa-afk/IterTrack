@@ -35,10 +35,10 @@ export const getSummary = (q: ReportQuery) => get<SummaryRow[]>('summary', q);
 export const getLogs = (q: ReportQuery) => get<LogsReport>('logs', q);
 
 /**
- * Baja el reporte como CSV. No alcanza con un `<a href>`: el pedido necesita el
- * `Authorization` del usuario, así que se pide con `fetch` y se guarda el blob.
+ * El reporte como archivo CSV. No alcanza con un `<a href>`: el pedido necesita
+ * el `Authorization` del usuario, así que se pide con `fetch`.
  */
-export async function downloadReport(kind: ReportKind, query: ReportQuery): Promise<void> {
+export async function fetchReportCsv(kind: ReportKind, query: ReportQuery): Promise<File> {
   const res = await fetch(`/reports/${kind}?${params(query, 'csv')}`, {
     headers: authHeaders(),
   });
@@ -54,12 +54,20 @@ export async function downloadReport(kind: ReportKind, query: ReportQuery): Prom
   }
   const blob = await res.blob();
   const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '');
-  const url = URL.createObjectURL(blob);
+  return new File([blob], match?.[1] ?? `${kind}.csv`, { type: 'text/csv' });
+}
+
+export function saveFile(file: File): void {
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
-  link.download = match?.[1] ?? `${kind}.csv`;
+  link.download = file.name;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function downloadReport(kind: ReportKind, query: ReportQuery): Promise<void> {
+  saveFile(await fetchReportCsv(kind, query));
 }

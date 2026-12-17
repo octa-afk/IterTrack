@@ -29,6 +29,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [organizationId, setOrganizationId] = useState<number | null>(null);
   const [speedLimit, setSpeedLimit] = useState(DEFAULT_SPEED_LIMIT);
   const [ready, setReady] = useState(false);
+  const [fleetError, setFleetError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +40,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         // Un solo pedido para toda la flota (antes: 1 + uno por camión).
         const data = await listLiveTrucks();
         if (cancelled) return;
+        setFleetError(false);
         setTrucks((prev) => {
           const existing = new Map(prev.map((t) => [t.id, t]));
           return data.map((live) =>
@@ -49,6 +51,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         if (error instanceof ApiError && error.status === 401) {
           clearToken();
           navigate('/');
+        } else if (!cancelled) {
+          setFleetError(true);
         }
       }
     }
@@ -135,6 +139,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     speedLimit,
     saveSpeedLimit,
     ready,
+    fleetError,
     visibleTrucks,
     selectedTruck,
     select,

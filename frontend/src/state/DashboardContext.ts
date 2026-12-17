@@ -13,6 +13,8 @@ export interface DashboardState {
   /** Guarda la velocidad máxima y la aplica sin recargar. */
   saveSpeedLimit: (kmh: number) => Promise<void>;
   ready: boolean;
+  /** La última lectura de la flota falló; el poller sigue reintentando. */
+  fleetError: boolean;
   visibleTrucks: TruckState[];
   /** Camión seleccionado; `null` = ninguno y el mapa no dibuja traza. */
   selectedTruck: TruckState | null;

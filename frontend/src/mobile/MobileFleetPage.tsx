@@ -1,10 +1,12 @@
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { STATUS, ago, rumboCardinal } from '../lib/trucks';
+import { STATUS, ago, rumboCardinal, type SortKey } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import type { MobileOutletContext } from './context';
 import { Icon } from './icons';
+import { Segmentos } from './Segmentos';
 import MobileTruckDetail from './MobileTruckDetail';
 import { StateIcon } from '../components/StateIcon';
+import { Select } from '../components/Select';
 
 const FILTROS = [
   { value: 'all', label: 'Todos' },
@@ -12,6 +14,20 @@ const FILTROS = [
   { value: 'idle', label: 'Detenidos' },
   { value: 'stop', label: 'Apagados' },
 ] as const;
+
+const ORDENES: { value: SortKey; label: string }[] = [
+  { value: 'plate', label: 'Patente' },
+  { value: 'speed', label: 'Velocidad' },
+  { value: 'fuel', label: 'Combustible' },
+  { value: 'updated', label: 'Última señal' },
+  { value: 'driver', label: 'Chofer' },
+];
+
+/* Clave y sentido en un solo desplegable. */
+const OPCIONES_ORDEN = ORDENES.flatMap(({ value, label }) => [
+  { value: `${value}:asc`, label: `${label} ↑` },
+  { value: `${value}:desc`, label: `${label} ↓` },
+]);
 
 /*
  * Camiones en móvil. El detalle usa `?truck=<id>` en lugar de una ruta propia
@@ -21,7 +37,8 @@ const FILTROS = [
 export default function MobileFleetPage() {
   const [params] = useSearchParams();
   const truckId = Number(params.get('truck'));
-  const { trucks, visibleTrucks, selectedId, filters, setFilter } = useDashboard();
+  const { trucks, visibleTrucks, selectedId, filters, setFilter, ready, fleetError } =
+    useDashboard();
   const { openDrawer } = useOutletContext<MobileOutletContext>();
   const navigate = useNavigate();
 
@@ -31,10 +48,6 @@ export default function MobileFleetPage() {
 
   const cambiarFiltro = (status: (typeof FILTROS)[number]['value']) => {
     setFilter({ status, view: 'all' });
-  };
-
-  const ordenar = () => {
-    setFilter({ sort: 'plate', dir: filters.dir === 'asc' ? 'desc' : 'asc' });
   };
 
   return (
@@ -49,12 +62,15 @@ export default function MobileFleetPage() {
           <Icon name="menu" />
         </button>
         <h1>Camiones</h1>
-        <span className="m-count">
+        <span className="m-count" role="status">
           {visibleTrucks.length} de {trucks.length}
         </span>
       </header>
 
-      <div className="m-chips" role="group" aria-label="Filtrar por estado">
+      <Segmentos
+        label="Filtrar por estado"
+        activa={filters.view === 'alert' ? 'alert' : filters.status}
+      >
         {FILTROS.map((filtro) => (
           <button
             key={filtro.value}
@@ -66,23 +82,51 @@ export default function MobileFleetPage() {
             {filtro.label}
           </button>
         ))}
-      </div>
-
-      <div className="m-toolbar">
-        <span>Ordenar por</span>
-        <button type="button" onClick={ordenar}>
-          Patente
-          <span
-            style={{ display: 'flex', transform: `rotate(${filters.dir === 'asc' ? 0 : 180}deg)` }}
-          >
-            <Icon name="chevronUp" size={16} />
-          </span>
+        <button
+          className="m-chip"
+          type="button"
+          aria-pressed={filters.view === 'alert'}
+          onClick={() => setFilter({ view: 'alert', status: 'all' })}
+        >
+          Solo alertas
         </button>
+      </Segmentos>
+
+      <div className="m-flota-filtros">
+        <div className="m-searchbar m-searchbar--fija" role="search">
+          <span className="m-searchbar__icon">
+            <Icon name="search" size={20} />
+          </span>
+          <input
+            type="search"
+            aria-label="Buscar patente, chofer o ruta"
+            placeholder="Buscar"
+            value={filters.q}
+            onChange={(event) => setFilter({ q: event.target.value })}
+          />
+        </div>
+        <Select
+          value={`${filters.sort}:${filters.dir}`}
+          onChange={(valor) => {
+            const [sort, dir] = valor.split(':') as [SortKey, 'asc' | 'desc'];
+            setFilter({ sort, dir });
+          }}
+          label="Ordenar por"
+          opciones={OPCIONES_ORDEN}
+        />
       </div>
 
       <div className="m-list">
         {!visibleTrucks.length && (
-          <p className="m-empty">No hay camiones con este estado.</p>
+          <p className="m-empty" role="status">
+            {trucks.length
+              ? 'Ningún camión coincide con los filtros.'
+              : !ready
+                ? 'Cargando la flota…'
+                : fleetError
+                  ? 'No se pudo cargar la flota. Reintentando…'
+                  : 'Todavía no hay camiones en la flota.'}
+          </p>
         )}
         {visibleTrucks.map((truck) => {
           const estado = truck.active

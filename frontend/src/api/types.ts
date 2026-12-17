@@ -267,7 +267,8 @@ export interface LogRow {
   plate: string | null;
   result: 'accepted' | 'rejected';
   reason: string | null;
-  data: string;
+  /** Mensaje crudo del equipo: sólo llega para `platform_admin`. */
+  data?: string;
 }
 
 export interface LogsReport {

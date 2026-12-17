@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Map as LeafletMap } from 'leaflet';
 import { clearToken } from '../api/client';
@@ -6,6 +6,14 @@ import MapView from '../components/MapView';
 import { DashboardProvider } from '../state/DashboardProvider';
 import { MobileDrawer } from './MobileDrawer';
 import type { MobileOutletContext } from './context';
+
+const TITULOS: Record<string, string> = {
+  '/map': 'Panel',
+  '/fleet': 'Camiones',
+  '/viajes': 'Rutas',
+  '/reportes': 'Reportes',
+  '/ajustes': 'Ajustes',
+};
 
 /*
  * Shell de la SPA por debajo del ancho de teléfono.
@@ -22,6 +30,15 @@ export function MobileLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const mapRef = useRef<LeafletMap | null>(null);
   const enPanel = pathname === '/map';
+
+  /* Cada pantalla se anuncia con su nombre (lector de pantalla e historial). */
+  useEffect(() => {
+    const previo = document.title;
+    document.title = `${TITULOS[pathname] ?? 'IterTrack'} · IterTrack`;
+    return () => {
+      document.title = previo;
+    };
+  }, [pathname]);
 
   const handleReady = useCallback((map: LeafletMap) => {
     mapRef.current = map;
@@ -40,11 +57,11 @@ export function MobileLayout() {
   return (
     <DashboardProvider>
       <div className="m-app">
-        <div className={enPanel ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!enPanel}>
+        <div className={enPanel ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!enPanel} inert={drawerOpen}>
           <MapView onReady={handleReady} showZoomControl={false} fitSelection />
         </div>
 
-        <div className="m-content">
+        <div className="m-content" inert={drawerOpen}>
           <Outlet context={outletContext} />
         </div>
 

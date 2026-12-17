@@ -298,3 +298,7 @@
   fill: none;
   stroke: none;
 }
+
+@media (pointer: coarse) {
+  .auth-page .show { min-height: 44px; }
+}

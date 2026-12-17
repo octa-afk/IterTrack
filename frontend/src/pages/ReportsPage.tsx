@@ -1,278 +1,35 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ApiError } from '../api/client';
-import {
-  downloadReport,
-  getDrives,
-  getLogs,
-  getPositions,
-  getStops,
-  getSummary,
-  type ReportKind,
-  type ReportQuery,
-} from '../api/reports';
-import { listTrucks } from '../api/trucks';
-import type { Truck } from '../api/types';
 import { DateTimePicker } from '../components/DateTimePicker';
+import { IconoActualizar, IconoDescargar } from '../components/ReportIcons';
 import { Select } from '../components/Select';
-import { StateIcon } from '../components/StateIcon';
-import {
-  MOTIVOS,
-  PERIODOS,
-  aValorLocal,
-  coordenada,
-  distancia,
-  duracion,
-  fecha,
-  rangoDe,
-  velocidad,
-  type Periodo,
-} from '../lib/reportes';
+import { PERIODOS } from '../lib/reportes';
+import { REPORTES, useReports } from '../state/useReports';
 
 /*
- * Reportes: lo que ya guarda la ingesta, listado y descargable. Un solo
- * componente para los cinco reportes: cada uno sólo aporta sus columnas
- * (`construirTabla`). Nada de polling: es historia, se consulta al cambiar un
- * filtro o al pedir «Actualizar».
+ * Reportes en escritorio: filtros y tabla. El estado y las columnas viven en
+ * `useReports`, compartido con la pantalla móvil.
  */
-const REPORTES: { kind: ReportKind; label: string; ayuda: string }[] = [
-  { kind: 'summary', label: 'Resumen', ayuda: 'Distancia, tiempos y velocidades por camión.' },
-  { kind: 'drives', label: 'Recorridos', ayuda: 'Tramos en movimiento de cada camión.' },
-  { kind: 'stops', label: 'Detenciones', ayuda: 'Lugares donde el camión estuvo detenido.' },
-  { kind: 'positions', label: 'Posiciones', ayuda: 'Cada punto medido, del más nuevo al más viejo.' },
-  { kind: 'logs', label: 'Registros', ayuda: 'Lo que enviaron los equipos, aceptado o rechazado.' },
-];
-
-interface Tabla {
-  cabecera: { label: string; num?: boolean }[];
-  filas: { key: string | number; celdas: ReactNode[] }[];
-  truncada: boolean;
-}
-
-type Datos =
-  | { kind: 'summary'; rows: Awaited<ReturnType<typeof getSummary>> }
-  | { kind: 'drives'; rows: Awaited<ReturnType<typeof getDrives>> }
-  | { kind: 'stops'; rows: Awaited<ReturnType<typeof getStops>> }
-  | { kind: 'positions'; rows: Awaited<ReturnType<typeof getPositions>> }
-  | { kind: 'logs'; rows: Awaited<ReturnType<typeof getLogs>> };
-
-async function pedir(kind: ReportKind, q: ReportQuery): Promise<Datos> {
-  switch (kind) {
-    case 'summary':
-      return { kind, rows: await getSummary(q) };
-    case 'drives':
-      return { kind, rows: await getDrives(q) };
-    case 'stops':
-      return { kind, rows: await getStops(q) };
-    case 'positions':
-      return { kind, rows: await getPositions(q) };
-    case 'logs':
-      return { kind, rows: await getLogs(q) };
-  }
-}
-
-function construirTabla(datos: Datos): Tabla {
-  switch (datos.kind) {
-    case 'summary':
-      return {
-        truncada: false,
-        cabecera: [
-          { label: 'Patente' },
-          { label: 'Distancia', num: true },
-          { label: 'Vel. media', num: true },
-          { label: 'Vel. máxima', num: true },
-          { label: 'En movimiento', num: true },
-          { label: 'Detenido', num: true },
-          { label: 'Recorridos', num: true },
-          { label: 'Detenciones', num: true },
-          { label: 'Puntos', num: true },
-        ],
-        filas: datos.rows.map((r) => ({
-          key: r.truck_id,
-          celdas: [
-            <b key="p">{r.plate}</b>,
-            distancia(r.distance_m),
-            velocidad(r.avg_speed_kmh),
-            velocidad(r.max_speed_kmh),
-            duracion(r.moving_s),
-            duracion(r.stopped_s),
-            r.drives,
-            r.stops,
-            r.points,
-          ],
-        })),
-      };
-    case 'drives':
-      return {
-        truncada: false,
-        cabecera: [
-          { label: 'Patente' },
-          { label: 'Inicio' },
-          { label: 'Fin' },
-          { label: 'Duración', num: true },
-          { label: 'Distancia', num: true },
-          { label: 'Vel. media', num: true },
-          { label: 'Vel. máxima', num: true },
-          { label: 'Desde' },
-          { label: 'Hasta' },
-        ],
-        filas: datos.rows.map((r) => ({
-          key: `${r.truck_id}-${r.start_at}`,
-          celdas: [
-            <b key="p">{r.plate}</b>,
-            fecha(r.start_at),
-            fecha(r.end_at),
-            duracion(r.duration_s),
-            distancia(r.distance_m),
-            velocidad(r.avg_speed_kmh),
-            velocidad(r.max_speed_kmh),
-            coordenada(r.start_lat, r.start_long),
-            coordenada(r.end_lat, r.end_long),
-          ],
-        })),
-      };
-    case 'stops':
-      return {
-        truncada: false,
-        cabecera: [
-          { label: 'Patente' },
-          { label: 'Inicio' },
-          { label: 'Fin' },
-          { label: 'Duración', num: true },
-          { label: 'Ubicación' },
-        ],
-        filas: datos.rows.map((r) => ({
-          key: `${r.truck_id}-${r.start_at}`,
-          celdas: [
-            <b key="p">{r.plate}</b>,
-            fecha(r.start_at),
-            fecha(r.end_at),
-            duracion(r.duration_s),
-            coordenada(r.lat, r.long),
-          ],
-        })),
-      };
-    case 'positions':
-      return {
-        truncada: datos.rows.truncated,
-        cabecera: [
-          { label: 'Fecha' },
-          { label: 'Patente' },
-          { label: 'Ubicación' },
-          { label: 'Velocidad', num: true },
-          { label: 'Rumbo', num: true },
-        ],
-        filas: datos.rows.items.map((r) => ({
-          key: r.id,
-          celdas: [
-            fecha(r.recorded_at),
-            <b key="p">{r.plate}</b>,
-            coordenada(r.lat, r.long),
-            velocidad(r.speed),
-            `${Math.round(r.heading)}°`,
-          ],
-        })),
-      };
-    case 'logs':
-      return {
-        truncada: datos.rows.truncated,
-        cabecera: [
-          { label: 'Fecha' },
-          { label: 'Equipo' },
-          { label: 'Patente' },
-          { label: 'Resultado' },
-          { label: 'Datos' },
-        ],
-        filas: datos.rows.items.map((r, i) => ({
-          key: `${r.at}-${r.device}-${i}`,
-          celdas: [
-            fecha(r.at),
-            r.device,
-            r.plate ?? '—',
-            <span className="estado" key="r">
-              <StateIcon kind={r.result === 'accepted' ? 'ok' : 'alert'} />
-              {r.result === 'accepted' ? 'Aceptado' : (MOTIVOS[r.reason ?? ''] ?? r.reason)}
-            </span>,
-            <code className="rep-data" key="d" title={r.data}>
-              {r.data}
-            </code>,
-          ],
-        })),
-      };
-  }
-}
-
 export default function ReportsPage() {
-  const [kind, setKind] = useState<ReportKind>('summary');
-  const [camiones, setCamiones] = useState<Truck[]>([]);
-  const [truckId, setTruckId] = useState('');
-  const [periodo, setPeriodo] = useState<Periodo>('hoy');
-  const [desde, setDesde] = useState(() => aValorLocal(new Date(Date.now() - 86_400_000)));
-  const [hasta, setHasta] = useState(() => aValorLocal(new Date()));
-  const [recarga, setRecarga] = useState(0);
-  // La respuesta lleva la clave del pedido que la originó: mientras no coincida
-  // con el pedido actual se está cargando, sin tocar estado dentro del efecto.
-  const [respuesta, setRespuesta] = useState<{ clave: string; datos?: Datos; error?: string } | null>(null);
-  const [errorDescarga, setErrorDescarga] = useState('');
-  const [bajando, setBajando] = useState(false);
-
-  useEffect(() => {
-    let cancelado = false;
-    listTrucks()
-      .then((lista) => !cancelado && setCamiones(lista))
-      .catch(() => undefined); // sin la lista queda «Todos los camiones»
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-
-  const consulta = useMemo<ReportQuery | null>(() => {
-    // `recarga` fuerza una consulta nueva con «Hoy», que depende de la hora.
-    void recarga;
-    const rango = rangoDe(periodo, desde, hasta);
-    if (!rango) return null;
-    return {
-      truckId: truckId ? Number(truckId) : undefined,
-      from: rango.from.toISOString(),
-      to: rango.to.toISOString(),
-    };
-  }, [periodo, desde, hasta, truckId, recarga]);
-
-  const clave = consulta ? JSON.stringify([kind, consulta]) : '';
-
-  useEffect(() => {
-    if (!consulta) return; // el aviso sale de `errorRango`, derivado al dibujar
-    let cancelado = false;
-    pedir(kind, consulta)
-      .then((datos) => !cancelado && setRespuesta({ clave, datos }))
-      .catch((fallo: unknown) => {
-        if (cancelado) return;
-        const error = fallo instanceof ApiError ? fallo.message : 'No se pudo cargar el reporte.';
-        setRespuesta({ clave, error });
-      });
-    return () => {
-      cancelado = true;
-    };
-  }, [kind, consulta, clave]);
-
-  const vigente = respuesta?.clave === clave ? respuesta : null;
-  const cargando = Boolean(consulta) && !vigente;
-  const error = vigente?.error ?? errorDescarga;
-  const errorRango = consulta ? '' : 'Elegí la fecha de inicio y la de fin.';
-  const tabla = vigente?.datos ? construirTabla(vigente.datos) : null;
-  const actual = REPORTES.find((r) => r.kind === kind);
-
-  const descargar = async () => {
-    if (!consulta) return;
-    setBajando(true);
-    setErrorDescarga('');
-    try {
-      await downloadReport(kind, consulta);
-    } catch (fallo) {
-      setErrorDescarga(fallo instanceof ApiError ? fallo.message : 'No se pudo descargar el reporte.');
-    } finally {
-      setBajando(false);
-    }
-  };
+  const {
+    kind,
+    setKind,
+    actual,
+    camiones,
+    truckId,
+    setTruckId,
+    periodo,
+    setPeriodo,
+    desde,
+    setDesde,
+    hasta,
+    setHasta,
+    actualizar,
+    tabla,
+    cargando,
+    error,
+    bajando,
+    puedeDescargar,
+    descargar,
+  } = useReports();
 
   return (
     <div className="section-page reports-page">
@@ -305,6 +62,7 @@ export default function ReportsPage() {
               value={truckId}
               onChange={setTruckId}
               label="Camión"
+              buscar
               opciones={[
                 { value: '', label: 'Todos los camiones' },
                 ...camiones.map((t) => ({ value: String(t.id), label: t.plate })),
@@ -342,33 +100,29 @@ export default function ReportsPage() {
             <button
               type="button"
               className="btn-secondary btn-icono"
-              onClick={() => setRecarga((n) => n + 1)}
+              onClick={actualizar}
               title="Actualizar"
               aria-label="Actualizar"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" />
-              </svg>
+              <IconoActualizar />
             </button>
             <button
               type="button"
               className="btn-primary btn-icono"
               onClick={descargar}
-              disabled={bajando || !consulta || !tabla?.filas.length}
+              disabled={!puedeDescargar}
               title={bajando ? 'Descargando…' : 'Descargar CSV'}
               aria-label={bajando ? 'Descargando…' : 'Descargar CSV'}
               aria-busy={bajando}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" />
-              </svg>
+              <IconoDescargar />
             </button>
           </div>
         </div>
 
-        {(errorRango || error) && (
+        {error && (
           <p className="rep-error" role="alert">
-            {errorRango || error}
+            {error}
           </p>
         )}
         {tabla?.truncada && (

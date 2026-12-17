@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
  * Menú de tres puntos (⋮) para las acciones de una fila. El panel se dibuja en
@@ -36,6 +37,8 @@ export function RowMenu({ opciones, etiqueta }: Props) {
     setAbierto(false);
     if (devolverFoco) boton.current?.focus();
   };
+
+  useCerrarConAtras(abierto, () => cerrar());
 
   /* Debajo del botón y alineado a su derecha; si no entra abajo, se abre hacia arriba. */
   useLayoutEffect(() => {

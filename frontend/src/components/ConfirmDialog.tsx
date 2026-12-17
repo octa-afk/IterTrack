@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
  * Ventana de confirmación (`AlertDialog` del design system): bloquea la pantalla
@@ -43,6 +44,10 @@ export function ConfirmDialog({
     cancelar.current?.focus();
     return () => origen.current?.focus();
   }, [abierto]);
+
+  useCerrarConAtras(abierto, () => {
+    if (!ocupado) onCancelar();
+  });
 
   if (!abierto) return null;
 

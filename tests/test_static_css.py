@@ -257,25 +257,28 @@ def test_mobile_design_is_scoped_to_the_mobile_shell():
 
 
 @requires_build
-def test_mobile_glass_va_en_la_capa_flotante_con_respaldo_opaco():
-    """Móvil: se desenfoca lo que flota; el contenido sólo es translúcido.
+def test_mobile_superficies_opacas_y_desenfoque_solo_tras_las_ventanas():
+    """Móvil: nada de cristal; lo que flota es opaco.
 
-    Desenfocar cada tarjeta de una lista cuesta rendimiento y sobre el fondo
-    suave no se nota. Con transparencia reducida todo pasa a opaco.
+    El desenfoque queda detrás de las ventanas (confirmación y contraseña), que
+    piden atención, y se apaga con transparencia reducida o contraste alto.
     """
     text = built_css()
-    for selector in ("m-searchbar", "m-appbar", "m-sheet", "m-drawer", "m-btn-round"):
-        reglas = re.findall(rf"\.{selector}\{{([^}}]*)\}}", text)
-        assert any("backdrop-filter:var(--m-blur)" in r for r in reglas), selector
-    for selector in ("m-card", "m-stat", "m-chart", "m-chip"):
-        reglas = re.findall(rf"\.{selector}\{{([^}}]*)\}}", text)
-        assert not any("backdrop-filter" in r for r in reglas), selector
-    reducido = re.search(
-        r"prefers-reduced-transparency:\s*reduce\)[^{]*\{\s*\.m-app\{([^}]*)\}", text
-    )
-    assert reducido, "falta el respaldo opaco con transparencia reducida"
-    assert re.search(r"--m-glass:\s*var\(--m-glass-solid\)", reducido.group(1))
-    assert re.search(r"--m-blur:\s*none", reducido.group(1))
+    reglas = re.findall(r"([^{}]+)\{([^{}]*)\}", text)
+    desenfocan = [
+        sel
+        for sel, r in reglas
+        if (".m-app" in sel or ".m-" in sel) and re.search(r"backdrop-filter:\s*blur", r)
+    ]
+    assert desenfocan, "falta el desenfoque detrás de las ventanas"
+    for sel in desenfocan:
+        assert "dialogo-fondo" in sel or "::backdrop" in sel, sel
+    assert "--m-glass" not in text
+    assert "--m-blur" not in text
+    for selector in ("m-appbar", "m-searchbar", "m-btn-round--locate"):
+        assert any(
+            selector in sel and "background:var(--m-plano)" in r for sel, r in reglas
+        ), selector
 
 
 @requires_build
