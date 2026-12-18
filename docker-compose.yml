@@ -87,6 +87,10 @@ services:
       RUN_MIGRATIONS: "false"
     ports:
       - "${GATEWAY_PORT:-5027}:${GATEWAY_PORT:-5027}"
+    # Certificado TLS fuera del repo (ver GATEWAY_TLS_* en .env y
+    # docs/DEPLOYMENT.md). Sin GATEWAY_TLS_ENABLED=true este mount no hace nada.
+    volumes:
+      - ${GATEWAY_TLS_CERTS_DIR:-./certs}:/certs:ro
     # La imagen trae un HEALTHCHECK HTTP en :8000 y este contenedor habla TCP.
     healthcheck:
       disable: true

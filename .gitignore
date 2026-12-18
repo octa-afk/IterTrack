@@ -18,6 +18,9 @@ env/
 alembic.ini
 !alembic.ini.example
 
+# Certificado TLS del gateway Teltonika (clave privada, nunca al repo)
+certs/
+
 # Configuración local de herramientas
 .claude/
 .codegraph/

@@ -1,6 +1,7 @@
 """Servidor TCP de Teltonika, con sockets reales contra la base de los tests."""
 
 import asyncio
+import ssl
 import struct
 from datetime import UTC, datetime, timedelta
 
@@ -52,8 +53,10 @@ def _now_ms(offset_s: int = 1) -> int:
     return int((datetime.now(UTC) + timedelta(seconds=offset_s)).timestamp() * 1000)
 
 
-async def _run(limits: GatewayLimits, scenario, session_factory):
-    server = await serve("127.0.0.1", 0, session_factory=session_factory, limits=limits)
+async def _run(limits: GatewayLimits, scenario, session_factory, ssl_context=None):
+    server = await serve(
+        "127.0.0.1", 0, session_factory=session_factory, limits=limits, ssl_context=ssl_context
+    )
     port = server.sockets[0].getsockname()[1]
     try:
         return await scenario(port)
@@ -67,8 +70,8 @@ def run(db_session):
     """Corre un escenario contra un servidor real que usa la base de los tests."""
     factory = sessionmaker(bind=db_session.get_bind())
 
-    def _go(scenario, **limits):
-        return asyncio.run(_run(GatewayLimits(**limits), scenario, factory))
+    def _go(scenario, ssl_context=None, **limits):
+        return asyncio.run(_run(GatewayLimits(**limits), scenario, factory, ssl_context))
 
     return _go
 
@@ -472,4 +475,91 @@ def test_paquete_con_cero_registros_se_confirma_con_ack_cero(db_session, test_tr
         return ack
 
     assert run(scenario) == struct.pack(">I", 0)
+    assert _count(db_session, IngestedPoint) == 0
+
+
+# --- TLS: el IMEI no es secreto, así que el canal cifrado es la defensa real --
+
+
+def _self_signed_cert(tmp_path):
+    """Certificado autofirmado sólo para el test: lo valida el equipo, no un CA público."""
+    from datetime import timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "itertrack-gateway-test")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=1))
+        .not_valid_after(now + timedelta(minutes=10))
+        .sign(key, hashes.SHA256())
+    )
+    cert_path = tmp_path / "gateway-test.pem"
+    key_path = tmp_path / "gateway-test.key"
+    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_path.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return str(cert_path), str(key_path)
+
+
+def _client_tls_context():
+    """Como el equipo real: confía en el certificado que se le cargó a mano, no en una CA pública."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+def test_tls_cifra_el_canal_y_el_flujo_sigue_funcionando(db_session, test_truck, run, tmp_path):
+    from source.gateway.server import build_ssl_context
+
+    cert_path, key_path = _self_signed_cert(tmp_path)
+    server_ctx = build_ssl_context(cert_path, key_path)
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await asyncio.open_connection(
+            "127.0.0.1", port, ssl=_client_tls_context()
+        )
+        writer.write(_greeting())
+        assert await reader.readexactly(1) == IMEI_ACCEPT
+        writer.write(_encode([_record(timestamp_ms=_now_ms())]))
+        ack = await reader.readexactly(4)
+        writer.close()
+        return ack
+
+    assert run(scenario, ssl_context=server_ctx) == struct.pack(">I", 1)
+    assert _count(db_session, IngestedPoint) == 1
+
+
+def test_tls_rechaza_un_cliente_en_texto_plano(db_session, test_truck, run, tmp_path):
+    """Con TLS activado ya no hay puerto mixto: el saludo en claro no completa el handshake."""
+    from source.gateway.server import build_ssl_context
+
+    cert_path, key_path = _self_signed_cert(tmp_path)
+    server_ctx = build_ssl_context(cert_path, key_path)
+    _teltonika_device(db_session, test_truck)
+
+    async def scenario(port):
+        reader, writer = await _connect(port)
+        writer.write(_greeting())
+        closed = await _closed(reader)
+        writer.close()
+        return closed
+
+    assert run(scenario, ssl_context=server_ctx) is True
     assert _count(db_session, IngestedPoint) == 0

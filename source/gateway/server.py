@@ -8,6 +8,7 @@ este módulo: `ingest_points` no hace commit.
 import asyncio
 import json
 import logging
+import ssl
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -280,14 +281,33 @@ def _ingest(device_id: int, packet: AvlPacket) -> Callable[[Session], None]:
     return run
 
 
+def build_ssl_context(cert_file: str, key_file: str) -> ssl.SSLContext:
+    """Contexto TLS del lado servidor: sólo cifra y prueba identidad al equipo.
+
+    No pide ni valida un certificado de cliente (eso seguiría siendo el IMEI):
+    es TLS para que el canal no viaje en texto plano, no autenticación mutua.
+    Un certificado autofirmado alcanza, porque quien lo valida es el equipo
+    Teltonika (con el cert cargado en su Security tab), no un browser.
+    """
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert_file, key_file)
+    return context
+
+
 async def serve(
     host: str,
     port: int,
     *,
     session_factory: Callable[[], Session],
     limits: GatewayLimits | None = None,
+    ssl_context: ssl.SSLContext | None = None,
 ) -> asyncio.Server:
-    """Abre el servidor; el llamador decide cuándo cerrarlo."""
+    """Abre el servidor; el llamador decide cuándo cerrarlo.
+
+    `ssl_context` es opcional y no se arma acá a partir de `settings`: quien
+    llama (normalmente `__main__.py`) decide si hay TLS y con qué certificado,
+    así los tests siguen levantando un servidor en texto plano sin tocar nada.
+    """
     limits = limits or GatewayLimits.from_settings()
     connections = _Connections(limits)
 
@@ -296,4 +316,4 @@ async def serve(
             reader, writer, session_factory=session_factory, limits=limits, connections=connections
         )
 
-    return await asyncio.start_server(on_connect, host, port)
+    return await asyncio.start_server(on_connect, host, port, ssl=ssl_context)

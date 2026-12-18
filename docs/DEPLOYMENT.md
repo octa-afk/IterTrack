@@ -297,8 +297,10 @@ igual. Diseño y decisiones en `odd/tasks/teltonika-gateway.md`.
 1. Desplegar una imagen que incluya la migración `devices.protocol` (la rama
    `feat/teltonika-gateway` o lo que se integre de ella en `main`).
 2. Abrir el puerto TCP en el firewall / grupo de seguridad de la VM
-   (`GATEWAY_PORT`, por defecto `5027`). Si se puede, restringir el origen al
-   rango de IPs del operador de las SIM.
+   (`GATEWAY_PORT`, por defecto `5027`). En general no se puede restringir el
+   origen: el equipo marca desde la red celular del operador con IP
+   dinámica/NAT, no hay rango fijo para permitir (es la norma en este rubro,
+   no un descuido). La defensa es TLS (ver más abajo), no el firewall.
 3. Revisar en el `.env` los límites `GATEWAY_*` (ver `.env.example`).
 
 ```bash
@@ -327,9 +329,55 @@ da el operador.
 - [ ] `GET /alerts` no muestra `tcp_rejected` ni `no_gps_fix` sostenidos.
   `no_gps_fix` al arrancar en interiores es normal: el equipo aún no tiene fix.
 
-Sin cifrado en esta versión y el IMEI no es secreto: los límites del gateway y
-la restricción de origen en el firewall son la defensa. Una SIM con APN privado
-evita exponer el puerto a internet.
+El IMEI no es secreto (está impreso en el equipo), así que sin cifrado
+cualquiera que lo conozca puede inyectar puntos para ese camión desde
+internet. Los límites del gateway (`GATEWAY_MAX_*`) ayudan contra el abuso,
+pero no contra eso. Dos formas de cerrarlo, no excluyentes:
+
+- **APN privada de la operadora de la SIM** (si el proyecto lo justifica): el
+  tráfico del equipo nunca toca internet público. Más cara y con trámite de
+  alta más largo; no hace falta para un piloto con un equipo.
+- **TLS del lado del gateway** (`GATEWAY_TLS_ENABLED`, ver abajo): más simple
+  de activar ahora, soportado por el FMC125 desde firmware 03.27.02.
+
+### TLS en el gateway
+
+1. Generar un certificado autofirmado (lo valida el equipo, no un browser, así
+   que no hace falta un CA público ni Let's Encrypt):
+
+   ```bash
+   mkdir -p certs
+   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+     -keyout certs/gateway.key -out certs/gateway.pem \
+     -subj "/CN=itertrack-gateway"
+   ```
+
+   `certs/` está en `.gitignore`: nunca sube la clave privada al repo.
+
+2. En el `.env` de la VM:
+
+   ```bash
+   GATEWAY_TLS_ENABLED=true
+   GATEWAY_TLS_CERT_FILE=/certs/gateway.pem
+   GATEWAY_TLS_KEY_FILE=/certs/gateway.key
+   ```
+
+   (las rutas son las de *dentro* del contenedor; `docker-compose.yml` monta
+   `./certs` ahí. Si el directorio está en otro lado, fijar
+   `GATEWAY_TLS_CERTS_DIR` antes de levantar el servicio.)
+
+3. Reiniciar el gateway (`docker compose --profile gateway up -d gateway`) y
+   confirmar en el log: `"Gateway Teltonika escuchando en ... (TLS activado)"`.
+
+4. En el Teltonika Configurator: *System → Security* → cargar `gateway.pem`
+   como certificado del servidor; *System → GPRS* → *TLS Encryption* en
+   `TLS/DTLS` (parámetro 2020), mismo dominio/puerto que ya tenía configurado.
+
+**No hay puerto mixto:** una vez activado, un equipo que todavía hable en
+texto plano no puede conectarse (falla el handshake). Cambiar el flag del
+servidor y la configuración del equipo al mismo tiempo. Con un solo equipo de
+prueba esto no es un problema; con una flota real conviene coordinar la
+ventana de corte con quien tiene acceso físico a cada unidad.
 
 **Simular sin hardware:**
 `env/bin/python scripts/simulate_trucks.py --transport teltonika --gateway-host <host> --force`.

@@ -64,6 +64,15 @@ class Settings(BaseSettings):
     gateway_idle_timeout_s: float = 300.0
     gateway_max_connections: int = 500
     gateway_max_connections_per_ip: int = 20
+
+    # TLS del gateway: el IMEI no es secreto, así que sin cifrado cualquiera que
+    # lo conozca puede inyectar puntos para ese camión. El FMC125 soporta
+    # TLS/DTLS desde firmware 03.27.02 (parámetro 2020 del configurador). Un
+    # certificado autofirmado alcanza: sólo lo valida el equipo, no un browser.
+    # Al activarlo, TODOS los equipos deben hablar TLS (no hay puerto mixto).
+    gateway_tls_enabled: bool = False
+    gateway_tls_cert_file: str = ""
+    gateway_tls_key_file: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("database_url")
