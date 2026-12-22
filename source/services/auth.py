@@ -1,8 +1,9 @@
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
@@ -38,9 +39,17 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
+@lru_cache(maxsize=1)
+def _dummy_hash() -> str:
+    return hash_password("usuario-inexistente")
+
+
 def authenticate_user(db: Session, username: str, password: str):
     user = db.query(models.User).filter(models.User.username == username).first()
-    if not user or not verify_password(password, user.hashed_password):
+    # Con un usuario inexistente también se gasta bcrypt: si respondiera antes, el
+    # tiempo de respuesta diría qué usuarios existen.
+    valid = verify_password(password, user.hashed_password if user else _dummy_hash())
+    if not user or not valid:
         return None
     return user
 
@@ -65,7 +74,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
             raise credentials_exception
         # Un token anterior a `token_version` no trae `ver` y vale como versión 0.
         token_version = payload.get("ver", 0)
-    except JWTError:
+    except jwt.PyJWTError:
         raise credentials_exception from None
     user = db.query(models.User).filter(models.User.username == username).first()
     if user is None or token_version != user.token_version:
@@ -115,11 +124,8 @@ def register(user: schemas.UserCreate, request: Request, db: Session = Depends(g
         raise _too_many_attempts(retry_after)
     limiter.record(ip_key)
 
-    if db.query(models.User).filter(models.User.username == user.username).first():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El usuario ya existe")
-    if db.query(models.User).filter(models.User.email == user.email).first():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El email ya está registrado")
-
+    # El código se valida primero: sin uno válido no se revela qué usuarios o
+    # emails ya existen.
     if not user.invitation_code:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -135,6 +141,11 @@ def register(user: schemas.UserCreate, request: Request, db: Session = Depends(g
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Código de invitación inválido"
         )
+
+    if db.query(models.User).filter(models.User.username == user.username).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El usuario ya existe")
+    if db.query(models.User).filter(models.User.email == user.email).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El email ya está registrado")
 
     db_user = models.User(
         username=user.username,
@@ -223,12 +234,25 @@ def update_users_me(
     return current_user
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+def _renew_session(db: Session, user: models.User) -> dict[str, str]:
+    """Invalida todos los tokens del usuario y emite uno nuevo."""
+    user.token_version += 1
+    db.commit()
+    token = create_access_token(data={"sub": user.username, "ver": user.token_version})
+    return {"access_token": token, "token_type": "bearer"}
+
+
+@router.post("/me/password", response_model=schemas.Token)
 def change_password(
     payload: schemas.PasswordChange,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    """Cambia la contraseña y cierra las demás sesiones.
+
+    Quien la cambia suele sospechar que alguien más la tiene: los tokens ya
+    emitidos dejan de servir y la respuesta trae uno nuevo para este dispositivo.
+    """
     forbid_demo_account(current_user)
     # Mismo tope que el login: con un token robado no se puede adivinar la clave.
     key = f"password:{current_user.id}"
@@ -245,7 +269,7 @@ def change_password(
         )
     limiter.clear(key)
     current_user.hashed_password = hash_password(payload.new_password)
-    db.commit()
+    return _renew_session(db, current_user)
 
 
 @router.post("/me/sessions/revoke", response_model=schemas.Token)
@@ -266,9 +290,4 @@ def revoke_sessions(
     if retry_after:
         raise _too_many_attempts(retry_after)
     limiter.record(key)
-    current_user.token_version += 1
-    db.commit()
-    token = create_access_token(
-        data={"sub": current_user.username, "ver": current_user.token_version}
-    )
-    return {"access_token": token, "token_type": "bearer"}
+    return _renew_session(db, current_user)

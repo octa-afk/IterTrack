@@ -2,9 +2,9 @@
 
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
-from jose import jwt
 
 from source.database.config import settings
 from source.database.database import get_db
@@ -116,12 +116,14 @@ def test_tiene_tope_por_hora(api):
     assert "Retry-After" in response.headers
 
 
-def test_cambiar_la_contrasena_no_invalida_los_tokens(api):
-    token = _login(api)
+def test_cambiar_la_contrasena_cierra_las_demas_sesiones(api):
+    este, otro = _login(api), _login(api)
     response = api.post(
         "/auth/me/password",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={"Authorization": f"Bearer {este}"},
         json={"current_password": PASSWORD, "new_password": "OtraClave98765"},
     )
-    assert response.status_code == 204
-    assert _me(api, token).status_code == 200
+    assert response.status_code == 200
+    assert _me(api, este).status_code == 401
+    assert _me(api, otro).status_code == 401
+    assert _me(api, response.json()["access_token"]).status_code == 200

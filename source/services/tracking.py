@@ -2,7 +2,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from source import models, schemas
@@ -18,6 +18,7 @@ from source.services.auth import (
     require_org_admin,
     require_platform_admin,
 )
+from source.services.trip_progress import OPEN_TRIP_STATUSES
 
 router = APIRouter(prefix="/trucks", tags=["trucks"])
 
@@ -33,6 +34,17 @@ MEASUREMENT_ORDER = (models.TrackingPoint.recorded_at.desc(), models.TrackingPoi
 # por defecto, para un punto sin organización a mano.
 STALE_AFTER = timedelta(minutes=DEFAULT_STALE_AFTER_MIN)
 IDLE_BELOW_KMH = DEFAULT_IDLE_BELOW_KMH
+
+
+def since_transfer() -> ColumnElement[bool]:
+    """Puntos medidos desde que el camión es de su organización actual.
+
+    La consulta tiene que incluir `Truck`: sin este filtro, reasignar un camión
+    le entregaría a la empresa nueva el historial de la anterior.
+    """
+    since = models.Truck.organization_since
+    return or_(since.is_(None), models.TrackingPoint.recorded_at >= since)
+
 
 def _persist_truck(
     db: Session,
@@ -143,7 +155,22 @@ def reassign_truck_organization(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organización destino no encontrada",
         )
-    truck.organization_id = payload.organization_id
+    if truck.organization_id == org.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El camión ya pertenece a esa organización",
+        )
+    now = datetime.now(UTC)
+    # Los viajes abiertos son de la empresa anterior: si siguieran atados al
+    # camión, le mostrarían por dónde anda ahora que es de otra.
+    for trip in db.query(models.Trip).filter(
+        models.Trip.truck_id == truck.id,
+        models.Trip.organization_id != org.id,
+        models.Trip.status.in_(OPEN_TRIP_STATUSES),
+    ):
+        trip.status = "cancelled"
+    truck.organization_id = org.id
+    truck.organization_since = now
     # Devices assigned to the truck move with it. Without this the previous
     # tenant still owns (and can revoke) a device that now serves another
     # organization, while the new tenant cannot manage it at all.
@@ -157,7 +184,8 @@ def reassign_truck_organization(
         .all()
     )
     for device in assigned_devices:
-        device.organization_id = payload.organization_id
+        device.organization_id = org.id
+        device.organization_since = now
     db.commit()
     db.refresh(truck)
     return {
@@ -175,7 +203,7 @@ def get_latest_truck_location(truck_id: int, db: Session=Depends(get_db), curren
                  status_code=status.HTTP_404_NOT_FOUND,
                  detail="camión no encontrado"
             )
-    latest_point = (db.query(models.TrackingPoint).filter(models.TrackingPoint.truck_id==truck_id).order_by(*MEASUREMENT_ORDER).first()
+    latest_point = (db.query(models.TrackingPoint).join(models.Truck).filter(models.TrackingPoint.truck_id==truck_id, since_transfer()).order_by(*MEASUREMENT_ORDER).first()
     )
 
     if not latest_point:
@@ -197,7 +225,8 @@ def get_history_truck(truck_id: int, limit: int = Query(100, ge=1, le=1000), db:
          )
     locations = (
          db.query(models.TrackingPoint)
-         .filter(models.TrackingPoint.truck_id==truck_id)
+         .join(models.Truck)
+         .filter(models.TrackingPoint.truck_id==truck_id, since_transfer())
          .order_by(*MEASUREMENT_ORDER)
          .limit(limit)
          .all()
@@ -214,9 +243,10 @@ def delete_truck_iter(truck_id: int, db: Session = Depends(get_db), current_user
             status_code=status.HTTP_404_NOT_FOUND,
             detail="camión no encontrado"
         )
-    db.query(models.TrackingPoint).filter(
-        models.TrackingPoint.truck_id == truck_id
-    ).delete()
+    points = db.query(models.TrackingPoint).filter(models.TrackingPoint.truck_id == truck_id)
+    if truck.organization_since is not None:
+        points = points.filter(models.TrackingPoint.recorded_at >= truck.organization_since)
+    points.delete()
     db.commit()
     return None
 
@@ -262,7 +292,7 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
     point = models.TrackingPoint
     latest_id = (
         select(point.id)
-        .where(point.truck_id == models.Truck.id)
+        .where(point.truck_id == models.Truck.id, since_transfer())
         .order_by(*MEASUREMENT_ORDER)
         .limit(1)
         .correlate(models.Truck)
