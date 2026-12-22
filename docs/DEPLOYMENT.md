@@ -119,7 +119,8 @@ scp docker-compose.yml Caddyfile deploy/.env.example <usuario>@<IP_VM>:~/itertra
 cd ~/itertrack
 mv .env.example .env
 # completar DOMAIN, POSTGRES_PASSWORD, SECRET_KEY,
-# PLATFORM_ADMIN_PASSWORD, DEMO_*_PASSWORD
+# PLATFORM_ADMIN_PASSWORD, DEMO_ADMIN_PASSWORD y ADMIN_API_PASSWORD (iguales),
+# y la contraseña de Postgres dentro de DATABASE_URL
 
 # La ruta por calles hasta la próxima parada: sin esto el mapa cae al
 # respaldo (recta punteada). La instancia pública de OSRM es solo para la demo:
