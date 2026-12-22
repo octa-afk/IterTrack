@@ -92,7 +92,8 @@ class TripCreate(BaseModel):
     # creación falla: cancelar el viaje de otro sin avisar sería una sorpresa.
     replace_open_trip: bool = False
     driver_name: str | None = Field(default=None, max_length=120)
-    notes: str | None = None
+    # Con tope: Caddy rechaza cuerpos de más de 256 KB.
+    notes: str | None = Field(default=None, max_length=2000)
     stops: list[StopCreate] = Field(..., min_length=1, max_length=200)
 
     @field_validator("departure_at")

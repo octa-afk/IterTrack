@@ -3,5 +3,11 @@
 # internal certificate, which browsers warn about.
 {$DOMAIN:localhost} {
 	encode zstd gzip
+	# FastAPI lee el cuerpo entero antes de validar el token: sin este tope, un
+	# pedido anónimo de decenas de MB agota la memoria de la VM. El pedido legítimo
+	# más grande (un viaje de 200 paradas) ronda los 183 KB.
+	request_body {
+		max_size 256KB
+	}
 	reverse_proxy web:8000
 }
