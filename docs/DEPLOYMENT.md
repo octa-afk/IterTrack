@@ -281,6 +281,19 @@ ssh -L 5433:localhost:5432 -i <clave_ssh> <usuario>@<IP_VM>
 
 > Nunca corras migraciones desde tu máquina contra la base de la VM. Migra solo el contenedor `web`.
 
+### Límite del cuerpo de los pedidos
+
+`Caddyfile` rechaza con `413` los cuerpos de más de 256 KB. FastAPI los lee enteros antes de validar el token, así que sin ese tope un pedido sin cuenta puede agotar la memoria de la VM. Para aplicarlo en una VM ya desplegada hay que copiar el `Caddyfile` y reiniciar Caddy:
+
+```bash
+scp Caddyfile <usuario>@<IP_VM>:~/itertrack/   # desde tu máquina
+docker compose restart caddy                    # en la VM
+
+# Verificación: tiene que responder 413
+head -c 1000000 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Content-Type: application/json' --data-binary @- https://TU_DOMINIO/devices/ingest
+```
+
 ### Límite de intentos
 
 El login se limita por IP + usuario y por IP (`LOGIN_MAX_FAILURES_PER_USER`: 5 fallos por minuto, `LOGIN_MAX_FAILURES_PER_IP`: 20) y el registro por IP (`REGISTER_MAX_PER_HOUR`: 10). Los contadores viven en memoria y se pierden al reiniciar. Con más de un worker o réplica cada proceso contaría por separado, así que escalar exige moverlos a un almacén compartido. El servicio `web` no debe publicar puertos: uvicorn confía en `X-Forwarded-For`, y sólo Caddy puede alcanzarlo.
