@@ -1,0 +1,80 @@
+# ============================================================================
+# EN ESPERA: no mergear a develop ni a main hasta que el responsable lo indique.
+# Se activa cuando la demo/producción tenga la máquina adecuada.
+# ============================================================================
+#
+# Mapas propios: servidor de rutas por calles (OSRM) y geocodificador /
+# sugerencias de direcciones (Photon). Archivo APARTE de docker-compose.yml:
+# la demo de 1 GB de RAM no lo levanta y sigue con los servicios públicos.
+#
+# Datos: viven fuera del repo, en MAPS_DATA_DIR, y se preparan antes con
+# scripts/mapas/*.sh (ver docs/MAPAS-PROPIOS.md). Los puertos se publican solo
+# en 127.0.0.1; dentro de una red de compose el backend los ve como
+# `http://osrm:5000` y `http://photon:2322`.
+#
+# Solo mapas (pruebas locales):
+#   docker compose -f docker-compose.mapas.yml up -d
+# Junto con la aplicación (producción):
+#   docker compose -f docker-compose.yml -f docker-compose.mapas.yml up -d
+#
+# Variables: MAPS_DATA_DIR (obligatoria), MAPS_REGION (argentina|cordoba),
+# OSRM_PORT, PHOTON_PORT, OSRM_THREADS, PHOTON_HEAP, OSRM_MEM_LIMIT, PHOTON_MEM_LIMIT,
+# MAPS_UID / MAPS_GID (dueño de los datos, por defecto 1000).
+#
+# Datos © colaboradores de OpenStreetMap, licencia ODbL.
+
+name: itertrack-mapas
+
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    # --mmap: el sistema operativo carga bajo demanda y comparte la caché de
+    # páginas; la RAM "usada" es lo que se consulta de verdad.
+    command: >
+      osrm-routed --algorithm mld --mmap --threads ${OSRM_THREADS:-4}
+      --max-viaroute-size 100 /data/mapa.osrm
+    user: "${MAPS_UID:-1000}:${MAPS_GID:-1000}"
+    volumes:
+      - ${MAPS_DATA_DIR:?definí MAPS_DATA_DIR}/osrm/${MAPS_REGION:-argentina}:/data:ro
+    ports:
+      - "127.0.0.1:${OSRM_PORT:-5001}:5000"
+    healthcheck:
+      # La imagen no trae curl: se pide una ruta mínima por /dev/tcp.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/5000;
+          printf 'GET /route/v1/driving/-64.1888,-31.4201;-64.1810,-31.4130 HTTP/1.0\r\n\r\n' >&3;
+          grep -q '"Ok"' <&3
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    mem_limit: ${OSRM_MEM_LIMIT:-4g}
+    restart: unless-stopped
+
+  photon:
+    build:
+      context: docker/mapas
+      dockerfile: photon.Dockerfile
+    image: itertrack-photon:1.3.0
+    command: >
+      serve -data-dir /data -listen-ip 0.0.0.0 -listen-port 2322
+      -default-language es -max-results 10
+    user: "${MAPS_UID:-1000}:${MAPS_GID:-1000}"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx${PHOTON_HEAP:-2g}"
+    volumes:
+      - ${MAPS_DATA_DIR:?definí MAPS_DATA_DIR}/photon/${MAPS_REGION:-argentina}:/data
+    ports:
+      - "127.0.0.1:${PHOTON_PORT:-2322}:2322"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:2322/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    mem_limit: ${PHOTON_MEM_LIMIT:-4g}
+    restart: unless-stopped

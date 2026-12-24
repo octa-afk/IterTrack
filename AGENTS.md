@@ -38,6 +38,7 @@ Este documento define el contexto, las reglas arquitectónicas, los estándares 
 * `main`: Rama de producción / código estable.
 * `develop`: Rama activa de desarrollo e integración (backend HTTP, base de datos, esquemas y frontend).
 * `IterTrack-Hardware`: Rama dedicada exclusivamente al firmware ESP32 y código PlatformIO (`Iter-Hard/`).
+* `hold/*`: ramas **en espera**. Ningún agente las mergea, las rebasa sobre `develop`/`main` ni abre un PR de ellas sin una orden explícita del responsable. Hoy: `hold/mapas-propios` (OSRM y Photon propios, ver 4.10 y `docs/MAPAS-PROPIOS.md`).
 
 ### Mensajes de commit
 
@@ -140,6 +141,7 @@ El backend en `source/` sigue una separación estricta de responsabilidades:
    * `PATCH /depots/{depot_id}` (solo `org_admin`, `404` sobre uno ajeno) cambia `name`, `lat`/`lng` (siempre juntas) y `radius_m` con las mismas validaciones que el alta; campos extra o `null` responden `422` y un nombre repetido `400`. No hay borrado. En `/ajustes` la tarjeta «Depósito» (`DepotSection`) ofrece crearlo sólo si no hay ninguno —con uno solo los viajes lo asignan automáticamente— y si no, editarlo. La ubicación se completa con una sugerencia de `/destinations/suggest` o pegando `lat, lng`.
    * Lecturas con `get_current_user` y scoping por organización; escrituras con `require_org_admin`. Así `member` puede ver viajes pero no crearlos, y la sección Rutas le oculta el formulario.
    * La instancia pública de Nominatim no sirve en producción: 1 request/segundo y 4 por minuto para scripts periódicos. El análisis y las alternativas están en `odd/tasks/destinations.md`.
+   * **Mapas propios (en espera, rama `hold/mapas-propios`):** `docker-compose.mapas.yml` (aparte de `docker-compose.yml`) levanta OSRM y Photon sobre datos de OpenStreetMap preparados por `scripts/mapas/*.sh` fuera del repo (`MAPS_DATA_DIR`), sólo en `127.0.0.1`. No corre en la demo de 1 GB de RAM, que sigue con los servicios públicos. Se activa apuntando `ROUTING_PROVIDER=osrm` + `ROUTING_URL` y `GEOCODER_PROVIDER=photon` + `PHOTON_URL`; requisitos medidos y runbook en `docs/MAPAS-PROPIOS.md`. El índice del geocodificador no se filtra por tipo (conserva POI y direcciones con altura); sólo OSRM se prefiltra a la red vial.
    * **Ruta por calles (`source/services/routing.py`):** `GET /trips/{id}/route` devuelve la geometría, la distancia y la duración del tramo hasta **la próxima parada** del viaje: arranca en la última posición medida del camión (o en el depósito si no reportó) y apunta a la primera parada `pending` con coordenada, en orden de `seq`. Una parada ya alcanzada (`arrived`) no se vuelve a pedir: el camión está en su radio y lo que sigue es la siguiente. El viaje es secuencial: no se dibuja el atajo a una parada posterior ni se puede entregar una parada antes que la anterior (`trip_progress._next_pending_stop`). La respuesta incluye `stop_id` y `stop_seq` para que el mapa sepa a qué parada apunta. El proveedor vive detrás de `Router` y se inyecta con `Depends(get_router)`; `ROUTING_PROVIDER` acepta `none` (default, el mapa dibuja una recta punteada) y `osrm` (`ROUTING_URL`, instancia propia en producción: la pública es solo para la demo). Sin origen o sin paradas ubicadas responde `409`; proveedor sin configurar `503`; proveedor caído o sin ruta `502`. El mapa recibe `[lat, lng]` ya ordenados y nunca reinterpreta el formato de OSRM. La ruta se pide al cambiar la selección, cuando cambia el estado de alguna parada y cuando el camión se aleja más de 120 m de la geometría guardada; en cada latido el trazo se recorta en la posición actual del camión.
    * **Reset del viaje:** `POST /trips/{id}/reset` (solo `org_admin`) deja el viaje `planned` y todas sus paradas `pending`, sin fechas de llegada ni salida. Lo usa el simulador al arrancar, para que una corrida nueva no herede las entregas de la anterior.
    * **Progreso automático (`source/services/trip_progress.py`):** cada punto aceptado por la ingesta mueve el viaje abierto del camión, **siempre en orden**: sólo se evalúa la primera parada `pending`/`arrived` (`_next_pending_stop`), así pasar cerca de la 3 antes de llegar a la 1 no marca nada. Entrar al radio del depósito (`depots.radius_m`) lo pasa a `in_progress`; entrar a 120 m de esa parada la marca `arrived` y salir la marca `delivered`; cuando todas están `delivered` el viaje queda `done`. Una parada sin coordenada se saltea y mantiene el viaje abierto. La transacción es del llamador: el módulo no hace commit.
@@ -243,6 +245,12 @@ Cuando modifiques o crees modelos en `source/models/`:
   env/bin/python -m scripts.seed_demo --reset
   ```
   Se invocan como módulo (`-m`) porque `source` no está en `sys.path` al ejecutar el archivo suelto.
+* **Mapas propios (rama `hold/mapas-propios`, ver `docs/MAPAS-PROPIOS.md`):**
+  ```bash
+  scripts/mapas/descargar.sh && scripts/mapas/preparar-osrm.sh && scripts/mapas/preparar-photon.sh
+  docker compose -f docker-compose.mapas.yml up -d   # MAPS_DATA_DIR, MAPS_REGION=argentina|cordoba
+  scripts/mapas/probar.sh                             # consultas de humo
+  ```
 * **Levantar el stack completo (requiere Docker):**
   ```bash
   docker compose up -d
