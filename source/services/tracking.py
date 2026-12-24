@@ -63,6 +63,23 @@ def _sync_truck_id_sequence(db: Session) -> None:
     )
 
 
+# Clave fija del bloqueo consultivo que serializa las altas de camiones.
+# Cualquier entero sirve, siempre que ningún otro código use el mismo.
+TRUCK_CREATION_LOCK = 7_240_001
+
+
+def _lock_truck_creation(db: Session) -> None:
+    """Serializa las altas de camiones entre transacciones concurrentes.
+
+    Sin este bloqueo, dos altas simultáneas leen el mismo MAX(id) y eligen el
+    mismo id, o ven la patente libre a la vez y ambas insertan. El lock se toma
+    dentro de la transacción y PostgreSQL lo libera solo al terminarla.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": TRUCK_CREATION_LOCK})
+
+
 def _persist_truck(
     db: Session,
     truck: schemas.TruckCreate,
@@ -75,6 +92,7 @@ def _persist_truck(
     created truck has no position until its device reports one. Sin `id`, lo
     asigna la base.
     """
+    _lock_truck_creation(db)
     if truck.id is not None and db.query(models.Truck).filter(models.Truck.id == truck.id).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El camión ya existe")
     if db.query(models.Truck).filter(models.Truck.plate == truck.plate).first():
