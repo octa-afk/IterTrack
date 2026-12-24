@@ -13,8 +13,8 @@ function devDemoConfig(): Plugin {
           JSON.stringify({
             demo: {
               enabled: true,
-              username: 'demo-admin',
-              password: 'demo-admin-2026',
+              username: 'demo',
+              password: 'demo-member-2026',
             },
           }),
         )

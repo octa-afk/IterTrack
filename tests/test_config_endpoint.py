@@ -49,11 +49,11 @@ def test_config_never_exposes_the_demo_admin_credentials(client, monkeypatch):
             demo_username="demo",
             demo_password="demo-member-2026",
             demo_admin_username="demo-admin",
-            demo_admin_password="demo-admin-2026",
+            demo_admin_password="clave-admin-de-test-1",
         ),
     )
 
     body = client.get("/config").text
 
     assert "demo-admin" not in body
-    assert "demo-admin-2026" not in body
+    assert "clave-admin-de-test-1" not in body
