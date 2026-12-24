@@ -22,6 +22,8 @@ from typing import Any, Literal, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import or_
+from sqlalchemy.orm import Query as Query_
 from sqlalchemy.orm import Session
 
 from source import models
@@ -38,7 +40,7 @@ from source.schemas.report import (
     SummaryRow,
 )
 from source.services.auth import get_current_user
-from source.services.tracking import IDLE_BELOW_KMH, STALE_AFTER
+from source.services.tracking import IDLE_BELOW_KMH, STALE_AFTER, since_transfer
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -97,6 +99,14 @@ def _scoped_trucks(db: Session, user: models.User, truck_id: int | None) -> list
     if truck_id is not None and not trucks:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="camión no encontrado")
     return trucks
+
+
+def _visible_points(db: Session, user: models.User) -> Query_[models.TrackingPoint]:
+    """Una organización no ve lo que un camión hizo antes de ser suyo."""
+    query = db.query(models.TrackingPoint)
+    if user.role != ROLE_PLATFORM_ADMIN:
+        query = query.join(models.Truck).filter(since_transfer())
+    return query
 
 
 # --- CSV --------------------------------------------------------------------
@@ -237,7 +247,7 @@ def positions_report(
     plates = {t.id: t.plate for t in trucks}
     cap = CSV_MAX_ROWS if format == "csv" else MAX_ROWS
     rows = (
-        db.query(models.TrackingPoint)
+        _visible_points(db, current_user)
         .filter(
             models.TrackingPoint.truck_id.in_(plates),
             models.TrackingPoint.recorded_at >= period.start,
@@ -376,10 +386,10 @@ def _segments(
 
 
 def _load_points(
-    db: Session, trucks: list[models.Truck], period: Period
+    db: Session, user: models.User, trucks: list[models.Truck], period: Period
 ) -> dict[int, list[_Point]]:
     rows = (
-        db.query(models.TrackingPoint)
+        _visible_points(db, user)
         .filter(
             models.TrackingPoint.truck_id.in_([t.id for t in trucks]),
             models.TrackingPoint.recorded_at >= period.start,
@@ -494,7 +504,7 @@ def drives_report(
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
-    points = _load_points(db, trucks, period)
+    points = _load_points(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
     rows = [
         _drive_row(truck, run)
@@ -514,7 +524,7 @@ def stops_report(
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
-    points = _load_points(db, trucks, period)
+    points = _load_points(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
     rows = [
         StopRow(
@@ -542,7 +552,7 @@ def summary_report(
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
-    points = _load_points(db, trucks, period)
+    points = _load_points(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
     rows: list[SummaryRow] = []
     for truck in trucks:
@@ -618,6 +628,13 @@ def _log_rows(
     if user.role != ROLE_PLATFORM_ADMIN:
         accepted_q = accepted_q.filter(models.Device.organization_id == user.organization_id)
         rejected_q = rejected_q.filter(models.Device.organization_id == user.organization_id)
+        since = models.Device.organization_since
+        accepted_q = accepted_q.filter(
+            or_(since.is_(None), models.IngestedPoint.recorded_at >= since)
+        )
+        rejected_q = rejected_q.filter(
+            or_(since.is_(None), models.RejectedIngestPoint.rejected_at >= since)
+        )
     if truck_id is not None:
         accepted_q = accepted_q.filter(models.IngestedPoint.truck_id == truck_id)
         rejected_q = rejected_q.filter(models.DeviceAssignment.truck_id == truck_id)

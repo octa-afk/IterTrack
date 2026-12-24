@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { changePassword, me, updateMe } from '../api/auth';
-import { ApiError, clearToken } from '../api/client';
+import { ApiError, clearToken, setToken } from '../api/client';
 import type { UserResponse } from '../api/types';
 import { Toast } from './Toast';
 import { useCerrarConAtras } from '../lib/useCerrarConAtras';
@@ -112,9 +112,10 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
     }
     setEnviando(true);
     try {
-      await changePassword(actual, nueva);
+      const token = await changePassword(actual, nueva);
+      setToken(token.access_token);
       ventana.current?.close();
-      setAviso('Contraseña actualizada.');
+      setAviso('Contraseña actualizada. Cerramos tus otras sesiones.');
     } catch (fallo) {
       if (fallo instanceof ApiError && fallo.status === 401) {
         clearToken();

@@ -32,9 +32,12 @@ export function updateMe(changes: { full_name?: string; email?: string }): Promi
   });
 }
 
-/** POST /auth/me/password — 204; una contraseña actual errada responde 400. */
-export function changePassword(current_password: string, new_password: string): Promise<void> {
-  return apiRequest<void>('/auth/me/password', {
+/**
+ * POST /auth/me/password — cierra las demás sesiones y devuelve un token nuevo
+ * para esta; una contraseña actual errada responde 400.
+ */
+export function changePassword(current_password: string, new_password: string): Promise<Token> {
+  return apiRequest<Token>('/auth/me/password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ current_password, new_password }),

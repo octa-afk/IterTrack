@@ -202,4 +202,4 @@ def test_la_migracion_es_la_unica_cabeza():
     cfg = Config()
     cfg.set_main_option("script_location", str(ROOT / "alembic"))
 
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["c5d9e2f7a3b1"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["d8f1b3a6c2e4"]

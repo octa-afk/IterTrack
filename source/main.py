@@ -13,6 +13,7 @@ from source.services.destinations import router as chargers_router
 from source.services.devices import router as devices_router
 from source.services.organizations import router as organizations_router
 from source.services.reports import router as reports_router
+from source.services.security_headers import SecurityHeadersMiddleware
 from source.services.tracking import org_router
 from source.services.tracking import router as tracking_router
 
@@ -43,6 +44,7 @@ def docs_urls(enabled: bool) -> DocsUrls:
 
 
 app = FastAPI(**docs_urls(settings.enable_docs))
+app.add_middleware(SecurityHeadersMiddleware)
 app.include_router(tracking_router)
 app.include_router(org_router)
 app.include_router(auth_router)
