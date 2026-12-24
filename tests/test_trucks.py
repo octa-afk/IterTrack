@@ -1,9 +1,29 @@
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
+from source import schemas
 from source.database.database import get_db
 from source.main import app
+from source.services import tracking
 from source.services.auth import get_current_user
+
+
+class SesionFalsa:
+    """Sesión mínima con un dialecto dado; anota el SQL que se le pide ejecutar."""
+
+    def __init__(self, dialecto: str) -> None:
+        self.dialecto = dialecto
+        self.ejecutado: list[tuple[str, dict[str, object] | None]] = []
+
+    def get_bind(self) -> SimpleNamespace:
+        return SimpleNamespace(dialect=SimpleNamespace(name=self.dialecto))
+
+    def execute(self, sentencia: object, parametros: dict[str, object] | None = None) -> None:
+        self.ejecutado.append((str(sentencia), parametros))
 
 
 @pytest.fixture()
@@ -87,3 +107,84 @@ def test_duplicate_plate_without_id_returns_400(admin_client):
 
 def test_plate_is_required(admin_client):
     assert admin_client.post("/trucks", json={"id": 7}).status_code == 422
+
+
+def test_bloqueo_de_altas_pide_advisory_lock_en_postgresql():
+    sesion = SesionFalsa("postgresql")
+
+    tracking._lock_truck_creation(cast(Session, sesion))
+
+    assert sesion.ejecutado == [
+        ("SELECT pg_advisory_xact_lock(:key)", {"key": tracking.TRUCK_CREATION_LOCK})
+    ]
+
+
+def test_bloqueo_de_altas_no_ejecuta_nada_en_sqlite(db_session, monkeypatch):
+    ejecutado: list[tuple[object, ...]] = []
+    monkeypatch.setattr(db_session, "execute", lambda *args, **kwargs: ejecutado.append(args))
+
+    tracking._lock_truck_creation(db_session)
+
+    assert ejecutado == []
+
+
+def test_alta_toma_el_bloqueo_antes_de_consultar_la_patente_y_el_setval(
+    db_session, test_org, monkeypatch
+):
+    orden: list[str] = []
+    bloqueo_original = tracking._lock_truck_creation
+    setval_original = tracking._sync_truck_id_sequence
+    consulta_original = db_session.query
+
+    def bloqueo_espia(db: Session) -> None:
+        orden.append("bloqueo")
+        bloqueo_original(db)
+
+    def setval_espia(db: Session) -> None:
+        orden.append("setval")
+        setval_original(db)
+
+    def consulta_espia(*args, **kwargs):
+        orden.append("consulta")
+        return consulta_original(*args, **kwargs)
+
+    monkeypatch.setattr(tracking, "_lock_truck_creation", bloqueo_espia)
+    monkeypatch.setattr(tracking, "_sync_truck_id_sequence", setval_espia)
+    monkeypatch.setattr(db_session, "query", consulta_espia)
+
+    creado = tracking._persist_truck(db_session, schemas.TruckCreate(plate="SPY001"), test_org.id)
+
+    assert creado.plate == "SPY001"
+    assert orden[0] == "bloqueo"
+    assert "consulta" in orden
+    assert "setval" in orden
+
+
+def test_alta_con_id_explicito_toma_el_bloqueo_antes_de_validar_el_id(
+    db_session, test_org, monkeypatch
+):
+    orden: list[str] = []
+    bloqueo_original = tracking._lock_truck_creation
+
+    def bloqueo_espia(db: Session) -> None:
+        orden.append("bloqueo")
+        bloqueo_original(db)
+
+    def setval_espia(db: Session) -> None:
+        orden.append("setval")
+
+    consulta_original = db_session.query
+
+    def consulta_espia(*args, **kwargs):
+        orden.append("consulta")
+        return consulta_original(*args, **kwargs)
+
+    monkeypatch.setattr(tracking, "_lock_truck_creation", bloqueo_espia)
+    monkeypatch.setattr(tracking, "_sync_truck_id_sequence", setval_espia)
+    monkeypatch.setattr(db_session, "query", consulta_espia)
+
+    tracking._persist_truck(db_session, schemas.TruckCreate(plate="SPY002", id=901), test_org.id)
+
+    assert orden[0] == "bloqueo"
+    assert "consulta" in orden
+    assert "setval" not in orden
