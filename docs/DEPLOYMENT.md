@@ -119,7 +119,8 @@ scp docker-compose.yml Caddyfile deploy/.env.example <usuario>@<IP_VM>:~/itertra
 cd ~/itertrack
 mv .env.example .env
 # completar DOMAIN, POSTGRES_PASSWORD, SECRET_KEY,
-# PLATFORM_ADMIN_PASSWORD, DEMO_*_PASSWORD
+# PLATFORM_ADMIN_PASSWORD, DEMO_ADMIN_PASSWORD y ADMIN_API_PASSWORD (iguales),
+# y la contraseña de Postgres dentro de DATABASE_URL
 
 # La ruta por calles hasta la próxima parada: sin esto el mapa cae al
 # respaldo (recta punteada). La instancia pública de OSRM es solo para la demo:
@@ -280,6 +281,19 @@ ssh -L 5433:localhost:5432 -i <clave_ssh> <usuario>@<IP_VM>
 > `<IP_VM>`, `<usuario>` y `<clave_ssh>` son placeholders. Los valores reales de la VM viven en el runbook privado del responsable del deploy, **fuera del repo** (ver `AGENTS.md`, sección 5).
 
 > Nunca corras migraciones desde tu máquina contra la base de la VM. Migra solo el contenedor `web`.
+
+### Límite del cuerpo de los pedidos
+
+`Caddyfile` rechaza con `413` los cuerpos de más de 256 KB. FastAPI los lee enteros antes de validar el token, así que sin ese tope un pedido sin cuenta puede agotar la memoria de la VM. Para aplicarlo en una VM ya desplegada hay que copiar el `Caddyfile` y reiniciar Caddy:
+
+```bash
+scp Caddyfile <usuario>@<IP_VM>:~/itertrack/   # desde tu máquina
+docker compose restart caddy                    # en la VM
+
+# Verificación: tiene que responder 413
+head -c 1000000 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Content-Type: application/json' --data-binary @- https://TU_DOMINIO/devices/ingest
+```
 
 ### Límite de intentos
 

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { changePassword, me, updateMe } from '../api/auth';
-import { ApiError, clearToken } from '../api/client';
+import { ApiError, clearToken, setToken } from '../api/client';
 import type { UserResponse } from '../api/types';
 import { Toast } from './Toast';
+import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
  * «Mi perfil»: datos personales y contraseña. Lo comparten la sección Ajustes
@@ -26,6 +27,32 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
+  /* La ventana de contraseña es modal: sus errores van adentro, porque un aviso
+     flotante quedaría detrás del velo. */
+  const [errorClave, setErrorClave] = useState('');
+  const ventana = useRef<HTMLDialogElement>(null);
+  const abrir = useRef<HTMLButtonElement>(null);
+  const idVentana = useId();
+
+  const [claveAbierta, setClaveAbierta] = useState(false);
+  useCerrarConAtras(claveAbierta, () => {
+    if (!enviando) ventana.current?.close();
+  });
+
+  const abrirClave = () => {
+    setError('');
+    setAviso('');
+    ventana.current?.showModal();
+    setClaveAbierta(true);
+  };
+  const alCerrarClave = () => {
+    setClaveAbierta(false);
+    setActual('');
+    setNueva('');
+    setRepetida('');
+    setErrorClave('');
+    abrir.current?.focus();
+  };
 
   const fallar = (fallo: unknown, porDefecto: string) => {
     if (fallo instanceof ApiError && fallo.status === 401) {
@@ -78,21 +105,24 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
 
   const guardarClave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setAviso('');
+    setErrorClave('');
     if (nueva !== repetida) {
-      setError('Las contraseñas nuevas no coinciden');
+      setErrorClave('Las contraseñas nuevas no coinciden');
       return;
     }
     setEnviando(true);
     try {
-      await changePassword(actual, nueva);
-      setActual('');
-      setNueva('');
-      setRepetida('');
-      setAviso('Contraseña actualizada.');
+      const token = await changePassword(actual, nueva);
+      setToken(token.access_token);
+      ventana.current?.close();
+      setAviso('Contraseña actualizada. Cerramos tus otras sesiones.');
     } catch (fallo) {
-      fallar(fallo, 'No se pudo cambiar la contraseña');
+      if (fallo instanceof ApiError && fallo.status === 401) {
+        clearToken();
+        navigate('/');
+        return;
+      }
+      setErrorClave(fallo instanceof ApiError ? fallo.message : 'No se pudo cambiar la contraseña');
     } finally {
       setEnviando(false);
     }
@@ -147,46 +177,87 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
         <div className="card-h">
           <h3>Contraseña</h3>
         </div>
-        <form className="trip-form" onSubmit={guardarClave}>
-          {/* Para que el gestor de contraseñas sepa de qué cuenta es. */}
-          <input type="text" autoComplete="username" value={user?.username ?? ''} readOnly hidden />
-          <label className="field">
-            <span>Contraseña actual</span>
-            <input
-              type="password"
-              value={actual}
-              onChange={(e) => setActual(e.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Contraseña nueva</span>
-            <input
-              type="password"
-              value={nueva}
-              onChange={(e) => setNueva(e.target.value)}
-              autoComplete="new-password"
-              minLength={12}
-              maxLength={128}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Repetí la contraseña nueva</span>
-            <input
-              type="password"
-              value={repetida}
-              onChange={(e) => setRepetida(e.target.value)}
-              autoComplete="new-password"
-              required
-            />
-          </label>
-          <span className="hint">Mínimo 12 caracteres, con al menos una letra y un número.</span>
-          <button type="submit" className="btn-primary" disabled={enviando || !user}>
+        <div className="trip-form">
+          <button
+            ref={abrir}
+            type="button"
+            className="btn-secondary"
+            aria-haspopup="dialog"
+            disabled={!user}
+            onClick={abrirClave}
+          >
             Cambiar contraseña
           </button>
-        </form>
+        </div>
+        <dialog
+          ref={ventana}
+          className="clave-dialogo"
+          aria-labelledby={idVentana}
+          onClose={alCerrarClave}
+          onCancel={(e) => {
+            if (enviando) e.preventDefault();
+          }}
+        >
+          <div className="clave-cabecera">
+            <h3 id={idVentana}>Cambiar contraseña</h3>
+            <button
+              type="button"
+              className="clave-cerrar"
+              aria-label="Cerrar"
+              disabled={enviando}
+              onClick={() => ventana.current?.close()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <form className="trip-form" onSubmit={guardarClave}>
+            {/* Para que el gestor de contraseñas sepa de qué cuenta es. */}
+            <input type="text" autoComplete="username" value={user?.username ?? ''} readOnly hidden />
+            <label className="field">
+              <span>Contraseña actual</span>
+              <input
+                type="password"
+                value={actual}
+                onChange={(e) => setActual(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            <label className="field">
+              <span>Contraseña nueva</span>
+              <input
+                type="password"
+                value={nueva}
+                onChange={(e) => setNueva(e.target.value)}
+                autoComplete="new-password"
+                minLength={12}
+                maxLength={128}
+                required
+              />
+            </label>
+            <label className="field">
+              <span>Repetí la contraseña nueva</span>
+              <input
+                type="password"
+                value={repetida}
+                onChange={(e) => setRepetida(e.target.value)}
+                autoComplete="new-password"
+                required
+              />
+            </label>
+            <span className="hint">Mínimo 12 caracteres, con al menos una letra y un número.</span>
+            {errorClave && (
+              <p className="clave-error" role="alert">
+                {errorClave}
+              </p>
+            )}
+            <button type="submit" className="btn-primary" disabled={enviando || !user}>
+              Cambiar contraseña
+            </button>
+          </form>
+        </dialog>
       </div>
     </>
   );

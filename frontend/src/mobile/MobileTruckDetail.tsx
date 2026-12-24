@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { StopTimeline } from '../components/StopTimeline';
 import { StateIcon } from '../components/StateIcon';
 import { STATUS, ago, formatDistance, formatMinutes, rumboCardinal } from '../lib/trucks';
+import { useSeguimientoViaje } from '../state/seguimientoViaje';
 import { useDashboard } from '../state/useDashboard';
 import { useNextStop } from '../state/useNextStop';
 import { Sparkline } from '../components/Sparkline';
@@ -13,10 +15,15 @@ import { Icon } from './icons';
  * distancia y el tiempo hasta la próxima parada del viaje abierto.
  */
 export default function MobileTruckDetail({ id }: { id: number }) {
-  const { trucks, ready, select } = useDashboard();
+  const { trucks, ready, fleetError, role, select } = useDashboard();
   const navigate = useNavigate();
   const truck = trucks.find((item) => item.id === id) ?? null;
   const nextStop = useNextStop(truck?.id ?? null, truck?.lat ?? null, truck?.lng ?? null);
+
+  const seguimiento = useSeguimientoViaje(truck?.id ?? null);
+  const puedeAsignar = role === 'org_admin' || role === 'platform_admin';
+  const paradas = seguimiento?.viaje?.stops ?? [];
+  const sinViaje = !!seguimiento?.cargado && !seguimiento.viaje;
 
   // `select` escribe el historial sobre la flota ya cargada: si se llama antes
   // del primer refresh del provider, `prev` está vacío y el resultado se
@@ -50,7 +57,9 @@ export default function MobileTruckDetail({ id }: { id: number }) {
           <Icon name="back" />
         </button>
         <div className="m-appbar__text">
-          <h1>{truck?.plate ?? (ready ? 'No encontrado' : 'Cargando…')}</h1>
+          <h1>
+            {truck?.plate ?? (!ready ? 'Cargando…' : fleetError ? 'Sin datos' : 'No encontrado')}
+          </h1>
           {truck && estado && (
             <div className="m-appbar__sub">
               <StateIcon kind={truck.active ? truck.status : 'stop'} />
@@ -114,6 +123,24 @@ export default function MobileTruckDetail({ id }: { id: number }) {
             </span>
           </div>
 
+          {sinViaje && puedeAsignar && (
+            <button
+              className="m-btn-soft m-detalle__ruta"
+              type="button"
+              onClick={() => navigate(`/viajes?camion=${truck.id}`)}
+            >
+              <Icon name="plus" size={18} />
+              Agregar ruta
+            </button>
+          )}
+          {paradas.length > 0 && (
+            <section className="m-rutas m-detalle__paradas" aria-label="Paradas del viaje">
+              <div className="m-card m-rutas-stops">
+                <StopTimeline key={truck.id} stops={paradas} truck={truck} movil />
+              </div>
+            </section>
+          )}
+
           <div className="m-chart">
             <p>Velocidad reciente</p>
             {truck.history.length > 1 ? (
@@ -136,7 +163,13 @@ export default function MobileTruckDetail({ id }: { id: number }) {
           </button>
         </>
       ) : (
-        <p className="m-empty">Ese camión no está en tu flota.</p>
+        <p className="m-empty" role="status">
+          {!ready
+            ? 'Cargando el camión…'
+            : fleetError
+              ? 'No se pudo cargar la flota. Reintentando…'
+              : 'Ese camión no está en tu flota.'}
+        </p>
       )}
     </section>
   );

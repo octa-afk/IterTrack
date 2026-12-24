@@ -1,223 +1,64 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ApiError } from '../api/client';
-import {
-  createCharger,
-  createTrip,
-  deleteTrip,
-  listChargers,
-  listTrips,
-} from '../api/destinations';
-import { listTrucks } from '../api/trucks';
-import type { Charger, Trip } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { DestinationInput } from '../components/DestinationInput';
 import { RowMenu } from '../components/RowMenu';
 import { Select } from '../components/Select';
 import { Toast } from '../components/Toast';
-import { StateIcon, type StateKind } from '../components/StateIcon';
+import { StateIcon } from '../components/StateIcon';
 import { StopTimeline } from '../components/StopTimeline';
-import { useDashboard } from '../state/useDashboard';
+import {
+  ESTADOS,
+  HORA_LOCAL,
+  ICONO_ESTADO,
+  useTrips,
+  valorLocalPorDefecto,
+} from '../state/useTrips';
 
 /*
  * Rutas: viajes con destinos. El formulario sólo existe para `org_admin`
  * porque crear un viaje es escritura; `member` ve la lista y nada más.
  */
-const ESTADOS: Record<string, string> = {
-  planned: 'Planificado',
-  in_progress: 'En curso',
-  done: 'Finalizado',
-  cancelled: 'Cancelado',
-};
-
-const HORA_LOCAL = (iso: string) =>
-  new Date(iso).toLocaleString('es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-
-const ICONO_ESTADO: Record<string, StateKind> = {
-  planned: 'planned',
-  in_progress: 'move',
-  done: 'done',
-  cancelled: 'cancelled',
-};
-
-function valorLocalPorDefecto(): string {
-  const ahora = new Date();
-  ahora.setMinutes(0, 0, 0);
-  ahora.setHours(ahora.getHours() + 1);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${ahora.getFullYear()}-${pad(ahora.getMonth() + 1)}-${pad(ahora.getDate())}T${pad(
-    ahora.getHours(),
-  )}:${pad(ahora.getMinutes())}`;
-}
-
 export default function TripsPage() {
-  const { role, trucks: flota, verRecorrido } = useDashboard();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const puedeEditar = role === 'org_admin' || role === 'platform_admin';
-
-  const [trips, setTrips] = useState<Trip[]>([]);
-  const [chargers, setChargers] = useState<Charger[]>([]);
-  const [camiones, setCamiones] = useState<{ id: number; plate: string }[]>([]);
-  const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const [viajeAbierto, setViajeAbierto] = useState<number | null>(null);
-  const [creandoDador, setCreandoDador] = useState(false);
-  const abrirDador = () => setCreandoDador(true);
-  const cerrarDador = () => {
-    setCreandoDador(false);
-    setNuevoDador('');
-  };
-  const [nuevoDador, setNuevoDador] = useState('');
-
-  const [chargerId, setChargerId] = useState('');
-  // `?camion=<id>` llega desde el detalle de un camión sin viaje: queda elegido.
-  const [truckId, setTruckId] = useState(() => params.get('camion') ?? '');
-  const [destino, setDestino] = useState('');
-  // Sugerencia elegida del listado: viaja con su coordenada ya resuelta.
-  const [elegido, setElegido] = useState<{ lat: number; lng: number } | null>(null);
-  // Viaje que espera la confirmación de borrado (ventana propia, no la del navegador).
-  const [aBorrar, setABorrar] = useState<number | null>(null);
-  const [borrando, setBorrando] = useState(false);
-  const [salida, setSalida] = useState(valorLocalPorDefecto);
-
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    let cancelado = false;
-
-    async function cargar() {
-      try {
-        const [viajes, dadores, camiones] = await Promise.all([
-          listTrips(),
-          listChargers(),
-          puedeEditar ? listTrucks() : Promise.resolve([]),
-        ]);
-        if (cancelado) return;
-        setTrips(viajes);
-        setChargers(dadores);
-        setCamiones(camiones);
-        setError('');
-      } catch (fallo) {
-        if (cancelado) return;
-        setError(
-          fallo instanceof ApiError ? fallo.message : 'No se pudieron cargar los viajes',
-        );
-      }
-    }
-
-    void cargar();
-    return () => {
-      cancelado = true;
-    };
-  }, [puedeEditar, reloadKey]);
-
-  // Un camión ocupado no se oculta: se puede elegir y el viaje anterior se
-  // cancela. La lista completa viene de /trucks; la ocupación, de los viajes.
-  const ocupados = new Set(
-    trips
-      .filter((trip) => trip.status === 'planned' || trip.status === 'in_progress')
-      .map((trip) => trip.truck_id)
-      .filter((id): id is number => id !== null),
-  );
-
-  // El valor por defecto se deriva en render: escribirlo desde el efecto
-  // dispara un render en cascada sin necesidad. Sólo se preselecciona un camión
-  // libre: con todos ocupados se arranca en "Sin asignar", porque elegir uno
-  // cancela su viaje y eso no puede pasar sin que alguien lo decida.
-  const chargerSeleccionado = chargerId || String(chargers[0]?.id ?? '');
-  const primerLibre = camiones.find((t) => !ocupados.has(t.id));
-  const truckSeleccionado = truckId || String(primerLibre?.id ?? '');
-
-  const agregarDador = async () => {
-    const nombre = nuevoDador.trim();
-    if (!nombre) return;
-    setError('');
-    try {
-      const creado = await createCharger(nombre);
-      cerrarDador();
-      setChargerId(String(creado.id));
-      setReloadKey((n) => n + 1);
-    } catch (fallo) {
-      setError(fallo instanceof ApiError ? fallo.message : 'No se pudo crear el dador de carga');
-    }
-  };
-
-  const camionOcupado = truckSeleccionado !== '' && ocupados.has(Number(truckSeleccionado));
-
-  const enviar = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setError('');
-    setAviso('');
-    setEnviando(true);
-    try {
-      const viaje = await createTrip({
-        charger_id: Number(chargerSeleccionado),
-        truck_id: truckSeleccionado ? Number(truckSeleccionado) : null,
-        replace_open_trip: camionOcupado,
-        // `datetime-local` no lleva zona: el ISO la agrega en UTC y el backend
-        // la exige, así que "07:30" no se interpreta como UTC por accidente.
-        departure_at: new Date(salida).toISOString(),
-        stops: [elegido ? { address: destino, lat: elegido.lat, lng: elegido.lng } : { address: destino }],
-      });
-      const pendiente = viaje.stops.some((stop) => stop.needs_review);
-      setAviso(
-        pendiente
-          ? `Viaje #${viaje.id} creado. El destino quedó pendiente de ubicar: resolvelo desde el pin en el mapa.`
-          : `Viaje #${viaje.id} creado.`,
-      );
-      setDestino('');
-      setElegido(null);
-      setReloadKey((n) => n + 1);
-    } catch (fallo) {
-      setError(fallo instanceof ApiError ? fallo.message : 'No se pudo crear el viaje');
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  const borrar = async (tripId: number) => {
-    setError('');
-    setAviso('');
-    setBorrando(true);
-    try {
-      await deleteTrip(tripId);
-      setABorrar(null);
-      setAviso(`Viaje #${tripId} borrado.`);
-      setReloadKey((n) => n + 1);
-    } catch (fallo) {
-      setABorrar(null);
-      setError(fallo instanceof ApiError ? fallo.message : 'No se pudo borrar el viaje');
-    } finally {
-      setBorrando(false);
-    }
-  };
-
-  const viajeABorrar = trips.find((t) => t.id === aBorrar);
-  const viajeSel = trips.find((t) => t.id === viajeAbierto);
-  /* La distancia y el tiempo a la próxima parada sólo existen si ese camión lleva este viaje. */
-  const camionDelViaje =
-    viajeSel && viajeSel.truck_id !== null && ['planned', 'in_progress'].includes(viajeSel.status)
-      ? flota.find((t) => t.id === viajeSel.truck_id)
-      : undefined;
-
-  const nombreDador = (id: number) => chargers.find((c) => c.id === id)?.name ?? `#${id}`;
-  const patente = (id: number | null) =>
-    id === null ? '—' : (flota.find((t) => t.id === id)?.plate ?? `#${id}`);
-
-  /* El recorrido hecho se mira en el mapa: acá sólo se pide y se navega. */
-  const verRecorridoDelViaje = (truckId: number) => {
-    verRecorrido(truckId);
-    navigate('/map');
-  };
+  const {
+    puedeEditar,
+    trips,
+    chargers,
+    camiones,
+    error,
+    setError,
+    aviso,
+    setAviso,
+    enviando,
+    viajeAbierto,
+    setViajeAbierto,
+    viajeSel,
+    camionDelViaje,
+    creandoDador,
+    abrirDador,
+    cerrarDador,
+    nuevoDador,
+    setNuevoDador,
+    setChargerId,
+    chargerSeleccionado,
+    setTruckId,
+    truckSeleccionado,
+    camionOcupado,
+    ocupados,
+    destino,
+    setDestino,
+    setElegido,
+    setABorrar,
+    borrando,
+    viajeABorrar,
+    salida,
+    setSalida,
+    agregarDador,
+    enviar,
+    borrar,
+    nombreDador,
+    patente,
+    verRecorridoDelViaje,
+  } = useTrips();
 
   return (
     <div className={puedeEditar || viajeSel ? 'section-page' : 'section-page solo'}>
@@ -385,7 +226,7 @@ export default function TripsPage() {
           <div className="card-h">
             <h3>Nuevo viaje</h3>
           </div>
-          <form className="trip-form" onSubmit={enviar}>
+          <form className="trip-form" onSubmit={(e) => void enviar(e)}>
             <div className="field">
               <span>Dador de carga</span>
               <div className="inline-add">
@@ -404,6 +245,7 @@ export default function TripsPage() {
                     value={chargerSeleccionado}
                     onChange={setChargerId}
                     label="Dador de carga"
+                    buscar
                     opciones={chargers.map((c) => ({ value: String(c.id), label: c.name }))}
                   />
                 )}
@@ -448,6 +290,7 @@ export default function TripsPage() {
                 value={truckSeleccionado}
                 onChange={setTruckId}
                 label="Camión del depósito"
+                buscar
                 opciones={[
                   { value: '', label: 'Sin asignar' },
                   ...camiones.map((t) => ({

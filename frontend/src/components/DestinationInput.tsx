@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { suggestDestinations, type DestinationSuggestion } from '../api/destinations';
 import { resaltar } from '../lib/resaltar';
+import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
  * Campo Destino con sugerencias de lugares reales de OpenStreetMap (a través de
@@ -100,6 +101,8 @@ export function DestinationInput({
 
   const alTeclear = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
+      // Sin esto, el mismo Esc cerraría además la capa de abajo en móvil.
+      if (hayLista) e.preventDefault();
       setAbierto(false);
       return;
     }
@@ -117,6 +120,7 @@ export function DestinationInput({
   };
 
   const hayLista = abierto && opciones.length > 0;
+  useCerrarConAtras(hayLista, () => setAbierto(false));
 
   return (
     <div className="dest">

@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey, String
+from sqlalchemy import CheckConstraint, ForeignKey, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from source.database.database import Base
@@ -37,5 +37,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(
         String(20), nullable=False, default=ROLE_MEMBER, server_default=ROLE_MEMBER
     )
+    # Sube al cerrar sesión en todos los dispositivos: el JWT lleva la versión con
+    # la que se emitió y un token de otra versión deja de servir.
+    token_version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
     organization: Mapped["Organization"] = relationship(back_populates="users")

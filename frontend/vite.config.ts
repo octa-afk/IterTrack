@@ -13,8 +13,8 @@ function devDemoConfig(): Plugin {
           JSON.stringify({
             demo: {
               enabled: true,
-              username: 'demo-admin',
-              password: 'demo-admin-2026',
+              username: 'demo',
+              password: 'demo-member-2026',
             },
           }),
         )
@@ -38,6 +38,9 @@ export default defineConfig({
       '/chargers': 'http://localhost:8000',
       '/depots': 'http://localhost:8000',
       '/organizations': 'http://localhost:8000',
+      '/manifest.webmanifest': 'http://localhost:8000',
+      '/apple-touch-icon.png': 'http://localhost:8000',
+      '/icons': 'http://localhost:8000',
       '/health': 'http://localhost:8000',
     },
   },

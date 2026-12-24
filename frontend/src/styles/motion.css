@@ -1,0 +1,121 @@
+/* ===== Movimiento del shell móvil =====
+   Sólo `transform` y `opacity`. Las entradas corren al montarse el elemento, así
+   que el polling no las repite. `backwards` no deja ningún `transform` puesto al
+   terminar: `sticky`, `fixed` y el mapa quedan como estaban. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Cambio de pantalla y lista ↔ detalle: entra el contenido, la barra queda. */
+  .m-app .m-screen:not(.m-screen--map) > :not(.m-appbar) {
+    animation: m-entra 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  .m-app .m-screen--map > .m-map-bottom {
+    animation: m-entra 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  /* Desplegables, calendario y ventana de contraseña. */
+  body:has(.m-app) :is(.sel-menu, .row-menu, .dtp-pop) {
+    animation: m-baja 0.16s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  .m-ajustes .clave-dialogo[open] {
+    animation: m-baja 0.2s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  .m-ajustes .clave-dialogo[open]::backdrop {
+    animation: m-aparece 0.2s ease-out;
+  }
+
+  /* El relleno del segmento elegido. */
+  .m-app button.m-chip {
+    transition:
+      background-color 0.2s ease-out,
+      color 0.2s ease-out,
+      transform 0.15s ease-out;
+  }
+
+  /* Respuesta al toque. */
+  .m-app
+    :is(
+      button.m-card,
+      .m-chip,
+      .m-btn-round,
+      .m-btn-ghost,
+      .m-sort-dir,
+      .m-btn-dark,
+      .m-btn-soft,
+      .m-flota-row,
+      .m-sheet__selected,
+      .m-nav a,
+      .m-nav__alerts,
+      .m-logout,
+      .m-apariencia label,
+      .sel-campo,
+      .btn-primary,
+      .btn-secondary
+    ) {
+    transition: transform 0.15s ease-out;
+  }
+
+  .m-app button.m-card {
+    transition:
+      transform 0.15s ease-out,
+      background-color 0.12s ease-out;
+  }
+
+  .m-app
+    :is(
+      button.m-card,
+      .m-chip,
+      .m-btn-round,
+      .m-btn-ghost,
+      .m-sort-dir,
+      .m-btn-dark,
+      .m-btn-soft,
+      .m-flota-row,
+      .m-sheet__selected,
+      .m-nav a,
+      .m-nav__alerts,
+      .m-logout,
+      .m-apariencia label,
+      .sel-campo,
+      .btn-primary,
+      .btn-secondary
+    ):active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes m-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes m-baja {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes m-aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ===== Detalles del navegador, con la paleta propia ===== */
+.m-app {
+  caret-color: var(--m-accent);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.m-app ::selection {
+  background: var(--m-accent-soft);
+}
+
+/* Cifras del mismo ancho: la velocidad no baila en cada lectura. */
+.m-app :is(.m-value, .m-stat__value, .m-sheet__speed, .m-count, .m-reportes__datos dd) {
+  font-variant-numeric: tabular-nums;
+}

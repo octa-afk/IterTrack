@@ -1,6 +1,11 @@
 import { createContext } from 'react';
 import type { Filters, TruckState } from '../lib/trucks';
 
+export interface StatusRules {
+  staleAfterMin: number;
+  idleBelowKmh: number;
+}
+
 export interface DashboardState {
   trucks: TruckState[];
   selectedId: number | null;
@@ -12,7 +17,13 @@ export interface DashboardState {
   speedLimit: number;
   /** Guarda la velocidad máxima y la aplica sin recargar. */
   saveSpeedLimit: (kmh: number) => Promise<void>;
+  /** Umbrales de estado de la organización. */
+  statusRules: StatusRules;
+  /** Guarda los umbrales y refresca la flota en vivo sin recargar. */
+  saveStatusRules: (rules: StatusRules) => Promise<void>;
   ready: boolean;
+  /** La última lectura de la flota falló; el poller sigue reintentando. */
+  fleetError: boolean;
   visibleTrucks: TruckState[];
   /** Camión seleccionado; `null` = ninguno y el mapa no dibuja traza. */
   selectedTruck: TruckState | null;

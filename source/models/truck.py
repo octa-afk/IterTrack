@@ -19,6 +19,11 @@ class Truck(Base):
     active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
+    # Desde cuándo es de su organización actual. Se completa al reasignarlo: lo
+    # anterior es de otra empresa y no se le muestra a la nueva. Null = siempre.
+    organization_since: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     organization: Mapped["Organization"] = relationship(back_populates="trucks")
 
     tracking_points: Mapped[list["TrackingPoint"]] = relationship(back_populates="truck")

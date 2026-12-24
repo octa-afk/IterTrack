@@ -1,8 +1,9 @@
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 LOGIN_WINDOW_SECONDS = 60
 REGISTER_WINDOW_SECONDS = 3600
+REVOKE_SESSIONS_MAX_PER_HOUR = 5
 
 
 def _too_many_attempts(retry_after: int) -> HTTPException:
@@ -37,9 +39,17 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
+@lru_cache(maxsize=1)
+def _dummy_hash() -> str:
+    return hash_password("usuario-inexistente")
+
+
 def authenticate_user(db: Session, username: str, password: str):
     user = db.query(models.User).filter(models.User.username == username).first()
-    if not user or not verify_password(password, user.hashed_password):
+    # Con un usuario inexistente también se gasta bcrypt: si respondiera antes, el
+    # tiempo de respuesta diría qué usuarios existen.
+    valid = verify_password(password, user.hashed_password if user else _dummy_hash())
+    if not user or not valid:
         return None
     return user
 
@@ -62,10 +72,12 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         username: str | None = payload.get("sub")
         if username is None:
             raise credentials_exception
-    except JWTError:
+        # Un token anterior a `token_version` no trae `ver` y vale como versión 0.
+        token_version = payload.get("ver", 0)
+    except jwt.PyJWTError:
         raise credentials_exception from None
     user = db.query(models.User).filter(models.User.username == username).first()
-    if user is None:
+    if user is None or token_version != user.token_version:
         raise credentials_exception
     if user.disabled:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuario deshabilitado")
@@ -112,11 +124,8 @@ def register(user: schemas.UserCreate, request: Request, db: Session = Depends(g
         raise _too_many_attempts(retry_after)
     limiter.record(ip_key)
 
-    if db.query(models.User).filter(models.User.username == user.username).first():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El usuario ya existe")
-    if db.query(models.User).filter(models.User.email == user.email).first():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El email ya está registrado")
-
+    # El código se valida primero: sin uno válido no se revela qué usuarios o
+    # emails ya existen.
     if not user.invitation_code:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -132,6 +141,11 @@ def register(user: schemas.UserCreate, request: Request, db: Session = Depends(g
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Código de invitación inválido"
         )
+
+    if db.query(models.User).filter(models.User.username == user.username).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El usuario ya existe")
+    if db.query(models.User).filter(models.User.email == user.email).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El email ya está registrado")
 
     db_user = models.User(
         username=user.username,
@@ -180,7 +194,7 @@ def login(
     # revela que la cuenta existe y está deshabilitada.
     if user.disabled:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuario deshabilitado")
-    access_token = create_access_token(data={"sub": user.username})
+    access_token = create_access_token(data={"sub": user.username, "ver": user.token_version})
     return {"access_token": access_token, "token_type": "bearer"}
 
 
@@ -220,12 +234,25 @@ def update_users_me(
     return current_user
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+def _renew_session(db: Session, user: models.User) -> dict[str, str]:
+    """Invalida todos los tokens del usuario y emite uno nuevo."""
+    user.token_version += 1
+    db.commit()
+    token = create_access_token(data={"sub": user.username, "ver": user.token_version})
+    return {"access_token": token, "token_type": "bearer"}
+
+
+@router.post("/me/password", response_model=schemas.Token)
 def change_password(
     payload: schemas.PasswordChange,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    """Cambia la contraseña y cierra las demás sesiones.
+
+    Quien la cambia suele sospechar que alguien más la tiene: los tokens ya
+    emitidos dejan de servir y la respuesta trae uno nuevo para este dispositivo.
+    """
     forbid_demo_account(current_user)
     # Mismo tope que el login: con un token robado no se puede adivinar la clave.
     key = f"password:{current_user.id}"
@@ -242,4 +269,25 @@ def change_password(
         )
     limiter.clear(key)
     current_user.hashed_password = hash_password(payload.new_password)
-    db.commit()
+    return _renew_session(db, current_user)
+
+
+@router.post("/me/sessions/revoke", response_model=schemas.Token)
+def revoke_sessions(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Cierra la sesión en todos los dispositivos menos en el que lo pide.
+
+    Sube la versión de tokens del usuario: todo JWT emitido antes deja de servir
+    y la respuesta trae uno nuevo para que este dispositivo siga con sesión.
+    """
+    forbid_demo_account(current_user)
+    key = f"revoke-sessions:{current_user.id}"
+    retry_after = limiter.retry_after(
+        key, REVOKE_SESSIONS_MAX_PER_HOUR, REGISTER_WINDOW_SECONDS
+    )
+    if retry_after:
+        raise _too_many_attempts(retry_after)
+    limiter.record(key)
+    return _renew_session(db, current_user)

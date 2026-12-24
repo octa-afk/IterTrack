@@ -1,8 +1,9 @@
-"""El `.env` de ejemplo es un contrato: si no arranca la demo, no sirve de ejemplo.
+"""El `.env` de ejemplo no publica claves utilizables y sigue siendo coherente.
 
-`scripts/seed_demo.py` rechaza contraseñas de menos de 12 caracteres, y el
-entrypoint del contenedor corre el seed en el primer arranque. Un ejemplo con
-una contraseña corta rompe el despliegue antes de que la app escuche.
+Las claves privadas van vacías a propósito: así la app, el compose, el bootstrap
+y el seed fallan al arrancar hasta que quien despliega genere las suyas. La
+cuenta de solo lectura es pública por diseño y tiene que cumplir la política del
+seed (12 caracteres), que corre en el primer arranque del contenedor.
 """
 
 import re
@@ -10,20 +11,28 @@ from pathlib import Path
 
 import pytest
 
-ENV_EXAMPLE = Path(__file__).resolve().parent.parent / "deploy" / ".env.example"
+ROOT = Path(__file__).resolve().parent.parent
+ENV_EXAMPLE = ROOT / "deploy" / ".env.example"
 
 MIN_PASSWORD_LENGTH = 12
 
-PUBLIC_DEMO_PASSWORDS = (
-    "DEMO_ADMIN_PASSWORD",
-    "DEMO_MEMBER_PASSWORD",
-    "ADMIN_API_PASSWORD",
+PUBLIC_DEMO_PASSWORDS = ("DEMO_MEMBER_PASSWORD",)
+
+PRIVATE_KEYS = (
+    ("deploy/.env.example", "SECRET_KEY"),
+    ("deploy/.env.example", "POSTGRES_PASSWORD"),
+    ("deploy/.env.example", "PLATFORM_ADMIN_PASSWORD"),
+    ("deploy/.env.example", "DEMO_ADMIN_PASSWORD"),
+    ("deploy/.env.example", "ADMIN_API_PASSWORD"),
+    (".env.example", "SECRET_KEY"),
+    (".env.example", "PLATFORM_ADMIN_PASSWORD"),
+    (".env.example", "DEMO_ADMIN_PASSWORD"),
 )
 
 
-def _read_env() -> dict[str, str]:
+def _read_env(path: Path = ENV_EXAMPLE) -> dict[str, str]:
     values: dict[str, str] = {}
-    for line in ENV_EXAMPLE.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -43,6 +52,14 @@ def test_demo_passwords_satisfy_the_seed_policy(name: str) -> None:
     )
     assert re.search(r"[A-Za-z]", value), f"{name} necesita al menos una letra"
     assert re.search(r"\d", value), f"{name} necesita al menos un número"
+
+
+@pytest.mark.parametrize(("filename", "name"), PRIVATE_KEYS)
+def test_private_keys_are_published_empty(filename: str, name: str) -> None:
+    value = _read_env(ROOT / filename).get(name)
+
+    assert value is not None, f"falta {name} en {filename}"
+    assert value == "", f"{name} no puede tener un valor utilizable en {filename}"
 
 
 def test_demo_credentials_match_the_worker_credentials() -> None:

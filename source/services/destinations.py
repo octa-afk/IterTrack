@@ -18,7 +18,7 @@ from source.database.database import get_db
 from source.services.auth import get_current_user, require_org_admin
 from source.services.geocoding import Geocoder, GeoSuggestion, get_geocoder, normalize_address
 from source.services.routing import Router, get_router
-from source.services.tracking import MEASUREMENT_ORDER
+from source.services.tracking import MEASUREMENT_ORDER, since_transfer
 
 router = APIRouter(prefix="/chargers", tags=["chargers"])
 depots_router = APIRouter(prefix="/depots", tags=["depots"])
@@ -132,7 +132,13 @@ def _trip_origin(
     if trip.truck_id is not None:
         point = (
             db.query(models.TrackingPoint)
-            .filter(models.TrackingPoint.truck_id == trip.truck_id)
+            .join(models.Truck)
+            .filter(
+                models.TrackingPoint.truck_id == trip.truck_id,
+                # Si el camión pasó a otra empresa, su posición ya no es de esta.
+                models.Truck.organization_id == trip.organization_id,
+                since_transfer(),
+            )
             .order_by(*MEASUREMENT_ORDER)
             .first()
         )
