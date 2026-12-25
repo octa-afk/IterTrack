@@ -7,6 +7,7 @@ once and must never be touched by a demo reset; this script only owns the
 Usage:
     env/bin/python -m scripts.seed_demo            # create what is missing
     env/bin/python -m scripts.seed_demo --reset    # wipe the demo tenant first
+    env/bin/python -m scripts.seed_demo --history-days 7   # past trips for reports
 
 Required environment variables (see .env.example):
     DEMO_ADMIN_PASSWORD, DEMO_MEMBER_PASSWORD
@@ -23,6 +24,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from scripts.demo_history import MAX_HISTORY_DAYS, HistoryResult, seed_history
 from scripts.simulate_trucks import TruckConfig, build_truck_configs, cargar_ruta, truck_plates
 from source.database.database import SessionLocal
 from source.models.alert import Alert, AlertOccurrence
@@ -587,6 +589,31 @@ def renew_demo_trips(db: Session, config: DemoSeedConfig) -> RenewResult:
     )
 
 
+def seed_demo_history(db: Session, config: DemoSeedConfig, days: int) -> HistoryResult:
+    """Recorridos pasados para los camiones del tenant de demo (ver `demo_history`)."""
+    organization = (
+        db.query(Organization).filter(Organization.name == config.org_name).first()
+    )
+    if organization is None:
+        raise SeedError(
+            f"No existe la organización de demo '{config.org_name}'. Corré el seed primero."
+        )
+    truck_configs = build_truck_configs(
+        base_id=config.base_id,
+        base_plate=config.base_plate,
+        count=config.truck_count,
+        plates=truck_plates(),
+    )
+    return seed_history(db, organization, truck_configs, config.device_prefix, days)
+
+
+def _dias_de_historial(texto: str) -> int:
+    dias = int(texto)
+    if not 0 <= dias <= MAX_HISTORY_DAYS:
+        raise argparse.ArgumentTypeError(f"debe estar entre 0 y {MAX_HISTORY_DAYS}")
+    return dias
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Crea o resetea el tenant de demo (nunca toca otras organizaciones)."
@@ -605,7 +632,20 @@ def main() -> int:
             "mantiene la demo con viajes en curso."
         ),
     )
+    parser.add_argument(
+        "--history-days",
+        type=_dias_de_historial,
+        default=0,
+        help=(
+            "Genera recorridos de los N días anteriores a hoy para los camiones de la "
+            f"demo, para los reportes (0 a {MAX_HISTORY_DAYS}; default: 0). Repetirlo no "
+            "duplica."
+        ),
+    )
     args = parser.parse_args()
+    if args.renew and args.history_days:
+        print("⛔ --renew y --history-days no van juntos.")
+        return 1
     if args.renew and args.reset:
         print("⛔ --renew y --reset no van juntos: --reset ya recrea los viajes.")
         return 1
@@ -633,6 +673,9 @@ def main() -> int:
 
     with SessionLocal() as db:
         result = seed_demo(db, config, reset=args.reset)
+        historial = (
+            seed_demo_history(db, config, args.history_days) if args.history_days else None
+        )
 
     modo = "reset" if result.reset else "sin reset"
     print(f"🏢 Demo '{config.org_name}' (id {result.organization_id}) — {modo}")
@@ -647,6 +690,14 @@ def main() -> int:
             f"📦 Dadores de carga: {result.chargers} creados | "
             f"🏭 Depósito: {'creado' if result.depots else 'existía'}"
         )
+    if historial is not None:
+        print(
+            f"📈 Historial ({args.history_days} días): {historial.points} puntos nuevos | "
+            f"{historial.rejected} rechazados | {historial.truck_days} días-camión"
+        )
+        if historial.skipped_trucks:
+            salteados = ", ".join(f"#{truck}" for truck in historial.skipped_trucks)
+            print(f"⏭️ Sin historial (hardware real o ajenos a la demo): {salteados}")
     print("🔒 Invitación cerrada: la demo se entra con el botón del login.")
     return 0
 

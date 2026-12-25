@@ -53,8 +53,8 @@ ENTRYPOINT ["/app/scripts/docker_entrypoint.sh"]
 # ---- Stage 3: imagen de la demo (`--target demo`) ----
 FROM base AS demo
 
-COPY --chown=appuser:appuser scripts/simulate_trucks.py scripts/seed_demo.py \
-    scripts/demo_addresses.json scripts/cordoba_route*.json ./scripts/
+COPY --chown=appuser:appuser scripts/simulate_trucks.py scripts/simulation_scenarios.py \
+    scripts/seed_demo.py scripts/demo_history.py scripts/demo_addresses.json scripts/cordoba_route*.json ./scripts/
 
 
 # ---- Stage 4: producto, sin nada de la demo ----
