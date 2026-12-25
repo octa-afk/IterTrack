@@ -237,19 +237,22 @@ body:has(.login-page) {
 /* ===== Permiso para una aplicación (`/autorizar`): la tarjeta del acceso con
    más texto. `ul` y `li` de dashboard.css son de la lista de flota. ===== */
 .login-page .lg-main--permiso { padding-top: 32px; }
+/* Más ancho y con más aire: el texto del permiso es largo y se lee en bloque. */
+@media (min-width: 601px) {
+  .login-page .lg-main--permiso .lg-card { max-width: 480px; padding: 28px 40px 24px; gap: 14px; }
+}
 .login-page .lg-permiso-titulo {
   margin: 0;
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  font-size: 22px;
-  line-height: 29px;
+  font-size: 24px;
+  line-height: 31px;
   font-weight: 400;
 }
-.login-page .lg-permiso-titulo strong { font-weight: 700; }
-/* Recibe el foco por código para que se lea; no es un control. */
+.login-page .lg-permiso-titulo strong { font-weight: 700; }/* Recibe el foco por código para que se lea; no es un control. */
 .login-page .lg-permiso-titulo:focus { outline: none; }
-.login-page .lg-permiso-texto { overflow-wrap: anywhere; font-size: 14px; line-height: 20px; }
+.login-page .lg-permiso-texto { overflow-wrap: anywhere; font-size: 16px; line-height: 24px; }
 .login-page .lg-permiso-lista {
   flex: none;
   margin: 4px 0 0;
@@ -257,9 +260,9 @@ body:has(.login-page) {
   border: 0;
   overflow: visible;
   list-style: disc;
-  color: var(--ink-muted);
-  font-size: 14px;
-  line-height: 21px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 24px;
 }
 .login-page .lg-cuenta {
   display: flex;
@@ -271,7 +274,7 @@ body:has(.login-page) {
   border-top: 1px solid var(--hairline);
 }
 .login-page .lg-cuenta p { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.login-page .lg-cuenta span { color: var(--ink-muted); font-size: 12px; line-height: 18px; }
+.login-page .lg-cuenta span { color: var(--ink-muted); font-size: 14px; line-height: 20px; }
 .login-page .lg-otra {
   min-height: 44px;
   padding: 0 4px;
@@ -279,7 +282,7 @@ body:has(.login-page) {
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
@@ -292,6 +295,32 @@ body:has(.login-page) {
 .login-page .lg-otra:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Lo que se puede hacer y ver va en un recuadro; la letra chica y las
+   acciones quedan afuera, para leer primero el permiso y después decidir. */
+.login-page .lg-permiso-bloque {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+}
+.login-page .lg-permiso-bloque .lg-permiso-lista { margin-top: 2px; }
+.login-page .lg-permiso-nota {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+.login-page .lg-acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.login-page .lg-acciones .lg-btn { margin: 0; }
+@media (max-width: 600px) {
+  .login-page .lg-acciones { grid-template-columns: 1fr; }
 }
 
 /* Ventanas bajas: menos aire para que la tarjeta entre sin desplazar. */

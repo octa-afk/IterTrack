@@ -243,28 +243,24 @@ function Permiso({ solicitud }: { solicitud: string }) {
         </>,
       )}
 
-      <p className="lg-permiso-texto">
-        <strong>Sólo lectura:</strong> no puede crear, modificar ni borrar nada.
-      </p>
-
-      <div>
-        <p className="lg-permiso-texto">Va a poder ver:</p>
-        <ul className="lg-permiso-lista">
-          {SE_PUEDE_VER.map((dato) => (
-            <li key={dato}>{dato}</li>
-          ))}
-        </ul>
+      <div className="lg-permiso-bloque">
+        <p className="lg-permiso-texto">
+          <strong>Sólo lectura:</strong> no puede crear, modificar ni borrar nada.
+        </p>
+        <div>
+          <p className="lg-permiso-texto">Va a poder ver:</p>
+          <ul className="lg-permiso-lista">
+            {SE_PUEDE_VER.map((dato) => (
+              <li key={dato}>{dato}</li>
+            ))}
+          </ul>
+        </div>
       </div>
 
-      <p className="lg-permiso-texto">
-        Los datos que consulte se comparten con esa aplicación y con el proveedor de su IA.
-      </p>
-      <p className="lg-permiso-texto">
-        Al aceptar volvés a:{' '}
-        <strong>
-          <bdi>{datos.redirect_host}</bdi>
-        </strong>
-        . El nombre lo declara la aplicación: aceptá sólo si la conexión la iniciaste vos.
+      <p className="lg-permiso-nota">
+        Los datos que consulte se comparten con esa aplicación y con el proveedor de su IA. Al
+        aceptar volvés a <strong><bdi>{datos.redirect_host}</bdi></strong>. El nombre lo declara
+        la aplicación: aceptá sólo si la conexión la iniciaste vos.
       </p>
 
       <div className="lg-cuenta">
@@ -276,22 +272,24 @@ function Permiso({ solicitud }: { solicitud: string }) {
         {otraCuenta}
       </div>
 
-      <button
-        type="button"
-        className="lg-btn lg-btn-primary"
-        disabled={enviando}
-        onClick={() => void decidir(true)}
-      >
-        Permitir
-      </button>
-      <button
-        type="button"
-        className="lg-btn lg-btn-secundario"
-        disabled={enviando}
-        onClick={() => void decidir(false)}
-      >
-        Cancelar
-      </button>
+      <div className="lg-acciones">
+        <button
+          type="button"
+          className="lg-btn lg-btn-primary"
+          disabled={enviando}
+          onClick={() => void decidir(true)}
+        >
+          Permitir
+        </button>
+        <button
+          type="button"
+          className="lg-btn lg-btn-secundario"
+          disabled={enviando}
+          onClick={() => void decidir(false)}
+        >
+          Cancelar
+        </button>
+      </div>
       <div className="lg-status" role="status" aria-live="polite">
         {error}
       </div>
