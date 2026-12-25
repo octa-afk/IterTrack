@@ -35,11 +35,19 @@ def distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 def _open_trip(db: Session, truck_id: int) -> Trip | None:
-    """El viaje abierto del camión; si hubiera más de uno, el más reciente."""
+    """El viaje abierto del camión; si hubiera más de uno, el más reciente.
+
+    Bloquea la fila hasta el commit del llamador: así un punto no cierra el viaje
+    ni marca una parada mientras se le agregan o reordenan destinos.
+    `populate_existing` descarta lo que la sesión tuviera cargado de antes,
+    paradas incluidas, para decidir sobre lo que hay en la base.
+    """
     return (
         db.query(Trip)
         .filter(Trip.truck_id == truck_id, Trip.status.in_(OPEN_TRIP_STATUSES))
         .order_by(Trip.departure_at.desc())
+        .with_for_update()
+        .populate_existing()
         .first()
     )
 
@@ -55,16 +63,24 @@ def _start_at_depot(db: Session, trip: Trip, lat: float, lng: float) -> None:
 
 
 def _next_pending_stop(trip: Trip) -> TripStop | None:
-    """La parada que toca: la primera por orden que no está entregada.
+    """La parada que toca: la ya alcanzada o, si no hay, la primera pendiente.
 
     El viaje es secuencial. Si el camión pasa cerca de la parada 3 antes de
     llegar a la 1, no se marca nada: darla por hecha desordenaría el recorrido
-    que el dador de carga pactó.
+    que el dador de carga pactó. Una sin ubicar no se puede confirmar y se
+    saltea, igual que en la ruta del mapa: si no, frenaría a todas las que siguen.
+    La alcanzada manda aunque quede otra pendiente antes (recién ubicada, o
+    movida adelante al reordenar): el camión está ahí y falta cerrar su entrega.
     """
-    for stop in trip.stops:
-        if stop.status in ("pending", "arrived"):
-            return stop
-    return None
+    open_stops = [
+        stop
+        for stop in trip.stops
+        if stop.status in ("pending", "arrived")
+        and stop.lat is not None
+        and stop.lng is not None
+    ]
+    arrived = next((stop for stop in open_stops if stop.status == "arrived"), None)
+    return arrived or next(iter(open_stops), None)
 
 
 def _advance_stops(trip: Trip, lat: float, lng: float, measured_at: datetime) -> None:
@@ -90,7 +106,8 @@ def _advance_stops(trip: Trip, lat: float, lng: float, measured_at: datetime) ->
         stop.departed_at = measured_at
 
 
-def _finish_if_complete(trip: Trip) -> None:
+def finish_if_complete(trip: Trip) -> None:
+    """Cierra un viaje en curso que ya no tiene nada por entregar."""
     if trip.status != "in_progress" or not trip.stops:
         return
     if all(stop.status == "delivered" for stop in trip.stops):
@@ -115,5 +132,5 @@ def advance_trip_progress(
         return None
     _start_at_depot(db, trip, lat, lng)
     _advance_stops(trip, lat, lng, measured_at)
-    _finish_if_complete(trip)
+    finish_if_complete(trip)
     return trip

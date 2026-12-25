@@ -1,6 +1,16 @@
 /* Destinos y viajes. Contract: source/services/destinations.py. */
 import { apiRequest } from './client';
-import type { Charger, Depot, DepotPayload, Trip, TripCreatePayload, TripRoute } from './types';
+import type {
+  Charger,
+  Depot,
+  DepotPayload,
+  Trip,
+  TripCreatePayload,
+  TripRoute,
+  TripStop,
+  TripStopOrderPayload,
+  TripStopPayload,
+} from './types';
 
 /** GET /chargers — dadores de carga de la organización. */
 export function listChargers(): Promise<Charger[]> {
@@ -54,6 +64,49 @@ export function createTrip(payload: TripCreatePayload): Promise<Trip> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  });
+}
+
+/** POST /trips/{id}/stops — agrega un destino al final de un viaje abierto. */
+export function addTripStop(tripId: number, stop: TripStopPayload): Promise<Trip> {
+  return apiRequest<Trip>(`/trips/${tripId}/stops`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(stop),
+  });
+}
+
+/**
+ * PUT /trips/{id}/stops/order — reordena las paradas pendientes. Van todas; si
+ * mientras tanto cambiaron, responde 409.
+ */
+export function reorderTripStops(tripId: number, stopIds: number[]): Promise<Trip> {
+  const payload: TripStopOrderPayload = { stop_ids: stopIds };
+  return apiRequest<Trip>(`/trips/${tripId}/stops/order`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * DELETE /trips/{id}/stops/{stopId} — quita una parada pendiente. Devuelve el
+ * viaje renumerado (puede quedar `done`); 409 si ya no se puede quitar.
+ */
+export function removeTripStop(tripId: number, stopId: number): Promise<Trip> {
+  return apiRequest<Trip>(`/trips/${tripId}/stops/${stopId}`, { method: 'DELETE' });
+}
+
+/** PATCH /trips/{id}/stops/{stopId} — pin manual: devuelve la parada, no el viaje. */
+export function pinTripStop(
+  tripId: number,
+  stopId: number,
+  punto: { lat: number; lng: number },
+): Promise<TripStop> {
+  return apiRequest<TripStop>(`/trips/${tripId}/stops/${stopId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lat: punto.lat, lng: punto.lng }),
   });
 }
 

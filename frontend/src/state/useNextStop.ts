@@ -4,7 +4,7 @@ import { useSeguimientoViaje } from './seguimientoViaje';
 
 /** Lo que falta hasta la próxima parada del viaje abierto del camión. */
 export type NextStop =
-  | { state: 'ok'; distanceM: number; durationS: number; stopSeq: number }
+  | { state: 'ok'; distanceM: number; durationS: number; stopId: number; stopSeq: number }
   /** El camión no tiene viaje abierto: no hay nada que mostrar. */
   | { state: 'no-trip' }
   /** Hay viaje, pero el proveedor de ruteo no devolvió tramo (sin ruta). */
@@ -37,6 +37,7 @@ export function useNextStop(
       state: 'ok',
       distanceM: ruta.distance * ratio,
       durationS: ruta.duration * ratio,
+      stopId: ruta.stopId,
       stopSeq: ruta.stopSeq,
     };
   }, [estado, lat, lng]);

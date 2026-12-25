@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { DestinationInput } from '../components/DestinationInput';
@@ -42,7 +43,14 @@ export default function TripsPage() {
     chargerSeleccionado,
     setTruckId,
     truckSeleccionado,
-    camionOcupado,
+    viajeAbiertoDe,
+    viajeAbiertoDelCamion,
+    numeroDeParada,
+    moverParada,
+    quitarParada,
+    ubicarParada,
+    moviendo,
+    cargando,
     ocupados,
     destino,
     setDestino,
@@ -59,6 +67,24 @@ export default function TripsPage() {
     patente,
     verRecorridoDelViaje,
   } = useTrips();
+
+  const viajeSelAbierto =
+    !!viajeSel && (viajeSel.status === 'planned' || viajeSel.status === 'in_progress');
+  /* Sólo el viaje que recibiría la parada: el abierto más reciente de su camión. */
+  const puedeSumarParada =
+    puedeEditar &&
+    !!viajeSel &&
+    viajeSel.truck_id !== null &&
+    viajeAbiertoDe(viajeSel.truck_id)?.id === viajeSel.id;
+
+  /* «Agregar parada» cierra el detalle: el foco sigue en el destino del formulario. */
+  const formRef = useRef<HTMLFormElement>(null);
+  const irAlDestino = useRef(false);
+  useEffect(() => {
+    if (!irAlDestino.current || !formRef.current) return;
+    irAlDestino.current = false;
+    formRef.current.querySelector<HTMLInputElement>('.dest input')?.focus();
+  }, [viajeAbierto]);
 
   return (
     <div className={puedeEditar || viajeSel ? 'section-page' : 'section-page solo'}>
@@ -201,11 +227,46 @@ export default function TripsPage() {
           </header>
           <div className="trip-detail-body">
             {viajeSel.stops.length ? (
-              <StopTimeline key={viajeSel.id} stops={viajeSel.stops} truck={camionDelViaje ?? null} />
+              <StopTimeline
+                key={viajeSel.id}
+                stops={viajeSel.stops}
+                truck={camionDelViaje ?? null}
+                onMover={
+                  puedeEditar && viajeSelAbierto
+                    ? (stopId, paso) => void moverParada(viajeSel.id, stopId, paso)
+                    : undefined
+                }
+                onQuitar={
+                  puedeEditar && viajeSelAbierto
+                    ? (stop) => quitarParada(viajeSel.id, stop)
+                    : undefined
+                }
+                onUbicar={
+                  puedeEditar && viajeSelAbierto
+                    ? (stop, punto) => ubicarParada(viajeSel.id, stop, punto)
+                    : undefined
+                }
+                moviendo={moviendo}
+              />
             ) : (
               <p className="noSel">Este viaje todavía no tiene destinos.</p>
             )}
           </div>
+          {puedeSumarParada && (
+            <footer className="unit-f">
+              <button
+                type="button"
+                className="unit-mapa"
+                onClick={() => {
+                  setTruckId(String(viajeSel.truck_id));
+                  irAlDestino.current = true;
+                  setViajeAbierto(null);
+                }}
+              >
+                Agregar parada
+              </button>
+            </footer>
+          )}
         </aside>
       )}
 
@@ -224,65 +285,67 @@ export default function TripsPage() {
       {!viajeSel && puedeEditar && (
         <div className="card form-card">
           <div className="card-h">
-            <h3>Nuevo viaje</h3>
+            <h3>{viajeAbiertoDelCamion ? 'Agregar parada' : 'Nuevo viaje'}</h3>
           </div>
-          <form className="trip-form" onSubmit={(e) => void enviar(e)}>
-            <div className="field">
-              <span>Dador de carga</span>
-              <div className="inline-add">
-                {creandoDador || !chargers.length ? (
-                  <input
-                    value={nuevoDador}
-                    onChange={(e) => setNuevoDador(e.target.value)}
-                    placeholder="Colchones Sur"
-                    aria-label="Nombre del dador de carga"
-                    required
-                    minLength={2}
-                    autoFocus={creandoDador}
-                  />
-                ) : (
-                  <Select
-                    value={chargerSeleccionado}
-                    onChange={setChargerId}
-                    label="Dador de carga"
-                    buscar
-                    opciones={chargers.map((c) => ({ value: String(c.id), label: c.name }))}
-                  />
-                )}
-                {/* La tilde vive siempre bajo la «+/×» y sale de ahí al abrir el alta. */}
-                <div
-                  className="dador-acc"
-                  data-abierto={creandoDador || !chargers.length ? '' : undefined}
-                  data-solo={!chargers.length ? '' : undefined}
-                >
-                  <button
-                    type="button"
-                    className="btn-secondary btn-mas btn-ok"
-                    onClick={agregarDador}
-                    disabled={nuevoDador.trim().length < 2}
-                    title="Guardar dador de carga"
-                    aria-label="Guardar dador de carga"
+          <form ref={formRef} className="trip-form" onSubmit={(e) => void enviar(e)}>
+            {!viajeAbiertoDelCamion && (
+              <div className="field">
+                <span>Dador de carga</span>
+                <div className="inline-add">
+                  {creandoDador || !chargers.length ? (
+                    <input
+                      value={nuevoDador}
+                      onChange={(e) => setNuevoDador(e.target.value)}
+                      placeholder="Colchones Sur"
+                      aria-label="Nombre del dador de carga"
+                      required
+                      minLength={2}
+                      autoFocus={creandoDador}
+                    />
+                  ) : (
+                    <Select
+                      value={chargerSeleccionado}
+                      onChange={setChargerId}
+                      label="Dador de carga"
+                      buscar
+                      opciones={chargers.map((c) => ({ value: String(c.id), label: c.name }))}
+                    />
+                  )}
+                  {/* La tilde vive siempre bajo la «+/×» y sale de ahí al abrir el alta. */}
+                  <div
+                    className="dador-acc"
+                    data-abierto={creandoDador || !chargers.length ? '' : undefined}
+                    data-solo={!chargers.length ? '' : undefined}
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M5 12.5l4.5 4.5L19 7.5" />
-                    </svg>
-                  </button>
-                  {chargers.length > 0 && (
                     <button
                       type="button"
-                      className={creandoDador ? 'btn-secondary btn-mas is-x' : 'btn-secondary btn-mas'}
-                      title={creandoDador ? 'Cancelar' : 'Agregar dador de carga'}
-                      aria-label={creandoDador ? 'Cancelar alta de dador de carga' : 'Agregar dador de carga'}
-                      onClick={() => (creandoDador ? cerrarDador() : abrirDador())}
+                      className="btn-secondary btn-mas btn-ok"
+                      onClick={agregarDador}
+                      disabled={nuevoDador.trim().length < 2}
+                      title="Guardar dador de carga"
+                      aria-label="Guardar dador de carga"
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 5v14M5 12h14" />
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
                       </svg>
                     </button>
-                  )}
+                    {chargers.length > 0 && (
+                      <button
+                        type="button"
+                        className={creandoDador ? 'btn-secondary btn-mas is-x' : 'btn-secondary btn-mas'}
+                        title={creandoDador ? 'Cancelar' : 'Agregar dador de carga'}
+                        aria-label={creandoDador ? 'Cancelar alta de dador de carga' : 'Agregar dador de carga'}
+                        onClick={() => (creandoDador ? cerrarDador() : abrirDador())}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <div className="field">
               <span>Camión del depósito</span>
@@ -299,10 +362,11 @@ export default function TripsPage() {
                   })),
                 ]}
               />
-              {camionOcupado && (
+              {viajeAbiertoDelCamion && (
                 <p className="hint">
-                  {camiones.find((t) => String(t.id) === truckSeleccionado)?.plate} tiene un
-                  viaje abierto: al crear este, el anterior queda cancelado.
+                  Viaje de {nombreDador(viajeAbiertoDelCamion.charger_id)}, salida{' '}
+                  {HORA_LOCAL(viajeAbiertoDelCamion.departure_at)}: el destino se agrega al final
+                  como parada {numeroDeParada}.
                 </p>
               )}
             </div>
@@ -316,23 +380,36 @@ export default function TripsPage() {
               />
             </div>
 
-            <div className="field">
-              <span>Salida</span>
-              <DateTimePicker
-                value={salida}
-                onChange={setSalida}
-                min={valorLocalPorDefecto().slice(0, 10) + 'T00:00'}
-                label="Hora de salida"
-                required
-              />
-            </div>
+            {!viajeAbiertoDelCamion && (
+              <div className="field">
+                <span>Salida</span>
+                <DateTimePicker
+                  value={salida}
+                  onChange={setSalida}
+                  min={valorLocalPorDefecto().slice(0, 10) + 'T00:00'}
+                  label="Hora de salida"
+                  required
+                />
+              </div>
+            )}
 
-            <button className="btn-primary" type="submit" disabled={enviando || !chargers.length}>
-              {enviando ? 'Creando…' : 'Crear viaje'}
+            <button
+              className="btn-primary"
+              type="submit"
+              disabled={enviando || cargando || (!viajeAbiertoDelCamion && !chargers.length)}
+            >
+              {viajeAbiertoDelCamion
+                ? enviando
+                  ? 'Agregando…'
+                  : 'Agregar parada'
+                : enviando
+                  ? 'Creando…'
+                  : 'Crear viaje'}
             </button>
             <p className="hint">
-              Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda
-              pendiente de revisión.
+              {viajeAbiertoDelCamion
+                ? 'Si la dirección no se puede ubicar, la parada se agrega igual y queda pendiente de revisión. Desde el detalle del viaje se ubica, se quita o se cambia el orden.'
+                : 'Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda pendiente de revisión: se ubica desde el detalle del viaje.'}
             </p>
           </form>
         </div>

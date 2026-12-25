@@ -420,12 +420,14 @@ export default function MapView({
     /*
      * Paradas del viaje, numeradas con su `seq`. La entregada se marca con un
      * check y baja de opacidad; la que se está visitando lleva el aro; la
-     * próxima —primera `pending`, porque el viaje es secuencial— el halo.
+     * próxima —primera `pending` con coordenada, como en el backend— el halo.
      */
     const pintarParadas = (stops: TripStop[]) => {
       capaParadas.clearLayers();
       puntosParadas = [];
-      const proxima = stops.find((stop) => stop.status === 'pending') ?? null;
+      const proxima =
+        stops.find((stop) => stop.status === 'pending' && stop.lat !== null && stop.lng !== null) ??
+        null;
 
       for (const stop of stops) {
         if (stop.lat === null || stop.lng === null) continue;
