@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
 import { ApiError, setToken } from '../api/client';
 import { login } from '../api/auth';
 import { getConfig } from '../api/config';
+import { rutaDeVuelta } from '../lib/redireccion';
 
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;
@@ -30,6 +31,10 @@ function EyeIcon({ off }: { off: boolean }) {
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Quien llega desde la pantalla de autorización vuelve a ella.
+  const volver = rutaDeVuelta(params.get('volver'));
+  const entrar = () => navigate(volver ?? '/map', { replace: volver !== null });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -71,7 +76,7 @@ export default function LoginPage() {
     try {
       const { access_token } = await login(demo.username, demo.password);
       setToken(access_token);
-      navigate('/map');
+      entrar();
     } catch (err) {
       setStatus(errorMessage(err));
       setSubmitting(false);
@@ -97,7 +102,7 @@ export default function LoginPage() {
     try {
       const { access_token } = await login(username.trim(), password);
       setToken(access_token);
-      navigate('/map');
+      entrar();
     } catch (err) {
       setStatus(errorMessage(err));
       setSubmitting(false);
@@ -118,7 +123,11 @@ export default function LoginPage() {
         </h1>
 
         <form className="lg-card" noValidate onSubmit={handleSubmit}>
-          <p className="lg-intro">Ingresá para ver el panel de tu flota</p>
+          <p className="lg-intro">
+            {volver
+              ? 'Ingresá para decidir si conectás la aplicación'
+              : 'Ingresá para ver el panel de tu flota'}
+          </p>
 
           {demo && (
             <>

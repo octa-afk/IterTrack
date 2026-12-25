@@ -34,6 +34,13 @@
 .equipo-estado .st-ico{width:15px;height:15px}
 .equipo-lista .row-menu-btn{padding:0;grid-template-columns:none}
 
+/* Aplicaciones conectadas: la fila de integrantes con un botón al final; hay
+   que anular el `li button` de la lista de flota. */
+.apps-lista .btn-secondary{
+  display:inline-flex;flex:none;align-items:center;justify-content:center;
+  width:auto;min-height:44px;padding:0 14px;
+}
+
 .m-ajustes .equipo-datos{color:var(--m-muted)}
 .m-ajustes .equipo-datos b,.m-ajustes .equipo-estado{color:var(--m-ink)}
 .m-ajustes .equipo-fila + .equipo-fila{border-top-color:var(--m-line)}

@@ -3,6 +3,7 @@ import { DashboardLayout } from './components/DashboardLayout';
 import { MobileLayout } from './mobile/MobileLayout';
 import { useMediaQuery } from './mobile/useMediaQuery';
 import LoginPage from './pages/LoginPage';
+import AutorizarPage from './pages/AutorizarPage';
 import RegisterPage from './pages/RegisterPage';
 import MapPage from './pages/MapPage';
 import FleetPage from './pages/FleetPage';
@@ -39,6 +40,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* Permiso para una aplicación MCP: sin shell, igual en los dos diseños. */}
+      <Route path="/autorizar" element={<AutorizarPage />} />
       {mobile ? (
         <Route element={<MobileLayout />}>
           <Route path="/map" element={<MobileMapPage />} />

@@ -1,3 +1,6 @@
+import re
+from urllib.parse import urlsplit
+
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -64,6 +67,13 @@ class Settings(BaseSettings):
     gateway_idle_timeout_s: float = 300.0
     gateway_max_connections: int = 500
     gateway_max_connections_per_ip: int = 20
+
+    # Servidor MCP remoto (`/mcp`) y su OAuth. Es el origen público de la app, por
+    # ejemplo `https://flota.example.com`; vacío lo deja apagado. `mcp_include_names`
+    # agrega chofer y destinatario a lo que se le entrega al proveedor de la IA.
+    mcp_public_url: str = ""
+    mcp_include_names: bool = False
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("database_url")
@@ -77,6 +87,26 @@ class Settings(BaseSettings):
         for prefix in ("postgres://", "postgresql://"):
             if value.startswith(prefix):
                 return "postgresql+psycopg2://" + value[len(prefix) :]
+        return value
+
+    @field_validator("mcp_public_url")
+    @classmethod
+    def _validate_mcp_public_url(cls, value: str) -> str:
+        """Un origen exacto: es el `issuer` y los clientes lo comparan letra por letra."""
+        value = value.strip()
+        if not value:
+            return ""
+        match = re.fullmatch(r"(https?)://([a-z0-9.-]+|\[::1\])(:[0-9]{1,5})?", value)
+        if not match or (
+            match[1] == "http" and match[2] not in ("localhost", "127.0.0.1", "[::1]")
+        ):
+            raise ValueError(
+                "MCP_PUBLIC_URL tiene que ser un origen https en minúsculas y sin ruta ni barra "
+                "final, por ejemplo https://flota.example.com (http sólo en localhost)."
+            )
+        port = urlsplit(value).port
+        if port == (443 if match[1] == "https" else 80):
+            raise ValueError("MCP_PUBLIC_URL no tiene que llevar el puerto por defecto.")
         return value
 
     @property
