@@ -30,6 +30,7 @@ Plataforma de rastreo y telemetría satelital GPS para flotas de camiones en tie
 * **Alertas de ingesta:** los puntos rechazados se agrupan por equipo y tipo de problema, con su evidencia.
 * **Multi-organización:** roles `platform_admin`, `org_admin` y `member`. Ningún listado cruza organizaciones y un recurso ajeno responde `404`.
 * **Autenticación:** OAuth2 + JWT con contraseñas hasheadas con bcrypt. El registro exige un código de invitación.
+* **Consultas desde una IA (MCP):** una aplicación compatible puede leer la flota de una persona con su permiso, sin escribir nada. Apagado por defecto; ver [`docs/MCP.md`](./docs/MCP.md).
 
 ---
 
@@ -61,7 +62,7 @@ IterTrack/
 ├── Dockerfile         # Multi-stage: Node compila la SPA, Python corre la app
 ├── docker-compose.yml # caddy, web, worker y postgres
 ├── Caddyfile          # TLS
-├── docs/              # ARCHITECTURE y DEPLOYMENT
+├── docs/              # ARCHITECTURE, DEPLOYMENT y MCP
 ├── odd/tasks/         # Decisiones de diseño por feature
 ├── AGENTS.md          # Reglas para agentes de IA
 └── ROADMAP.md         # Visión de producto
@@ -206,6 +207,7 @@ El despliegue usa imágenes publicadas en **GHCR** con Docker Compose (Caddy par
 
 * [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): arquitectura y flujo de datos.
 * [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md): despliegue y operación.
+* [`docs/MCP.md`](./docs/MCP.md): conectar una aplicación de IA.
 * [`odd/tasks/`](./odd/tasks): decisiones de diseño por feature (por ejemplo `destinations.md` e `ingest-alerts.md`).
 * [`ROADMAP.md`](./ROADMAP.md): visión de producto.
 * [`AGENTS.md`](./AGENTS.md): reglas para agentes de IA.

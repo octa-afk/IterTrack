@@ -54,14 +54,18 @@ def authenticate_user(db: Session, username: str, password: str):
     return user
 
 
-def create_access_token(data: dict) -> str:
+def create_access_token(data: dict, expires_in: timedelta | None = None) -> str:
     to_encode = data.copy()
-    expire = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
+    expire = datetime.now(UTC) + (
+        expires_in or timedelta(minutes=settings.access_token_expire_minutes)
+    )
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.jwt_algorithm)
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(
+    request: Request, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="No se pudieron validar las credenciales",
@@ -76,6 +80,11 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         token_version = payload.get("ver", 0)
     except jwt.PyJWTError:
         raise credentials_exception from None
+    # Token interno de las herramientas MCP: la lectura se impone acá, para toda la API.
+    if payload.get("solo_lectura") and request.method != "GET":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Este acceso es de sólo lectura"
+        )
     user = db.query(models.User).filter(models.User.username == username).first()
     if user is None or token_version != user.token_version:
         raise credentials_exception
@@ -203,9 +212,13 @@ def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
 
 
+def is_demo_account(user: models.User) -> bool:
+    return settings.demo_enabled and user.username == settings.demo_username
+
+
 def forbid_demo_account(user: models.User) -> None:
     """La cuenta demo es compartida y su contraseña es pública: no se edita."""
-    if settings.demo_enabled and user.username == settings.demo_username:
+    if is_demo_account(user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="La cuenta demo no se puede modificar",

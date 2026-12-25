@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { revokeSessions } from '../api/auth';
 import { ApiError, clearToken, setToken } from '../api/client';
+import { avisarSesionesCerradas } from '../lib/sesiones';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Toast } from './Toast';
 
@@ -23,6 +24,7 @@ export function SessionsSection({ cardClass }: { cardClass: string }) {
     try {
       const token = await revokeSessions();
       setToken(token.access_token);
+      avisarSesionesCerradas();
       setConfirmando(false);
       setAviso('Cerraste la sesión en los demás dispositivos.');
     } catch (fallo) {
@@ -74,8 +76,8 @@ export function SessionsSection({ cardClass }: { cardClass: string }) {
         onCancelar={() => setConfirmando(false)}
       >
         Se cierra tu sesión en el resto de tus computadoras y teléfonos, y tendrás que volver a
-        ingresar con tu contraseña. En este dispositivo seguís conectado. Cambiar la contraseña no
-        cierra las sesiones abiertas: para eso usá esta opción.
+        ingresar con tu contraseña. En este dispositivo seguís conectado. También se desconectan las
+        aplicaciones conectadas a tu cuenta.
       </ConfirmDialog>
     </>
   );

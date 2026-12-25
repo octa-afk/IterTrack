@@ -7,6 +7,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-0123456789abcdef0123456789"
 # `.env` local con `ROUTING_PROVIDER=osrm` haría que los tests salgan a la red.
 os.environ.setdefault("ROUTING_PROVIDER", "none")
 os.environ.setdefault("GEOCODER_PROVIDER", "none")
+os.environ.setdefault("MCP_PUBLIC_URL", "")
+os.environ.setdefault("MCP_INCLUDE_NAMES", "false")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +16,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from source.database.config import settings
 from source.database.database import Base, get_db
 from source.main import app
 from source.models.organization import Organization
@@ -21,6 +24,7 @@ from source.models.truck import Truck
 from source.models.user import User
 from source.services.auth import get_current_user, hash_password
 from source.services.rate_limit import limiter
+from tests.mcp_apoyo import ORIGEN
 
 engine = create_engine(
     "sqlite:///:memory:",
@@ -195,3 +199,42 @@ def admin_client(db_session, admin_user):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def sesiones(tmp_path):
+    """Fábrica de sesiones sobre un archivo: cada hilo tiene su conexión, como en Postgres.
+
+    Con la conexión única de `engine`, dos pedidos simultáneos compartirían transacción.
+    """
+    motor = create_engine(f"sqlite:///{tmp_path / 'prueba.db'}", connect_args={"timeout": 30})
+
+    @event.listens_for(motor, "connect")
+    def _preparar(conexion, _registro):
+        conexion.execute("PRAGMA foreign_keys=ON")
+        conexion.execute("PRAGMA synchronous=OFF")
+
+    Base.metadata.create_all(bind=motor)
+    yield sessionmaker(bind=motor)
+    motor.dispose()
+
+
+@pytest.fixture()
+def mcp_encendido(sesiones, monkeypatch):
+    """La app con el MCP configurado; el servidor nace al entrar en su `lifespan`."""
+
+    def get_db_propio():
+        with sesiones() as db:
+            yield db
+
+    monkeypatch.setattr(settings, "mcp_public_url", ORIGEN)
+    monkeypatch.setattr("source.mcp.montaje.SessionLocal", sesiones)
+    app.dependency_overrides[get_db] = get_db_propio
+    yield app
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def mcp_api(mcp_encendido):
+    with TestClient(mcp_encendido, base_url=ORIGEN, follow_redirects=False) as http:
+        yield http

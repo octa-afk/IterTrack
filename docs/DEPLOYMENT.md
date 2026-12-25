@@ -349,6 +349,28 @@ evita exponer el puerto a internet.
 `env/bin/python scripts/simulate_trucks.py --transport teltonika --gateway-host <host> --force`.
 `--force` hace falta si el camión ya tiene el dispositivo simulado HTTP.
 
+## 7c. MCP remoto (consultas desde una IA)
+
+Apagado por defecto. Permite que cada persona conecte una aplicación de IA a su cuenta, en sólo lectura ([`MCP.md`](./MCP.md)).
+
+| Variable (`.env`) | Valor |
+|---|---|
+| `MCP_PUBLIC_URL` | Origen público exacto: `https://<dominio>`, en minúsculas y sin barra final ni ruta. Vacío lo apaga; un valor inválido impide arrancar |
+| `MCP_INCLUDE_NAMES` | `true` agrega chofer y destinatario a lo que recibe el proveedor de la IA. Por defecto `false` |
+
+```bash
+docker compose up -d web
+
+# Verificación: 401 y la cabecera con la dirección de los metadatos
+curl -si -X POST https://<dominio>/mcp | grep -iE '^HTTP|www-authenticate'
+curl -fsS https://<dominio>/.well-known/oauth-authorization-server
+```
+
+- El dominio tiene que ser el mismo que sirve Caddy: con otro `Host`, `/mcp` responde `421`. Cambiarlo obliga a todos a conectar de nuevo.
+- Encendido suma unos 28 MB de memoria al servicio `web`; apagado no suma.
+- Los límites (por IP, 60 registros por hora, 60 autorizaciones y 120 canjes por minuto; por permiso, 60 consultas por minuto) viven en memoria, como los del login.
+- El log de accesos de uvicorn muestra la dirección completa de `/oauth/authorize` y `/autorizar`, con la solicitud firmada. Vence a los 10 minutos y no da acceso a datos, pero el log no se comparte.
+
 ## 8. Rollback
 
 ```bash

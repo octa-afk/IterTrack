@@ -1,4 +1,5 @@
 import { useOutletContext } from 'react-router-dom';
+import { ConnectedAppsSection } from '../components/ConnectedAppsSection';
 import { DepotSection } from '../components/DepotSection';
 import { ProfileForms } from '../components/ProfileForms';
 import { SessionsSection } from '../components/SessionsSection';
@@ -60,6 +61,7 @@ export default function MobileSettingsPage() {
       <StatusRulesSection cardClass="m-card" />
         <DepotSection cardClass="m-card" />
       <SessionsSection cardClass="m-card" />
+        <ConnectedAppsSection cardClass="m-card" />
       </div>
     </section>
   );

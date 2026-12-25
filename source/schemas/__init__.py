@@ -24,6 +24,7 @@ from .device import (
     DeviceResponse,
 )
 from .ingestion import DeviceIngestBatch, DeviceIngestPoint
+from .oauth import ConnectedApplication, ConsentDecision, ConsentInfo, ConsentRedirect
 from .organization import (
     InvitationRotate,
     MemberResponse,
@@ -38,6 +39,10 @@ from .truck import Truck, TruckCreate
 __all__ = [
     "ChargerCreate",
     "ChargerResponse",
+    "ConnectedApplication",
+    "ConsentDecision",
+    "ConsentInfo",
+    "ConsentRedirect",
     "DepotCreate",
     "DepotResponse",
     "DepotUpdate",

@@ -1,3 +1,4 @@
+import { ConnectedAppsSection } from '../components/ConnectedAppsSection';
 import { DepotSection } from '../components/DepotSection';
 import { ProfileForms } from '../components/ProfileForms';
 import { SessionsSection } from '../components/SessionsSection';
@@ -14,6 +15,7 @@ export default function SettingsPage() {
       <StatusRulesSection cardClass="card form-card" />
       <DepotSection cardClass="card form-card" />
       <SessionsSection cardClass="card form-card" />
+      <ConnectedAppsSection cardClass="card form-card" />
     </div>
   );
 }

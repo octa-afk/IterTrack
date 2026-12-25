@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from math import isfinite
 from pathlib import Path
 from typing import Any, TypedDict
@@ -7,6 +9,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from source.database.config import settings
 from source.services.alerts import router as alerts_router
@@ -14,6 +18,8 @@ from source.services.auth import router as auth_router
 from source.services.destinations import depots_router, destinations_router, trips_router
 from source.services.destinations import router as chargers_router
 from source.services.devices import router as devices_router
+from source.services.oauth import resource_url
+from source.services.oauth import router as oauth_router
 from source.services.organizations import router as organizations_router
 from source.services.reports import router as reports_router
 from source.services.security_headers import SecurityHeadersMiddleware
@@ -57,7 +63,49 @@ def _json_safe(value: Any) -> Any:
     return value
 
 
-app = FastAPI(**docs_urls(settings.enable_docs))
+class McpGate:
+    """Rutas del MCP remoto: `404` salvo que el arranque haya encendido el servidor."""
+
+    PATHS = (
+        "/mcp",
+        "/.well-known/oauth-protected-resource/mcp",
+        "/.well-known/oauth-authorization-server",
+        "/oauth/register",
+        "/oauth/authorize",
+        "/oauth/token",
+        "/oauth/revoke",
+    )
+
+    def __init__(self) -> None:
+        self.server: ASGIApp | None = None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        target = self.server or JSONResponse({"detail": "Not Found"}, status_code=404)
+        await target(scope, receive, send)
+
+
+mcp_gate = McpGate()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if not settings.mcp_public_url:
+        yield
+        return
+    # Se importa acá porque el SDK de MCP ocupa unos 27 MB: apagado no cuesta nada.
+    from source.mcp.montaje import servir_mcp
+
+    # Un servidor nuevo por arranque: su gestor de sesiones sólo corre una vez.
+    async with servir_mcp(
+        app, settings.mcp_public_url, nombres=settings.mcp_include_names
+    ) as mcp_gate.server:
+        try:
+            yield
+        finally:
+            mcp_gate.server = None
+
+
+app = FastAPI(lifespan=lifespan, **docs_urls(settings.enable_docs))
 app.add_middleware(SecurityHeadersMiddleware)
 
 
@@ -84,6 +132,9 @@ app.include_router(depots_router)
 app.include_router(trips_router)
 app.include_router(destinations_router)
 app.include_router(reports_router)
+app.include_router(oauth_router)
+for path in McpGate.PATHS:
+    app.router.routes.append(Route(path, endpoint=mcp_gate, include_in_schema=False))
 
 # Only the hashed build assets are exposed as files; every route is answered
 # with index.html so React Router owns the client-side routing.
@@ -119,9 +170,12 @@ def client_config():
     credentials never leave the server. When the flag is off, not even the
     username leaves the server.
     """
+    origin = settings.mcp_public_url
+    mcp = {"enabled": bool(origin), "url": resource_url(origin) if origin else None}
     if not settings.demo_enabled:
-        return {"demo": {"enabled": False}}
+        return {"demo": {"enabled": False}, "mcp": mcp}
     return {
+        "mcp": mcp,
         "demo": {
             "enabled": True,
             "username": settings.demo_username,
@@ -160,6 +214,12 @@ def view_reports():
 
 @app.get("/ajustes")
 def view_settings():
+    return _index()
+
+
+@app.get("/autorizar")
+def view_authorize():
+    """Pantalla de permiso para una aplicación externa. La API es `/oauth/consent`."""
     return _index()
 
 

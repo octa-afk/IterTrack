@@ -5,6 +5,7 @@ import { ApiError, clearToken, setToken } from '../api/client';
 import type { UserResponse } from '../api/types';
 import { Toast } from './Toast';
 import { useCerrarConAtras } from '../lib/useCerrarConAtras';
+import { avisarSesionesCerradas } from '../lib/sesiones';
 
 /*
  * «Mi perfil»: datos personales y contraseña. Lo comparten la sección Ajustes
@@ -114,6 +115,7 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
     try {
       const token = await changePassword(actual, nueva);
       setToken(token.access_token);
+      avisarSesionesCerradas();
       ventana.current?.close();
       setAviso('Contraseña actualizada. Cerramos tus otras sesiones.');
     } catch (fallo) {
