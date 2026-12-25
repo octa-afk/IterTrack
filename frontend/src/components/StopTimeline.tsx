@@ -13,6 +13,8 @@ import { useNextStop } from '../state/useNextStop';
  * Lo que falta hasta la próxima parada sólo se sabe si el camión tiene ese viaje
  * abierto: por eso recibe el camión (`truck`) y no lo pide si el viaje terminó.
  * Comparte el seguimiento con el mapa, así que no agrega pedidos.
+ *
+ * Con `onMover`, cada parada pendiente suma los botones de subir y bajar.
  */
 
 /* Con más paradas que esto, las completadas se pliegan en una sola fila. */
@@ -30,30 +32,57 @@ interface Props {
   truck?: { id: number; lat: number | null; lng: number | null } | null;
   /** En móvil usa el diseño compacto con badges sin alterar el escritorio. */
   movil?: boolean;
+  /** Si se pasa, las paradas pendientes se pueden subir (-1) y bajar (1). */
+  onMover?: (stopId: number, paso: -1 | 1) => void;
+  /** Se está guardando un orden: los botones no responden. */
+  moviendo?: boolean;
 }
 
 function abreviarDireccion(direccion: string): string {
   return direccion.replace(/\bAvenida\b/gi, 'Av.');
 }
 
-export function StopTimeline({ stops, truck = null, movil = false }: Props) {
+export function StopTimeline({
+  stops,
+  truck = null,
+  movil = false,
+  onMover,
+  moviendo = false,
+}: Props) {
   const nextStop = useNextStop(truck?.id ?? null, truck?.lat ?? null, truck?.lng ?? null);
   const seguimiento = useSeguimientoViaje(truck?.id ?? null);
   const [desplegado, setDesplegado] = useState(false);
 
   const paradas = [...stops].sort((a, b) => a.seq - b.seq);
   const hechas = paradas.filter((s) => s.status === 'delivered').length;
-  const proxima =
+  /* La ruta puede haber quedado vieja (reordenaron o ya se entregó): sólo vale si su
+     parada sigue en el mismo lugar. */
+  const enRuta =
     nextStop?.state === 'ok'
-      ? paradas.find((s) => s.seq === nextStop.stopSeq)
-      : paradas.find((s) => s.status !== 'delivered');
+      ? paradas.find(
+          (s) => s.id === nextStop.stopId && s.seq === nextStop.stopSeq && s.status !== 'delivered',
+        )
+      : undefined;
+  const tramo = nextStop?.state === 'ok' && enRuta ? nextStop : null;
+  const proxima = enRuta ?? paradas.find((s) => s.status !== 'delivered');
+  const pendientes = paradas.filter((s) => s.status === 'pending').map((s) => s.id);
+  const botones = (stop: TripStop) =>
+    onMover && stop.status === 'pending' ? (
+      <Mover
+        stop={stop}
+        primera={stop.id === pendientes[0]}
+        ultima={stop.id === pendientes[pendientes.length - 1]}
+        moviendo={moviendo}
+        onMover={onMover}
+      />
+    ) : null;
   const colapsar = paradas.length > PARADAS_VISIBLES && hechas > 1;
   const visibles = colapsar && !desplegado ? paradas.filter((s) => s.status !== 'delivered') : paradas;
 
   /* Las paradas llegan antes que la ruta: mientras tanto no es «sin ruta», es que falta. */
   const calculandoRuta =
     !!seguimiento?.viaje &&
-    !seguimiento.ruta &&
+    (!seguimiento.ruta || (nextStop?.state === 'ok' && !enRuta)) &&
     !seguimiento.sinRuta &&
     paradas.some((s) => s.status === 'pending' && s.lat !== null && s.lng !== null);
 
@@ -93,8 +122,9 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
             const esProxima = !hecha && stop.id === proxima?.id;
             const e = esProxima ? 'next' : hecha ? 'done' : 'todo';
             const estadoTexto = ESTADO[stop.status] ?? 'Pendiente';
+            const mover = botones(stop);
             return (
-              <li key={stop.id} data-e={e}>
+              <li key={stop.id} data-e={e} className={mover ? 'tl-movible' : undefined}>
                 <span className="tl-mk" aria-hidden="true">
                   {hecha && <Tilde />}
                 </span>
@@ -107,13 +137,11 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
                     {esProxima ? (
                       <>
                         <span className="m-tl-badge m-tl-badge--proxima">
-                          {nextStop?.state === 'ok'
-                            ? `PRÓXIMA · ${formatMinutes(nextStop.durationS)}`
-                            : 'PRÓXIMA'}
+                          {tramo ? `PRÓXIMA · ${formatMinutes(tramo.durationS)}` : 'PRÓXIMA'}
                         </span>
-                        {nextStop?.state === 'ok' && (
+                        {tramo && (
                           <span className="m-tl-badge m-tl-badge--gris">
-                            {formatDistance(nextStop.distanceM)}
+                            {formatDistance(tramo.distanceM)}
                           </span>
                         )}
                         {stop.status === 'arrived' && (
@@ -137,7 +165,7 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
                   {esProxima && (
                     <span className="tl-sub">
                       {truck
-                        ? nextStop?.state === 'ok'
+                        ? tramo
                           ? 'En camino'
                           : calculandoRuta
                             ? 'Calculando ruta…'
@@ -146,6 +174,7 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
                     </span>
                   )}
                 </div>
+                {mover}
               </li>
             );
           })}
@@ -182,8 +211,9 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
         const hecha = stop.status === 'delivered';
         const esProxima = !hecha && stop.id === proxima?.id;
         const e = esProxima ? 'next' : hecha ? 'done' : 'todo';
+        const mover = botones(stop);
         return (
-          <li key={stop.id} data-e={e}>
+          <li key={stop.id} data-e={e} className={mover ? 'tl-movible' : undefined}>
             <span className="tl-mk" aria-hidden="true">
               {hecha && <Tilde />}
             </span>
@@ -191,9 +221,7 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
               {esProxima && (
                 <div className="tl-top">
                   <span className="tl-chip">Próxima</span>
-                  {nextStop?.state === 'ok' && (
-                    <span className="tl-min">{formatMinutes(nextStop.durationS)}</span>
-                  )}
+                  {tramo && <span className="tl-min">{formatMinutes(tramo.durationS)}</span>}
                 </div>
               )}
               <b className="tl-dir" title={stop.address}>
@@ -202,8 +230,8 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
               {stop.receiver && <span className="tl-rec">{stop.receiver}</span>}
               {esProxima && truck ? (
                 <span className="tl-sub">
-                  {nextStop?.state === 'ok'
-                    ? `${formatDistance(nextStop.distanceM)} de distancia`
+                  {tramo
+                    ? `${formatDistance(tramo.distanceM)} de distancia`
                     : calculandoRuta
                       ? 'Calculando ruta…'
                       : 'Sin ruta disponible'}
@@ -215,10 +243,58 @@ export function StopTimeline({ stops, truck = null, movil = false }: Props) {
                 </span>
               )}
             </div>
+            {mover}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/*
+ * Usan `aria-disabled` y no `disabled`: un botón deshabilitado pierde el foco, y
+ * con teclado hay que poder seguir moviendo la misma parada.
+ */
+function Mover({
+  stop,
+  primera,
+  ultima,
+  moviendo,
+  onMover,
+}: {
+  stop: TripStop;
+  primera: boolean;
+  ultima: boolean;
+  moviendo: boolean;
+  onMover: (stopId: number, paso: -1 | 1) => void;
+}) {
+  const sinSubir = moviendo || primera;
+  const sinBajar = moviendo || ultima;
+  return (
+    <div className="tl-mover">
+      <button
+        type="button"
+        aria-label={`Subir la parada ${stop.seq}`}
+        title="Subir"
+        aria-disabled={sinSubir}
+        onClick={() => !sinSubir && onMover(stop.id, -1)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 14.5l6-6 6 6" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        aria-label={`Bajar la parada ${stop.seq}`}
+        title="Bajar"
+        aria-disabled={sinBajar}
+        onClick={() => !sinBajar && onMover(stop.id, 1)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 9.5l6 6 6-6" />
+        </svg>
+      </button>
+    </div>
   );
 }
 

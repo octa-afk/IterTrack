@@ -10,11 +10,12 @@ import time
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.orm import Session
 
 from source import models, schemas
 from source.database.database import get_db
+from source.schemas.destination import MAX_TRIP_STOPS
 from source.services.auth import get_current_user, require_org_admin
 from source.services.geocoding import Geocoder, GeoSuggestion, get_geocoder, normalize_address
 from source.services.routing import Router, get_router
@@ -54,12 +55,23 @@ def _store_cache(
 ) -> models.AddressCache:
     entry = _get_cached(db, organization_id, address)
     if entry is None:
-        entry = models.AddressCache(
+        nueva = models.AddressCache(
             organization_id=organization_id,
             address_norm=normalize_address(address),
             address_raw=address,
+            lat=lat,
+            lng=lng,
+            provider=provider,
         )
-        db.add(entry)
+        try:
+            with db.begin_nested():
+                db.add(nueva)
+            entry = nueva
+        except IntegrityError:
+            # Otro pedido guardó la misma dirección mientras tanto (un doble envío).
+            entry = _get_cached(db, organization_id, address)
+            if entry is None:
+                raise
     entry.lat = lat
     entry.lng = lng
     entry.provider = provider
@@ -105,6 +117,26 @@ def _resolve_coordinates(
     return result.lat, result.lng, result.provider, result.confidence, False
 
 
+def _new_stop(
+    trip_id: int,
+    seq: int,
+    stop: schemas.StopCreate,
+    coordinates: tuple[float | None, float | None, str | None, float | None, bool],
+) -> models.TripStop:
+    lat, lng, source, confidence, needs_review = coordinates
+    return models.TripStop(
+        trip_id=trip_id,
+        seq=seq,
+        address=stop.address,
+        lat=lat,
+        lng=lng,
+        geo_source=source,
+        geo_confidence=confidence,
+        needs_review=needs_review,
+        receiver=stop.receiver,
+    )
+
+
 def _get_trip(db: Session, organization_id: int, trip_id: int) -> models.Trip:
     trip = (
         db.query(models.Trip)
@@ -119,6 +151,41 @@ def _get_trip(db: Session, organization_id: int, trip_id: int) -> models.Trip:
             status_code=status.HTTP_404_NOT_FOUND, detail="Viaje no encontrado"
         )
     return trip
+
+
+def _ensure_open(trip: models.Trip) -> None:
+    if trip.status not in OPEN_TRIP_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="El viaje ya no está abierto"
+        )
+
+
+def _lock_open_trip(db: Session, trip: models.Trip) -> None:
+    """Bloquea la fila del viaje hasta el commit y confirma que sigue abierto.
+
+    Serializa la edición de paradas con otras ediciones y con la telemetría
+    (`trip_progress._open_trip` bloquea la misma fila): lo que se lea después del
+    bloqueo no cambia hasta terminar la transacción.
+    """
+    try:
+        db.refresh(trip, with_for_update=True)
+    except InvalidRequestError:
+        # Lo borraron entre que se buscó y se bloqueó.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Viaje no encontrado"
+        ) from None
+    _ensure_open(trip)
+
+
+def _current_stops(db: Session, trip_id: int) -> list[models.TripStop]:
+    """Las paradas tal como están en la base, en orden de recorrido."""
+    return (
+        db.query(models.TripStop)
+        .filter(models.TripStop.trip_id == trip_id)
+        .order_by(models.TripStop.seq)
+        .populate_existing()
+        .all()
+    )
 
 
 def _trip_origin(
@@ -435,22 +502,8 @@ def create_trip(
     db.flush()
 
     for index, stop in enumerate(payload.stops):
-        lat, lng, source, confidence, needs_review = _resolve_coordinates(
-            db, organization_id, stop, geocoder
-        )
-        db.add(
-            models.TripStop(
-                trip_id=trip.id,
-                seq=index + 1,
-                address=stop.address,
-                lat=lat,
-                lng=lng,
-                geo_source=source,
-                geo_confidence=confidence,
-                needs_review=needs_review,
-                receiver=stop.receiver,
-            )
-        )
+        coordinates = _resolve_coordinates(db, organization_id, stop, geocoder)
+        db.add(_new_stop(trip.id, index + 1, stop, coordinates))
 
     db.commit()
     db.refresh(trip)
@@ -573,6 +626,81 @@ def get_trip_route(
         "duration_s": result.duration_s,
         "geometry": [[lat, lng] for lat, lng in result.points],
     }
+
+
+@trips_router.post(
+    "/{trip_id}/stops",
+    response_model=schemas.TripResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_stop(
+    trip_id: int,
+    payload: schemas.StopCreate,
+    db: Session = Depends(get_db),
+    geocoder: Geocoder = Depends(get_geocoder),
+    current_user: models.User = Depends(require_org_admin),
+):
+    """Suma una parada al final del viaje abierto, sin tocar las que ya tiene."""
+    organization_id = current_user.organization_id
+    trip = _get_trip(db, organization_id, trip_id)
+    # Para no consultar al proveedor por un viaje ya cerrado; la comprobación que
+    # vale es la de después del bloqueo.
+    _ensure_open(trip)
+    # Antes de bloquear: el proveedor puede tardar y la telemetría esperaría.
+    coordinates = _resolve_coordinates(db, organization_id, payload, geocoder)
+
+    _lock_open_trip(db, trip)
+    stops = _current_stops(db, trip.id)
+    if len(stops) >= MAX_TRIP_STOPS:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"El viaje ya tiene el máximo de {MAX_TRIP_STOPS} paradas",
+        )
+    seq = stops[-1].seq + 1 if stops else 1
+    db.add(_new_stop(trip.id, seq, payload, coordinates))
+    db.commit()
+    db.refresh(trip)
+    return trip
+
+
+@trips_router.put("/{trip_id}/stops/order", response_model=schemas.TripResponse)
+def reorder_stops(
+    trip_id: int,
+    payload: schemas.StopOrder,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_org_admin),
+):
+    """Cambia el orden de las paradas pendientes del viaje abierto.
+
+    Las que ya se alcanzaron conservan su lugar: las pendientes se reparten, en
+    el orden nuevo, los `seq` que ya ocupaban. La lista tiene que traer
+    exactamente las pendientes actuales; si el camión llegó a una o alguien sumó
+    otra mientras tanto, se rechaza en lugar de adivinar dónde va.
+    """
+    trip = _get_trip(db, current_user.organization_id, trip_id)
+    _lock_open_trip(db, trip)
+    pending = {
+        stop.id: stop
+        for stop in _current_stops(db, trip.id)
+        if stop.status == "pending"
+    }
+    if set(payload.stop_ids) != set(pending):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Las paradas pendientes cambiaron; actualizá e intentá de nuevo",
+        )
+
+    slots = [stop.seq for stop in pending.values()]
+    # En dos pasos por `uq_trip_stops_trip_seq`: permutar directo repetiría un
+    # `seq` a mitad de camino. Los negativos no chocan con ninguno existente.
+    for stop in pending.values():
+        stop.seq = -stop.seq
+    db.flush()
+    for seq, stop_id in zip(slots, payload.stop_ids, strict=True):
+        pending[stop_id].seq = seq
+    db.commit()
+    db.refresh(trip)
+    return trip
 
 
 @trips_router.patch(

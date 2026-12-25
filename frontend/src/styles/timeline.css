@@ -40,6 +40,19 @@
 .tl-lista li[data-e='done'] .tl-estado{color:#02ad11}
 .tl-lista li[data-e='done'] .tl-estado i{background:#02ad11;box-shadow:0 0 0 2px #c0ebc4}
 
+/* Subir y bajar una parada pendiente: tercera columna, sólo con el viaje editable. */
+.tl-lista li.tl-movible{grid-template-columns:29px minmax(0,1fr) auto}
+.tl-mover{display:flex;flex-direction:column;align-self:start;gap:4px}
+.tl-mover button{
+  display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;cursor:pointer;
+  background:var(--g-fill);color:var(--ink);
+}
+.tl-mover button:hover{background:var(--g-fill2)}
+.tl-mover button[aria-disabled='true']{opacity:.4;cursor:default}
+.tl-mover button[aria-disabled='true']:hover{background:var(--g-fill)}
+.tl-mover button:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.tl-mover svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
 /* Fila que pliega las paradas completadas cuando son muchas. */
 .tl-colapsa{
   all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;

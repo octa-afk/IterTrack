@@ -35,11 +35,19 @@ def distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 def _open_trip(db: Session, truck_id: int) -> Trip | None:
-    """El viaje abierto del camión; si hubiera más de uno, el más reciente."""
+    """El viaje abierto del camión; si hubiera más de uno, el más reciente.
+
+    Bloquea la fila hasta el commit del llamador: así un punto no cierra el viaje
+    ni marca una parada mientras se le agregan o reordenan destinos.
+    `populate_existing` descarta lo que la sesión tuviera cargado de antes,
+    paradas incluidas, para decidir sobre lo que hay en la base.
+    """
     return (
         db.query(Trip)
         .filter(Trip.truck_id == truck_id, Trip.status.in_(OPEN_TRIP_STATUSES))
         .order_by(Trip.departure_at.desc())
+        .with_for_update()
+        .populate_existing()
         .first()
     )
 
@@ -55,13 +63,16 @@ def _start_at_depot(db: Session, trip: Trip, lat: float, lng: float) -> None:
 
 
 def _next_pending_stop(trip: Trip) -> TripStop | None:
-    """La parada que toca: la primera por orden que no está entregada.
+    """La parada que toca: la primera por orden, con coordenada, sin entregar.
 
     El viaje es secuencial. Si el camión pasa cerca de la parada 3 antes de
     llegar a la 1, no se marca nada: darla por hecha desordenaría el recorrido
-    que el dador de carga pactó.
+    que el dador de carga pactó. Una sin ubicar no se puede confirmar y se
+    saltea, igual que en la ruta del mapa: si no, frenaría a todas las que siguen.
     """
     for stop in trip.stops:
+        if stop.lat is None or stop.lng is None:
+            continue
         if stop.status in ("pending", "arrived"):
             return stop
     return None

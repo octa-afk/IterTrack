@@ -2,6 +2,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+# Tope de paradas por viaje: vale para el alta y para las que se suman después.
+MAX_TRIP_STOPS = 200
+
 
 class DepotCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -94,7 +97,7 @@ class TripCreate(BaseModel):
     driver_name: str | None = Field(default=None, max_length=120)
     # Con tope: Caddy rechaza cuerpos de más de 256 KB.
     notes: str | None = Field(default=None, max_length=2000)
-    stops: list[StopCreate] = Field(..., min_length=1, max_length=200)
+    stops: list[StopCreate] = Field(..., min_length=1, max_length=MAX_TRIP_STOPS)
 
     @field_validator("departure_at")
     @classmethod
@@ -102,6 +105,21 @@ class TripCreate(BaseModel):
         """Sin zona, "07:30" puede ser Córdoba o UTC y la salida se corre 3 h."""
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("departure_at must include timezone")
+        return value
+
+
+class StopOrder(BaseModel):
+    """Orden nuevo de las paradas pendientes: van todas, una vez cada una."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stop_ids: list[int] = Field(..., min_length=1, max_length=MAX_TRIP_STOPS)
+
+    @field_validator("stop_ids")
+    @classmethod
+    def reject_duplicates(cls, value: list[int]) -> list[int]:
+        if len(set(value)) != len(value):
+            raise ValueError("stop_ids no puede tener repetidos")
         return value
 
 

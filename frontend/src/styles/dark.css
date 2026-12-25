@@ -150,6 +150,8 @@
 :root[data-theme='dark'] .tl-estado i { box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 1px rgba(205, 220, 255, 0.3); background: rgba(205, 220, 255, 0.3); }
 :root[data-theme='dark'] .tl-lista li[data-e='done'] .tl-estado i { background: #02ad11; box-shadow: 0 0 0 2px rgba(2, 173, 17, 0.3); }
 
+:root[data-theme='dark'] .tl-mover button:focus-visible { outline-color: #93afff; }
+
 /* Botón de tema */
 .tema-btn {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0;

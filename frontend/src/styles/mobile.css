@@ -1165,6 +1165,14 @@
   color: #92400e;
 }
 
+/* Subir y bajar paradas: área táctil de 44 px, plana y opaca. */
+.m-app .m-tl-lista li .tl-mover button {
+  width: 44px;
+  height: 44px;
+  background: var(--m-fill);
+  color: var(--m-ink);
+}
+
 .m-rutas-danger {
   color: #c22b26;
 }

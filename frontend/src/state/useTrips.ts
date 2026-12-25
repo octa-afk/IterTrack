@@ -2,15 +2,18 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import {
+  addTripStop,
   createCharger,
   createTrip,
   deleteTrip,
   listChargers,
   listTrips,
+  reorderTripStops,
 } from '../api/destinations';
 import { listTrucks } from '../api/trucks';
-import type { Charger, Trip } from '../api/types';
+import type { Charger, Trip, TripStopPayload } from '../api/types';
 import type { StateKind } from '../components/StateIcon';
+import { refrescarSeguimiento } from './seguimientoViaje';
 import { useDashboard } from './useDashboard';
 
 /*
@@ -41,6 +44,15 @@ export const HORA_LOCAL = (iso: string) =>
     hour12: false,
   });
 
+const PENDIENTE_DE_UBICAR =
+  'No se pudo ubicar la dirección: ese destino no sale en el mapa ni se marca solo como entregado.';
+
+/** Resultado de enviar el formulario: el viaje y si el destino se sumó a uno que ya existía. */
+export interface Envio {
+  viaje: Trip;
+  agregada: boolean;
+}
+
 export function valorLocalPorDefecto(): string {
   const ahora = new Date();
   ahora.setMinutes(0, 0, 0);
@@ -50,6 +62,13 @@ export function valorLocalPorDefecto(): string {
     ahora.getHours(),
   )}:${pad(ahora.getMinutes())}`;
 }
+
+const estaAbierto = (trip: Trip) =>
+  trip.status === 'planned' || trip.status === 'in_progress';
+
+/* El mismo orden que `GET /trips`: salida más reciente primero. */
+const porSalida = (a: Trip, b: Trip) =>
+  Date.parse(b.departure_at) - Date.parse(a.departure_at) || b.id - a.id;
 
 export function useTrips() {
   const { role, trucks: flota, verRecorrido, ready } = useDashboard();
@@ -78,8 +97,9 @@ export function useTrips() {
   const [nuevoDador, setNuevoDador] = useState('');
 
   const [chargerId, setChargerId] = useState('');
-  // `?camion=<id>` llega desde el detalle de un camión sin viaje: queda elegido.
-  const [truckId, setTruckId] = useState(() => params.get('camion') ?? '');
+  // `?camion=<id>` llega desde el detalle de un camión o de un viaje: queda elegido.
+  // `null` es «sin elegir todavía»; `''` es «Sin asignar», elegido a propósito.
+  const [truckId, setTruckId] = useState<string | null>(() => params.get('camion'));
   const [destino, setDestino] = useState('');
   // Sugerencia elegida del listado: viaja con su coordenada ya resuelta.
   const [elegido, setElegido] = useState<{ lat: number; lng: number } | null>(null);
@@ -87,6 +107,11 @@ export function useTrips() {
   const [aBorrar, setABorrar] = useState<number | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [salida, setSalida] = useState(valorLocalPorDefecto);
+  const [moviendo, setMoviendo] = useState(false);
+  const moviendoRef = useRef(false);
+  /* Cambios aplicados con la respuesta de la API: una carga pedida antes trae datos viejos. */
+  const cambiosRef = useRef(0);
+  const falloCargaRef = useRef('');
 
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -95,6 +120,7 @@ export function useTrips() {
     let cancelado = false;
 
     async function cargar() {
+      const cambiosAlPedir = cambiosRef.current;
       try {
         const [viajes, dadores, camiones] = await Promise.all([
           listTrips(),
@@ -102,17 +128,24 @@ export function useTrips() {
           puedeEditar ? listTrucks() : Promise.resolve([]),
         ]);
         if (cancelado) return;
+        if (cambiosRef.current !== cambiosAlPedir) {
+          setReloadKey((n) => n + 1);
+          return;
+        }
         setTrips(viajes);
         setChargers(dadores);
         setCamiones(camiones);
-        setError('');
+        /* Sólo se borra el error de una carga anterior: el de una acción se tiene que leer. */
+        const previo = falloCargaRef.current;
+        falloCargaRef.current = '';
+        if (previo) setError((actual) => (actual === previo ? '' : actual));
         setCargaFallida(false);
       } catch (fallo) {
         if (cancelado) return;
         setCargaFallida(true);
-        setError(
-          fallo instanceof ApiError ? fallo.message : 'No se pudieron cargar los viajes',
-        );
+        falloCargaRef.current =
+          fallo instanceof ApiError ? fallo.message : 'No se pudieron cargar los viajes';
+        setError(falloCargaRef.current);
       } finally {
         if (!cancelado) setCargando(false);
       }
@@ -124,22 +157,41 @@ export function useTrips() {
     };
   }, [ready, puedeEditar, reloadKey]);
 
-  // Un camión ocupado no se oculta: se puede elegir y el viaje anterior se
-  // cancela. La lista completa viene de /trucks; la ocupación, de los viajes.
+  // Un camión ocupado no se oculta: se puede elegir y el destino se suma a su
+  // viaje. La lista completa viene de /trucks; la ocupación, de los viajes.
   const ocupados = new Set(
     trips
-      .filter((trip) => trip.status === 'planned' || trip.status === 'in_progress')
+      .filter(estaAbierto)
       .map((trip) => trip.truck_id)
       .filter((id): id is number => id !== null),
   );
 
   // El valor por defecto se deriva en render: escribirlo desde el efecto
   // dispara un render en cascada sin necesidad. Sólo se preselecciona un camión
-  // libre: con todos ocupados se arranca en "Sin asignar", porque elegir uno
-  // cancela su viaje y eso no puede pasar sin que alguien lo decida.
+  // libre: con todos ocupados se arranca en "Sin asignar", porque sumar una
+  // parada al viaje de otro tiene que decidirlo alguien.
   const chargerSeleccionado = chargerId || String(chargers[0]?.id ?? '');
   const primerLibre = camiones.find((t) => !ocupados.has(t.id));
-  const truckSeleccionado = truckId || String(primerLibre?.id ?? '');
+  const truckSeleccionado = truckId ?? String(primerLibre?.id ?? '');
+
+  /* `trips` viene ordenado por salida: el primero abierto es el más reciente, como en el backend. */
+  const viajeAbiertoDe = (id: number) =>
+    trips.find((trip) => trip.truck_id === id && estaAbierto(trip));
+  const viajeAbiertoDelCamion = truckSeleccionado
+    ? viajeAbiertoDe(Number(truckSeleccionado))
+    : undefined;
+  /** Número que va a tener el destino si se suma a ese viaje. */
+  const numeroDeParada =
+    Math.max(0, ...(viajeAbiertoDelCamion?.stops.map((stop) => stop.seq) ?? [])) + 1;
+
+  /* La respuesta de la API ya es el viaje actualizado: se usa sin esperar la recarga. */
+  const guardarViaje = (viaje: Trip) => {
+    cambiosRef.current += 1;
+    setTrips((actuales) =>
+      [viaje, ...actuales.filter((t) => t.id !== viaje.id)].sort(porSalida),
+    );
+    if (viaje.truck_id !== null) refrescarSeguimiento(viaje.truck_id);
+  };
 
   const agregarDador = async () => {
     if (guardandoDadorRef.current) return;
@@ -159,41 +211,99 @@ export function useTrips() {
     }
   };
 
-  const camionOcupado = truckSeleccionado !== '' && ocupados.has(Number(truckSeleccionado));
-
-  const enviar = async (event?: FormEvent): Promise<boolean> => {
+  /* Con un viaje abierto en el camión elegido, el destino se le suma; si no, se crea uno. */
+  const enviar = async (event?: FormEvent): Promise<Envio | null> => {
     event?.preventDefault();
-    if (enviandoRef.current) return false;
+    if (enviandoRef.current) return null;
     enviandoRef.current = true;
     setError('');
     setAviso('');
     setEnviando(true);
+    const abierto = viajeAbiertoDelCamion;
+    const parada: TripStopPayload = elegido
+      ? { address: destino, lat: elegido.lat, lng: elegido.lng }
+      : { address: destino };
     try {
-      const viaje = await createTrip({
-        charger_id: Number(chargerSeleccionado),
-        truck_id: truckSeleccionado ? Number(truckSeleccionado) : null,
-        replace_open_trip: camionOcupado,
-        // `datetime-local` no lleva zona: el ISO la agrega en UTC y el backend
-        // la exige, así que "07:30" no se interpreta como UTC por accidente.
-        departure_at: new Date(salida).toISOString(),
-        stops: [elegido ? { address: destino, lat: elegido.lat, lng: elegido.lng } : { address: destino }],
-      });
-      const pendiente = viaje.stops.some((stop) => stop.needs_review);
-      setAviso(
-        pendiente
-          ? `Viaje #${viaje.id} creado. El destino quedó pendiente de ubicar: resolvelo desde el pin en el mapa.`
-          : `Viaje #${viaje.id} creado.`,
-      );
+      let viaje: Trip;
+      if (abierto) {
+        viaje = await addTripStop(abierto.id, parada);
+        const agregada = viaje.stops.reduce((ultima, s) => (s.seq > ultima.seq ? s : ultima));
+        const chapa =
+          camiones.find((t) => t.id === abierto.truck_id)?.plate ?? patente(abierto.truck_id);
+        setAviso(
+          `Parada ${agregada.seq} agregada al viaje de ${chapa}.${
+            agregada.needs_review ? ` ${PENDIENTE_DE_UBICAR}` : ''
+          }`,
+        );
+      } else {
+        viaje = await createTrip({
+          charger_id: Number(chargerSeleccionado),
+          truck_id: truckSeleccionado ? Number(truckSeleccionado) : null,
+          // `datetime-local` no lleva zona: el ISO la agrega en UTC y el backend
+          // la exige, así que "07:30" no se interpreta como UTC por accidente.
+          departure_at: new Date(salida).toISOString(),
+          stops: [parada],
+        });
+        const pendiente = viaje.stops.some((stop) => stop.needs_review);
+        setAviso(`Viaje #${viaje.id} creado.${pendiente ? ` ${PENDIENTE_DE_UBICAR}` : ''}`);
+      }
+      guardarViaje(viaje);
+      // El camión queda elegido: el destino siguiente va a este mismo viaje.
+      setTruckId(truckSeleccionado);
       setDestino('');
       setElegido(null);
       setReloadKey((n) => n + 1);
-      return true;
+      return { viaje, agregada: abierto !== undefined };
     } catch (fallo) {
-      setError(fallo instanceof ApiError ? fallo.message : 'No se pudo crear el viaje');
-      return false;
+      const estado = fallo instanceof ApiError ? fallo.status : 0;
+      // 404/409: lo que se veía quedó viejo (el viaje se cerró, o el camión ya tiene uno).
+      if (estado === 404 || estado === 409) setReloadKey((n) => n + 1);
+      if (!abierto && estado === 409) {
+        setError(
+          'Ese camión ya tiene un viaje abierto. Volvé a enviar el destino para sumarlo como parada.',
+        );
+      } else {
+        setError(
+          fallo instanceof ApiError
+            ? fallo.message
+            : abierto
+              ? 'No se pudo agregar la parada'
+              : 'No se pudo crear el viaje',
+        );
+      }
+      return null;
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
+    }
+  };
+
+  /* Intercambia una parada pendiente con la pendiente vecina. */
+  const moverParada = async (tripId: number, stopId: number, paso: -1 | 1) => {
+    if (moviendoRef.current) return;
+    const viaje = trips.find((t) => t.id === tripId);
+    if (!viaje) return;
+    const orden = viaje.stops
+      .filter((stop) => stop.status === 'pending')
+      .sort((a, b) => a.seq - b.seq)
+      .map((stop) => stop.id);
+    const desde = orden.indexOf(stopId);
+    const hasta = desde + paso;
+    if (desde < 0 || hasta < 0 || hasta >= orden.length) return;
+    [orden[desde], orden[hasta]] = [orden[hasta], orden[desde]];
+
+    moviendoRef.current = true;
+    setMoviendo(true);
+    setError('');
+    setAviso('');
+    try {
+      guardarViaje(await reorderTripStops(tripId, orden));
+    } catch (fallo) {
+      setError(fallo instanceof ApiError ? fallo.message : 'No se pudo cambiar el orden');
+      setReloadKey((n) => n + 1);
+    } finally {
+      moviendoRef.current = false;
+      setMoviendo(false);
     }
   };
 
@@ -218,7 +328,7 @@ export function useTrips() {
 
   const reiniciarAlta = useCallback((truckInicial = '') => {
     setChargerId('');
-    setTruckId(truckInicial);
+    setTruckId(truckInicial || null);
     setCreandoDador(false);
     setNuevoDador('');
     setDestino('');
@@ -284,7 +394,11 @@ export function useTrips() {
     truckId,
     setTruckId,
     truckSeleccionado,
-    camionOcupado,
+    viajeAbiertoDe,
+    viajeAbiertoDelCamion,
+    numeroDeParada,
+    moverParada,
+    moviendo,
     ocupados,
     destino,
     setDestino,

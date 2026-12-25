@@ -19,6 +19,7 @@ export interface RutaViaje {
   geometry: [number, number][];
   distance: number;
   duration: number;
+  stopId: number;
   stopSeq: number;
   /** Largo de `geometry` en metros, para escalar distancia y tiempo restantes. */
   total: number;
@@ -40,6 +41,8 @@ export interface Seguimiento {
   getSnapshot(): EstadoViaje;
   /** El camión se alejó de la ruta: hay que pedirla de nuevo desde donde está. */
   solicitarRuta(): void;
+  /** El viaje se acaba de editar acá: consultar ya, sin esperar al próximo latido. */
+  refrescar(): void;
 }
 
 /*
@@ -60,11 +63,33 @@ const CONSERVAR_MS = 60_000;
 
 const seguimientos = new Map<number, Seguimiento>();
 
-/** Firma del viaje: si cambia, la ruta apunta a otra parada (o a otro lugar). */
+/** Próxima parada con coordenada: a la que apunta la ruta, como en el backend. */
+function destinoDe(viaje: Trip) {
+  return viaje.stops.find(
+    (stop) => stop.status === 'pending' && stop.lat !== null && stop.lng !== null,
+  );
+}
+
+/** Firma del viaje: si cambia, hay que redibujar paradas (nuevas, movidas o reordenadas). */
 function firmaDe(viaje: Trip): string {
   return `${viaje.id}|${viaje.stops
-    .map((stop) => `${stop.id}:${stop.status}:${stop.lat}:${stop.lng}`)
+    .map((stop) => `${stop.id}:${stop.seq}:${stop.status}:${stop.lat}:${stop.lng}`)
     .join(',')}`;
+}
+
+/*
+ * Firma de la ruta: la próxima parada y lo que ya se recorrió. Sumar un destino
+ * al final o reordenar los de atrás no cambia el tramo, así que no se vuelve a
+ * pedir al proveedor.
+ */
+function firmaRutaDe(viaje: Trip): string {
+  const destino = destinoDe(viaje);
+  const avance = viaje.stops
+    .filter((stop) => stop.status !== 'pending')
+    .map((stop) => `${stop.id}:${stop.status}`)
+    .sort()
+    .join(',');
+  return `${viaje.id}|${destino?.id}:${destino?.seq}:${destino?.lat}:${destino?.lng}|${avance}`;
 }
 
 function crearSeguimiento(truckId: number): Seguimiento {
@@ -72,6 +97,7 @@ function crearSeguimiento(truckId: number): Seguimiento {
   let estado = INICIAL;
   let polling: Polling | null = null;
   let firma = '';
+  let firmaRuta = '';
   let hayQuePedir = false;
   let reintentarEn = 0;
   let olvidar: number | undefined;
@@ -98,6 +124,7 @@ function crearSeguimiento(truckId: number): Seguimiento {
     );
     if (!activo) {
       firma = '';
+      firmaRuta = '';
       hayQuePedir = false;
       publicar({ cargado: true, viaje: null, ruta: null, sinRuta: false });
       return;
@@ -105,25 +132,39 @@ function crearSeguimiento(truckId: number): Seguimiento {
 
     let { ruta, sinRuta } = estado;
     let viaje = estado.viaje;
+    /* La ruta apunta a la primera parada pendiente, como el backend. */
+    const destino = destinoDe(activo);
     const nuevaFirma = firmaDe(activo);
     if (nuevaFirma !== firma) {
       firma = nuevaFirma;
       viaje = activo;
-      ruta = null;
-      sinRuta = false;
-      hayQuePedir = true;
-      reintentarEn = 0;
+      const nuevaFirmaRuta = firmaRutaDe(activo);
+      if (nuevaFirmaRuta !== firmaRuta) {
+        firmaRuta = nuevaFirmaRuta;
+        ruta = null;
+        sinRuta = false;
+        hayQuePedir = true;
+        reintentarEn = 0;
+      }
+      /* Si la parada de la ruta sigue pendiente pero ya no es la próxima, la reordenaron:
+         el trazo anterior llevaría a otro lado y no se conserva. */
+      const anterior = estado.ruta;
+      const reordenada =
+        !!anterior &&
+        anterior.stopId !== destino?.id &&
+        activo.stops.some((stop) => stop.id === anterior.stopId && stop.status === 'pending');
       /* Las paradas ya están: se publican ahora y no después de la ruta. Pedirla al
          proveedor de ruteo es lo lento (puede tardar segundos) y el panel del camión
-         no tiene por qué esperarla para mostrar el viaje. Se conserva la ruta anterior hasta
-         que llegue la nueva, como antes. */
-      publicar({ cargado: true, viaje, ruta: estado.ruta, sinRuta: estado.sinRuta });
+         no tiene por qué esperarla para mostrar el viaje. Salvo que se haya reordenado,
+         se conserva la ruta anterior hasta que llegue la nueva. */
+      publicar({
+        cargado: true,
+        viaje,
+        ruta: reordenada ? null : estado.ruta,
+        sinRuta: estado.sinRuta,
+      });
     }
 
-    /* La ruta apunta a la primera parada pendiente, como el backend. */
-    const destino = activo.stops.find(
-      (stop) => stop.status === 'pending' && stop.lat !== null && stop.lng !== null,
-    );
     if (!destino) {
       hayQuePedir = false;
       ruta = null;
@@ -137,6 +178,7 @@ function crearSeguimiento(truckId: number): Seguimiento {
           geometry,
           distance: nueva.distance_m,
           duration: nueva.duration_s,
+          stopId: nueva.stop_id,
           stopSeq: nueva.stop_seq,
           total: largoGeometria(geometry),
         };
@@ -179,6 +221,9 @@ function crearSeguimiento(truckId: number): Seguimiento {
       hayQuePedir = true;
       polling?.ahora();
     },
+    refrescar() {
+      polling?.ahora();
+    },
   };
   return seguimiento;
 }
@@ -191,6 +236,11 @@ export function seguimientoDe(truckId: number): Seguimiento {
     seguimientos.set(truckId, seguimiento);
   }
   return seguimiento;
+}
+
+/** Consulta ya el viaje de un camión, si alguien lo está mirando. */
+export function refrescarSeguimiento(truckId: number): void {
+  seguimientos.get(truckId)?.refrescar();
 }
 
 const sinSuscripcion = () => () => {};
