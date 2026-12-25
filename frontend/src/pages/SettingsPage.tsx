@@ -1,6 +1,8 @@
 import { DepotSection } from '../components/DepotSection';
 import { ProfileForms } from '../components/ProfileForms';
+import { SessionsSection } from '../components/SessionsSection';
 import { SpeedLimitSection } from '../components/SpeedLimitSection';
+import { StatusRulesSection } from '../components/StatusRulesSection';
 import { TeamSection } from '../components/TeamSection';
 
 export default function SettingsPage() {
@@ -9,7 +11,9 @@ export default function SettingsPage() {
       <ProfileForms cardClass="card form-card" />
       <TeamSection cardClass="card form-card" />
       <SpeedLimitSection cardClass="card form-card" />
+      <StatusRulesSection cardClass="card form-card" />
       <DepotSection cardClass="card form-card" />
+      <SessionsSection cardClass="card form-card" />
     </div>
   );
 }

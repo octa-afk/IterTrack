@@ -1,9 +1,16 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from source.models.organization import MAX_SPEED_LIMIT_KMH, MIN_SPEED_LIMIT_KMH
+from source.models.organization import (
+    MAX_IDLE_BELOW_KMH,
+    MAX_SPEED_LIMIT_KMH,
+    MAX_STALE_AFTER_MIN,
+    MIN_IDLE_BELOW_KMH,
+    MIN_SPEED_LIMIT_KMH,
+    MIN_STALE_AFTER_MIN,
+)
 
 
 class OrganizationCreate(BaseModel):
@@ -31,6 +38,8 @@ class OrganizationResponse(BaseModel):
 
 class OrganizationSettings(BaseModel):
     speed_limit_kmh: int
+    stale_after_min: int
+    idle_below_kmh: int
 
     model_config = {"from_attributes": True}
 
@@ -38,7 +47,29 @@ class OrganizationSettings(BaseModel):
 class OrganizationSettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    speed_limit_kmh: int = Field(..., ge=MIN_SPEED_LIMIT_KMH, le=MAX_SPEED_LIMIT_KMH)
+    # Cualquier subconjunto; omitir un campo lo deja como está y `null` es un error.
+    speed_limit_kmh: int | None = Field(
+        default=None, ge=MIN_SPEED_LIMIT_KMH, le=MAX_SPEED_LIMIT_KMH
+    )
+    stale_after_min: int | None = Field(
+        default=None, ge=MIN_STALE_AFTER_MIN, le=MAX_STALE_AFTER_MIN
+    )
+    idle_below_kmh: int | None = Field(
+        default=None, ge=MIN_IDLE_BELOW_KMH, le=MAX_IDLE_BELOW_KMH
+    )
+
+    @field_validator("speed_limit_kmh", "stale_after_min", "idle_below_kmh")
+    @classmethod
+    def reject_null(cls, v: int | None) -> int:
+        if v is None:
+            raise ValueError("El campo no puede ser nulo")
+        return v
+
+    @model_validator(mode="after")
+    def require_a_change(self) -> "OrganizationSettingsUpdate":
+        if not self.model_fields_set:
+            raise ValueError("Indicá al menos un ajuste")
+        return self
 
 
 class MemberResponse(BaseModel):

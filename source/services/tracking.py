@@ -2,18 +2,23 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select, text
 from sqlalchemy.orm import Session
 
 from source import models, schemas
 from source.database.database import get_db
-from source.models.organization import DEFAULT_SPEED_LIMIT_KMH
+from source.models.organization import (
+    DEFAULT_IDLE_BELOW_KMH,
+    DEFAULT_SPEED_LIMIT_KMH,
+    DEFAULT_STALE_AFTER_MIN,
+)
 from source.schemas.truck import TruckActive, TruckLive, TruckReassign
 from source.services.auth import (
     get_current_user,
     require_org_admin,
     require_platform_admin,
 )
+from source.services.trip_progress import OPEN_TRIP_STATUSES
 
 router = APIRouter(prefix="/trucks", tags=["trucks"])
 
@@ -24,50 +29,100 @@ org_router = APIRouter(prefix="/organizations", tags=["trucks"])
 # Lectura ordenada por hora de medición (recorded_at), más nuevo primero; id desempata mediciones iguales.
 MEASUREMENT_ORDER = (models.TrackingPoint.recorded_at.desc(), models.TrackingPoint.id.desc())
 
-# Reglas del estado de un camión en el mapa. Sin reporte en 10 minutos se lo da
-# por apagado; arriba de la velocidad máxima de su organización es una alerta;
-# debajo de 3 km/h, el ruido del GPS de un camión parado.
-STALE_AFTER = timedelta(minutes=10)
-IDLE_BELOW_KMH = 3
+# Reglas del estado de un camión en el mapa. Cada organización fija sus umbrales
+# (`stale_after_min`, `idle_below_kmh`, `speed_limit_kmh`); estos son los valores
+# por defecto, para un punto sin organización a mano.
+STALE_AFTER = timedelta(minutes=DEFAULT_STALE_AFTER_MIN)
+IDLE_BELOW_KMH = DEFAULT_IDLE_BELOW_KMH
+
+
+def since_transfer() -> ColumnElement[bool]:
+    """Puntos medidos desde que el camión es de su organización actual.
+
+    La consulta tiene que incluir `Truck`: sin este filtro, reasignar un camión
+    le entregaría a la empresa nueva el historial de la anterior.
+    """
+    since = models.Truck.organization_since
+    return or_(since.is_(None), models.TrackingPoint.recorded_at >= since)
+
+
+def _sync_truck_id_sequence(db: Session) -> None:
+    """Pone la secuencia de `trucks.id` por encima de los ids ya usados.
+
+    Los camiones del seed y del simulador entran con id explícito, y en
+    PostgreSQL eso no avanza la secuencia: el primer alta sin id chocaría con
+    uno existente. Se corrige justo antes de pedir un id nuevo.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(
+        text(
+            "SELECT setval(pg_get_serial_sequence('trucks', 'id'), "
+            "(SELECT COALESCE(MAX(id), 1) FROM trucks))"
+        )
+    )
+
+
+# Clave fija del bloqueo consultivo que serializa las altas de camiones.
+# Cualquier entero sirve, siempre que ningún otro código use el mismo.
+TRUCK_CREATION_LOCK = 7_240_001
+
+
+def _lock_truck_creation(db: Session) -> None:
+    """Serializa las altas de camiones entre transacciones concurrentes.
+
+    Sin este bloqueo, dos altas simultáneas leen el mismo MAX(id) y eligen el
+    mismo id, o ven la patente libre a la vez y ambas insertan. El lock se toma
+    dentro de la transacción y PostgreSQL lo libera solo al terminarla.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": TRUCK_CREATION_LOCK})
+
 
 def _persist_truck(
     db: Session,
-    truck: schemas.Truck,
+    truck: schemas.TruckCreate,
     organization_id: int,
-) -> None:
+) -> schemas.Truck:
     """Create a truck for an explicit organization.
 
     No tracking point is written: telemetry only enters through
     `POST /devices/ingest`, authenticated with the device credential. A freshly
-    created truck has no position until its device reports one.
+    created truck has no position until its device reports one. Sin `id`, lo
+    asigna la base.
     """
-    if db.query(models.Truck).filter(models.Truck.id == truck.id).first():
+    _lock_truck_creation(db)
+    if truck.id is not None and db.query(models.Truck).filter(models.Truck.id == truck.id).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El camión ya existe")
     if db.query(models.Truck).filter(models.Truck.plate == truck.plate).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La patente ya existe")
 
-    db.add(models.Truck(id=truck.id, plate=truck.plate, organization_id=organization_id))
+    if truck.id is None:
+        _sync_truck_id_sequence(db)
+        row = models.Truck(plate=truck.plate, organization_id=organization_id)
+    else:
+        row = models.Truck(id=truck.id, plate=truck.plate, organization_id=organization_id)
+    db.add(row)
     db.commit()
+    return schemas.Truck(id=row.id, plate=row.plate)
 
 
 #agrega un camión a la base de datos
 @router.post("")
 def add_truck(
-    truck: schemas.Truck,
+    truck: schemas.TruckCreate,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(require_org_admin),
 ):
-    _persist_truck(db, truck, current_user.organization_id)
-    return {
-        "mensaje": "Camión agregado",
-        "truck": truck
-    }
+    created = _persist_truck(db, truck, current_user.organization_id)
+    return {"mensaje": "Camión agregado", "truck": created}
 
 
 @org_router.post("/{organization_id}/trucks")
 def add_truck_for_organization(
     organization_id: int,
-    truck: schemas.Truck,
+    truck: schemas.TruckCreate,
     db: Session = Depends(get_db),
     _current_user: models.User = Depends(require_platform_admin),
 ):
@@ -77,11 +132,8 @@ def add_truck_for_organization(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Organización no encontrada"
         )
-    _persist_truck(db, truck, organization.id)
-    return {
-        "mensaje": "Camión agregado",
-        "truck": truck
-    }
+    created = _persist_truck(db, truck, organization.id)
+    return {"mensaje": "Camión agregado", "truck": created}
 
 # Cambia el estado activo/inactivo de un camión. Solo administradores.
 @router.patch("/{truck_id}/activate")
@@ -139,7 +191,22 @@ def reassign_truck_organization(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Organización destino no encontrada",
         )
-    truck.organization_id = payload.organization_id
+    if truck.organization_id == org.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El camión ya pertenece a esa organización",
+        )
+    now = datetime.now(UTC)
+    # Los viajes abiertos son de la empresa anterior: si siguieran atados al
+    # camión, le mostrarían por dónde anda ahora que es de otra.
+    for trip in db.query(models.Trip).filter(
+        models.Trip.truck_id == truck.id,
+        models.Trip.organization_id != org.id,
+        models.Trip.status.in_(OPEN_TRIP_STATUSES),
+    ):
+        trip.status = "cancelled"
+    truck.organization_id = org.id
+    truck.organization_since = now
     # Devices assigned to the truck move with it. Without this the previous
     # tenant still owns (and can revoke) a device that now serves another
     # organization, while the new tenant cannot manage it at all.
@@ -153,7 +220,8 @@ def reassign_truck_organization(
         .all()
     )
     for device in assigned_devices:
-        device.organization_id = payload.organization_id
+        device.organization_id = org.id
+        device.organization_since = now
     db.commit()
     db.refresh(truck)
     return {
@@ -171,7 +239,7 @@ def get_latest_truck_location(truck_id: int, db: Session=Depends(get_db), curren
                  status_code=status.HTTP_404_NOT_FOUND,
                  detail="camión no encontrado"
             )
-    latest_point = (db.query(models.TrackingPoint).filter(models.TrackingPoint.truck_id==truck_id).order_by(*MEASUREMENT_ORDER).first()
+    latest_point = (db.query(models.TrackingPoint).join(models.Truck).filter(models.TrackingPoint.truck_id==truck_id, since_transfer()).order_by(*MEASUREMENT_ORDER).first()
     )
 
     if not latest_point:
@@ -193,7 +261,8 @@ def get_history_truck(truck_id: int, limit: int = Query(100, ge=1, le=1000), db:
          )
     locations = (
          db.query(models.TrackingPoint)
-         .filter(models.TrackingPoint.truck_id==truck_id)
+         .join(models.Truck)
+         .filter(models.TrackingPoint.truck_id==truck_id, since_transfer())
          .order_by(*MEASUREMENT_ORDER)
          .limit(limit)
          .all()
@@ -210,9 +279,10 @@ def delete_truck_iter(truck_id: int, db: Session = Depends(get_db), current_user
             status_code=status.HTTP_404_NOT_FOUND,
             detail="camión no encontrado"
         )
-    db.query(models.TrackingPoint).filter(
-        models.TrackingPoint.truck_id == truck_id
-    ).delete()
+    points = db.query(models.TrackingPoint).filter(models.TrackingPoint.truck_id == truck_id)
+    if truck.organization_since is not None:
+        points = points.filter(models.TrackingPoint.recorded_at >= truck.organization_since)
+    points.delete()
     db.commit()
     return None
 
@@ -230,15 +300,17 @@ def truck_status(
     point: models.TrackingPoint | None,
     now: datetime,
     speed_limit_kmh: int = DEFAULT_SPEED_LIMIT_KMH,
+    stale_after: timedelta = STALE_AFTER,
+    idle_below_kmh: int = IDLE_BELOW_KMH,
 ) -> str:
     """`move`, `idle`, `stop` o `alert` según el último punto medido."""
     if point is None:
         return "stop"
-    if now - _as_utc(point.recorded_at) > STALE_AFTER:
+    if now - _as_utc(point.recorded_at) > stale_after:
         return "stop"
     if point.speed > speed_limit_kmh:
         return "alert"
-    if point.speed < IDLE_BELOW_KMH:
+    if point.speed < idle_below_kmh:
         return "idle"
     return "move"
 
@@ -256,7 +328,7 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
     point = models.TrackingPoint
     latest_id = (
         select(point.id)
-        .where(point.truck_id == models.Truck.id)
+        .where(point.truck_id == models.Truck.id, since_transfer())
         .order_by(*MEASUREMENT_ORDER)
         .limit(1)
         .correlate(models.Truck)
@@ -273,6 +345,10 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
     speed_limit = (
         organization.speed_limit_kmh if organization else DEFAULT_SPEED_LIMIT_KMH
     )
+    stale_after = (
+        timedelta(minutes=organization.stale_after_min) if organization else STALE_AFTER
+    )
+    idle_below = organization.idle_below_kmh if organization else IDLE_BELOW_KMH
     now = datetime.now(UTC)
     return [
         TruckLive(
@@ -284,7 +360,7 @@ def get_trucks_live(db: Session = Depends(get_db), current_user: models.User = D
             speed=last.speed if last else None,
             heading=last.heading if last else None,
             recorded_at=_as_utc(last.recorded_at) if last else None,
-            status=truck_status(last, now, speed_limit),
+            status=truck_status(last, now, speed_limit, stale_after, idle_below),
         )
         for truck, last in rows
     ]

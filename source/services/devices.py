@@ -23,7 +23,7 @@ from source.schemas.device import (
     DeviceReassign,
     DeviceResponse,
 )
-from source.schemas.ingestion import DeviceIngestBatch, DeviceIngestPoint
+from source.schemas.ingestion import MAX_SEQUENCE, DeviceIngestBatch, DeviceIngestPoint
 from source.services.auth import require_org_admin, require_org_admin_or_platform
 from source.services.trip_progress import advance_trip_progress
 
@@ -212,6 +212,14 @@ def get_authenticated_device(
     return device
 
 
+def _raw_sequence(point: object) -> int | None:
+    """La secuencia de un punto sin validar, sólo si entra en la columna."""
+    value = point.get("sequence") if isinstance(point, dict) else None
+    if type(value) is int and 0 <= value <= MAX_SEQUENCE:
+        return value
+    return None
+
+
 def _raw_payload(point: object) -> str:
     try:
         return json.dumps(point, separators=(",", ":"), default=str)
@@ -247,6 +255,8 @@ def persist_ingest_alert(
         db.query(Alert)
         .filter(
             Alert.device_id == device.id,
+            # Un equipo reasignado no suma ocurrencias a la alerta de otra empresa.
+            Alert.organization_id == device.organization_id,
             Alert.problem_type == reason,
             Alert.status == "open",
         )
@@ -257,6 +267,7 @@ def persist_ingest_alert(
             db.query(Alert)
             .filter(
                 Alert.device_id == device.id,
+                Alert.organization_id == device.organization_id,
                 Alert.problem_type == reason,
                 Alert.status == "closed",
             )
@@ -290,7 +301,7 @@ def ingest_points(
     batch_key = str(batch_id)
     results: list[dict] = []
     for raw_point in raw_points:
-        sequence = raw_point.get("sequence") if isinstance(raw_point, dict) else None
+        sequence = _raw_sequence(raw_point)
         try:
             point = DeviceIngestPoint.model_validate(raw_point)
         except ValidationError:

@@ -32,7 +32,7 @@ from .organization import (
     OrganizationSettings,
     OrganizationSettingsUpdate,
 )
-from .truck import Truck
+from .truck import Truck, TruckCreate
 
 __all__ = [
     "ChargerCreate",
@@ -64,6 +64,7 @@ __all__ = [
     "TripResponse",
     "TripRouteResponse",
     "Truck",
+    "TruckCreate",
     "UserCreate",
     "UserResponse",
     "UserUpdate",

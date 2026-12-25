@@ -10,14 +10,16 @@
 
 /* Móvil: el formulario usa los tokens `--m-*`, que ya contemplan el tema. */
 .m-ajustes .perfil-cuenta{color:var(--m-muted)}
-.m-ajustes .card-h{margin-bottom:12px}
-.m-ajustes .trip-form{gap:12px}
+.m-ajustes .m-card{padding:20px}
+.m-ajustes .card-h{margin-bottom:16px}
+.m-ajustes .trip-form{gap:16px}
+.m-ajustes .field{gap:8px}
 .m-ajustes .field,.m-ajustes .hint{color:var(--m-muted)}
 .m-ajustes .field input{
   height:var(--m-tap);border:1px solid var(--m-line);border-radius:12px;
-  background:var(--m-glass-solid);color:var(--m-ink);font-size:16px;
+  background:var(--m-plano);color:var(--m-ink);font-size:16px;
 }
-.m-ajustes .btn-primary{min-height:var(--m-tap);background:var(--m-accent);color:#fff}
+.m-ajustes .btn-primary{min-height:var(--m-tap);background:var(--m-accent);color:var(--m-surface)}
 
 /* Equipo: invitación e integrantes. Los selectores `ul` y `li button` de
    dashboard.css son de la lista de flota y acá hay que anularlos. */
@@ -45,7 +47,29 @@
    los estilos de Rutas; en móvil toman los tokens `--m-*`. */
 .deposito-form + .deposito-form{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .m-ajustes .deposito-form + .deposito-form{border-top-color:var(--m-line)}
-.m-ajustes .dest-lista{background:var(--m-glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+.m-ajustes .dest-lista{background:var(--m-plano);-webkit-backdrop-filter:none;backdrop-filter:none}
 .m-ajustes .dest-lista li{min-height:var(--m-tap);justify-content:center;color:var(--m-ink)}
 .m-ajustes .dest-sub{color:var(--m-muted)}
 .m-ajustes .dest-lista li[aria-selected='true']{background:var(--m-accent-soft);color:var(--m-accent-ink)}
+
+/* Cambio de contraseña: `<dialog>` modal. Va arriba, no centrado, para que el
+   teclado del teléfono no tape los campos. */
+.clave-dialogo{
+  box-sizing:border-box;width:min(380px,calc(100vw - 24px));
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px));overflow-y:auto;
+  margin:calc(12px + env(safe-area-inset-top,0px)) auto auto;padding:20px;
+  border:1px solid var(--line);border-radius:24px;background:var(--surface,#fff);color:var(--ink);
+  box-shadow:0 20px 52px rgba(11,27,63,.24);
+}
+@media (min-height:700px) and (hover:hover){.clave-dialogo{margin:auto}}
+.clave-dialogo::backdrop{background:rgba(11,23,51,.45)}
+.clave-cabecera{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.clave-cabecera h3{margin:0;font-size:17px}
+.clave-cerrar{
+  display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:999px;
+  background:rgba(127,140,170,.16);color:inherit;cursor:pointer;
+}
+.clave-cerrar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.clave-error{margin:0;font-size:13px;color:#b3261e}
+:root[data-theme='dark'] .clave-error{color:#ff9d95}
+.m-ajustes .clave-dialogo{background:var(--m-plano);border-color:var(--m-line);color:var(--m-ink)}

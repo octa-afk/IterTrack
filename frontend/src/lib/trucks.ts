@@ -55,6 +55,11 @@ export const STATUS: Record<TruckStatus, { label: string }> = {
 
 /** Sólo si no se pudo leer el de la organización (`/organizations/{id}/settings`). */
 export const DEFAULT_SPEED_LIMIT = 90;
+/** Mismos valores por defecto y rangos que `source/models/organization.py`. */
+export const DEFAULT_STALE_AFTER_MIN = 10;
+export const DEFAULT_IDLE_BELOW_KMH = 3;
+export const STALE_AFTER_RANGE = { min: 2, max: 120 } as const;
+export const IDLE_BELOW_RANGE = { min: 1, max: 20 } as const;
 export const FRESH_MS = 5 * 60e3;
 export const HISTORY_MAX = 18;
 export const POLL_MS = 3000;

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { StateIcon } from '../components/StateIcon';
+import { Toast } from '../components/Toast';
 import { STATUS, ago } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import type { MobileOutletContext } from './context';
 import { Icon } from './icons';
+import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 /*
  * Panel móvil: el mapa real queda detrás (lo monta `MobileLayout`) y acá sólo
@@ -13,11 +15,22 @@ import { Icon } from './icons';
  */
 export default function MobileMapPage() {
   const { map, openDrawer } = useOutletContext<MobileOutletContext>();
-  const { trucks, visibleTrucks, selectedTruck, selectedId, filters, setFilter, select } =
-    useDashboard();
+  const {
+    trucks,
+    visibleTrucks,
+    selectedTruck,
+    selectedId,
+    filters,
+    setFilter,
+    select,
+    ready,
+    fleetError,
+  } = useDashboard();
+  const [error, setError] = useState('');
   const navigate = useNavigate();
   /* La vista previa de la flota es una alternancia local: no cambia de ruta. */
   const [flotaAbierta, setFlotaAbierta] = useState(false);
+  useCerrarConAtras(flotaAbierta, () => setFlotaAbierta(false));
 
   const camion = selectedTruck ?? trucks[0] ?? null;
   const estado = camion
@@ -70,8 +83,21 @@ export default function MobileMapPage() {
     return () => window.clearTimeout(timer);
   }, [map]);
 
+  /* Sin permiso, o en HTTP, el navegador rechaza la ubicación en silencio. */
+  const ubicarme = () => {
+    const mapInstance = map.current;
+    if (!mapInstance) return;
+    setError('');
+    mapInstance
+      .off('locationerror')
+      .once('locationerror', () => setError('No se pudo obtener tu ubicación.'))
+      .locate({ setView: true, maxZoom: 16 });
+  };
+
   return (
-    <section className="m-screen m-screen--map">
+    <section className="m-screen m-screen--map" data-cristal>
+      <h1 className="m-sr-only">Panel</h1>
+      <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
       <div className="m-searchbar" role="search">
         <button
           className="m-btn-ghost"
@@ -102,9 +128,9 @@ export default function MobileMapPage() {
             className="m-btn-round m-btn-round--locate"
             type="button"
             aria-label="Mi ubicación"
-            onClick={() => map.current?.locate({ setView: true, maxZoom: 16 })}
+            onClick={ubicarme}
           >
-            <Icon name="locate" />
+            <Icon name="pin" />
           </button>
         </div>
 
@@ -155,6 +181,7 @@ export default function MobileMapPage() {
                               t.id === selectedId ? ' m-flota-row--sel' : ''
                             }`}
                             type="button"
+                            aria-pressed={t.id === selectedId}
                             onClick={() => elegirCamion(t.id)}
                           >
                             <StateIcon kind={t.active ? t.status : 'stop'} />
@@ -197,7 +224,13 @@ export default function MobileMapPage() {
               </div>
             </>
           ) : (
-            <p className="m-sheet__empty">Todavía no hay camiones en la flota.</p>
+            <p className="m-sheet__empty" role="status">
+              {!ready
+                ? 'Cargando la flota…'
+                : fleetError
+                  ? 'No se pudo cargar la flota. Reintentando…'
+                  : 'Todavía no hay camiones en la flota.'}
+            </p>
           )}
         </div>
       </div>

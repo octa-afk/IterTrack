@@ -173,18 +173,13 @@
   --m-muted: #a9b6d3;
   --m-accent: #93afff;
   --m-accent-ink: #b3c6ff;
-  --m-accent-soft: rgba(147, 175, 255, 0.2);
+  --m-accent-soft: #2a3764;
   --m-line: rgba(205, 220, 255, 0.14);
-  --m-glass: rgba(16, 30, 62, 0.82);
-  --m-glass-thick: rgba(16, 30, 62, 0.9);
-  --m-glass-card: rgba(16, 30, 62, 0.78);
-  --m-glass-solid: #111a2e;
-  --m-glass-edge: rgba(205, 220, 255, 0.14);
-  --m-glass-hi: inset 0 1px 0 rgba(205, 220, 255, 0.08);
-  --m-glass-sh: 0 12px 39px rgba(0, 0, 0, 0.45);
+  --m-plano: #111a2e;
+  --m-fill: #1c2743;
   --m-shadow-card: 0 6px 18px rgba(0, 0, 0, 0.3);
-  --m-fill: rgba(205, 220, 255, 0.08);
-  --m-wash: linear-gradient(160deg, #0d1426, #0b1226);
+  --m-shadow-flota: 0 12px 39px rgba(0, 0, 0, 0.45);
+  --m-wash: linear-gradient(180deg, #0b1120, #090e1b);
 }
 
 /* Logo: el azul oscuro de día se pierde sobre paneles oscuros. En Noche el isotipo usa el
@@ -192,3 +187,64 @@
    El color que elige Ctrl + , sólo rige de día. */
 :root[data-theme='dark'] .mark:not([data-tono='blanco']),
 :root[data-theme='dark'] .lg-logo { background-color: #93afff; }
+
+/* Menú móvil: la sección activa y el avatar, iguales que en el lateral de escritorio. */
+:root[data-theme='dark'] .m-app button.m-card:active { background: #0c1324; }
+:root[data-theme='dark'] .m-nav a.m-on { background: rgba(147, 175, 255, 0.18); box-shadow: none; }
+:root[data-theme='dark'] .m-avatar { background: #4f6bed; }
+/* La patente elegida sobre azul profundo va en blanco: `--m-surface` es oscuro de noche. */
+:root[data-theme='dark'] .m-app .pin.sel .lbl,
+:root[data-theme='dark'] .m-app .m-flota-row--sel .st-ico { color: #fff; }
+
+/* Línea de paradas móvil en oscuro (contraste AA en marcadores y badges) */
+:root[data-theme='dark'] .m-app .m-tl-lista li:not(:last-child)::after { border-left-color: rgba(205, 220, 255, 0.25); }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='done']:not(:last-child)::after { border-left-color: #22c55e; }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='done'] .tl-mk::before { background: #15803d; }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='next'] .tl-mk::before { border-color: #22c55e; background: var(--m-plano); }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='next'] .tl-mk::after { background: #22c55e; }
+:root[data-theme='dark'] .m-app .m-tl-lista li[data-e='todo'] .tl-mk::before { border-color: rgba(205, 220, 255, 0.3); background: var(--m-plano); }
+:root[data-theme='dark'] .m-app .m-tl-badge--hecha { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+:root[data-theme='dark'] .m-app .m-tl-badge--warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+
+/* Campo de búsqueda de los selectores */
+:root[data-theme='dark'] .sel-buscar { background: #0b1226; color: var(--ink); border-color: rgba(205, 220, 255, 0.22); }
+:root[data-theme='dark'] .sel-nada { color: var(--muted); }
+
+/* Móvil: mismos valores que usan los botones de escritorio en oscuro. */
+:root[data-theme='dark'] .m-app {
+  --m-primary: #4f6bed;
+  --m-neutro-borde: rgba(205, 220, 255, 0.14);
+  --m-secundario-borde: rgba(205, 220, 255, 0.25);
+}
+
+:root[data-theme='dark'] body:has(.m-app) {
+  --m-plano: #111a2e;
+}
+
+/* Prueba de cristal en el mapa móvil (receta en docs/CRISTAL.md), en oscuro. */
+:root[data-theme='dark'] .m-screen--map[data-cristal],
+:root[data-theme='dark'] .m-chips[data-cristal] {
+  --cg-bg: rgba(28, 42, 82, 0.6);
+  --cg-bg-hoja: rgba(17, 26, 46, 0.74);
+  --cg-fill: rgba(205, 220, 255, 0.09);
+  --cg-shadow:
+    inset 0 1px 8px rgba(205, 220, 255, 0.08), inset 0 -5px 12px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.4);
+  --cg-rim: linear-gradient(
+    135deg,
+    rgba(222, 232, 255, 0.55),
+    rgba(222, 232, 255, 0.14) 22%,
+    rgba(222, 232, 255, 0.04) 50%,
+    rgba(222, 232, 255, 0.1) 78%,
+    rgba(222, 232, 255, 0.36)
+  );
+}
+
+/* Riel segmentado con cristal (excepción acotada), en oscuro. */
+:root[data-theme='dark'] .m-chips[data-cristal] {
+  --rc-pista: #0a1124;
+  --rc-sombra:
+    inset 0 1px 6px rgba(205, 220, 255, 0.1), inset 0 -4px 8px rgba(0, 0, 0, 0.2),
+    0 2px 5px rgba(0, 0, 0, 0.45);
+  --cg-bg: rgba(88, 112, 200, 0.42);
+}

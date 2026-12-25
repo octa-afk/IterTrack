@@ -28,9 +28,15 @@ interface Props {
   stops: TripStop[];
   /** Camión con este viaje abierto, para la distancia y el tiempo a la próxima. */
   truck?: { id: number; lat: number | null; lng: number | null } | null;
+  /** En móvil usa el diseño compacto con badges sin alterar el escritorio. */
+  movil?: boolean;
 }
 
-export function StopTimeline({ stops, truck = null }: Props) {
+function abreviarDireccion(direccion: string): string {
+  return direccion.replace(/\bAvenida\b/gi, 'Av.');
+}
+
+export function StopTimeline({ stops, truck = null, movil = false }: Props) {
   const nextStop = useNextStop(truck?.id ?? null, truck?.lat ?? null, truck?.lng ?? null);
   const seguimiento = useSeguimientoViaje(truck?.id ?? null);
   const [desplegado, setDesplegado] = useState(false);
@@ -52,6 +58,101 @@ export function StopTimeline({ stops, truck = null }: Props) {
     paradas.some((s) => s.status === 'pending' && s.lat !== null && s.lng !== null);
 
   if (!paradas.length) return null;
+
+  if (movil) {
+    return (
+      <div className="m-tl">
+        <p className="m-label m-tl-head">
+          Paradas · {hechas} de {paradas.length}
+        </p>
+        <ol className="tl-lista m-tl-lista">
+          {colapsar && (
+            <li data-e="done">
+              <span className="tl-mk" aria-hidden="true">
+                <Tilde />
+              </span>
+              <div className="tl-st">
+                <button
+                  type="button"
+                  className="tl-colapsa"
+                  aria-expanded={desplegado}
+                  onClick={() => setDesplegado((v) => !v)}
+                >
+                  <b>
+                    {hechas} {hechas === 1 ? 'parada completada' : 'paradas completadas'}
+                  </b>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 9.5l6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+            </li>
+          )}
+          {visibles.map((stop) => {
+            const hecha = stop.status === 'delivered';
+            const esProxima = !hecha && stop.id === proxima?.id;
+            const e = esProxima ? 'next' : hecha ? 'done' : 'todo';
+            const estadoTexto = ESTADO[stop.status] ?? 'Pendiente';
+            return (
+              <li key={stop.id} data-e={e}>
+                <span className="tl-mk" aria-hidden="true">
+                  {hecha && <Tilde />}
+                </span>
+                <div className="tl-st">
+                  <b className="tl-dir" title={stop.address}>
+                    {abreviarDireccion(stop.address)}
+                  </b>
+                  {stop.receiver && <span className="tl-rec">{stop.receiver}</span>}
+                  <div className="m-tl-badges">
+                    {esProxima ? (
+                      <>
+                        <span className="m-tl-badge m-tl-badge--proxima">
+                          {nextStop?.state === 'ok'
+                            ? `PRÓXIMA · ${formatMinutes(nextStop.durationS)}`
+                            : 'PRÓXIMA'}
+                        </span>
+                        {nextStop?.state === 'ok' && (
+                          <span className="m-tl-badge m-tl-badge--gris">
+                            {formatDistance(nextStop.distanceM)}
+                          </span>
+                        )}
+                        {stop.status === 'arrived' && (
+                          <span className="m-tl-badge m-tl-badge--gris">En el lugar</span>
+                        )}
+                        {stop.needs_review && (
+                          <span className="m-tl-badge m-tl-badge--warn">Sin ubicar</span>
+                        )}
+                      </>
+                    ) : hecha ? (
+                      <span className="m-tl-badge m-tl-badge--hecha">Completada</span>
+                    ) : (
+                      <>
+                        <span className="m-tl-badge m-tl-badge--gris">{estadoTexto}</span>
+                        {stop.needs_review && (
+                          <span className="m-tl-badge m-tl-badge--warn">Sin ubicar</span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {esProxima && (
+                    <span className="tl-sub">
+                      {truck
+                        ? nextStop?.state === 'ok'
+                          ? 'En camino'
+                          : calculandoRuta
+                            ? 'Calculando ruta…'
+                            : 'Sin ruta disponible'
+                        : estadoTexto}
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    );
+  }
 
   return (
     <ol className="tl-lista">

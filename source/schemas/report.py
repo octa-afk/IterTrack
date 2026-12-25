@@ -72,7 +72,9 @@ class LogRow(BaseModel):
     plate: str | None
     result: str  # "accepted" | "rejected"
     reason: str | None
-    data: str
+    # Mensaje crudo del equipo: sólo para `platform_admin`. Para el resto no se
+    # completa y la clave no viaja en la respuesta.
+    data: str | None = None
 
 
 class LogsReport(BaseModel):

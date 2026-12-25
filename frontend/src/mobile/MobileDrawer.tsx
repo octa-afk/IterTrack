@@ -1,8 +1,9 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Mark } from '../components/Mark';
-import { ThemeToggle } from '../components/ThemeToggle';
 import { useDashboard } from '../state/useDashboard';
 import { Icon } from './icons';
+import { useCerrarConAtras } from '../lib/useCerrarConAtras';
 
 interface MobileDrawerProps {
   open: boolean;
@@ -14,6 +15,7 @@ const NAV = [
   { to: '/map', icon: 'home', label: 'Panel' },
   { to: '/fleet', icon: 'truck', label: 'Camiones' },
   { to: '/viajes', icon: 'route', label: 'Rutas' },
+  { to: '/reportes', icon: 'report', label: 'Reportes' },
   { to: '/ajustes', icon: 'settings', label: 'Ajustes' },
 ] as const;
 
@@ -26,6 +28,33 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
   const { trucks, userInitials, setFilter } = useDashboard();
   const navigate = useNavigate();
   const alerts = trucks.filter((truck) => truck.status === 'alert').length;
+
+  /* Con el menú abierto el foco pasa adentro, Esc lo cierra y al salir vuelve. */
+  const cerrar = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previo = document.activeElement as HTMLElement | null;
+    cerrar.current?.focus({ preventScroll: true });
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener('keydown', tecla);
+    return () => {
+      document.removeEventListener('keydown', tecla);
+      previo?.focus?.({ preventScroll: true });
+    };
+  }, [open, onClose]);
+
+  useCerrarConAtras(open, onClose);
+
+  /* Elegir la pantalla actual sólo cierra: navegar de nuevo repetiría la entrada del historial. */
+  const { pathname, search } = useLocation();
+  const elegir = (to: string) => (e: React.MouseEvent) => {
+    if (to === pathname + search) e.preventDefault();
+    onClose();
+  };
 
   const verAlertas = () => {
     setFilter({ view: 'alert', status: 'all' });
@@ -51,8 +80,8 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
             <Mark decorative />
             IterTrack
           </div>
-          <ThemeToggle className="m-btn-ghost m-btn-ghost--fill m-tema" />
           <button
+            ref={cerrar}
             className="m-btn-ghost m-btn-ghost--fill"
             type="button"
             onClick={onClose}
@@ -67,17 +96,13 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
             <NavLink
               key={item.to}
               to={item.to}
-              onClick={onClose}
+              onClick={elegir(item.to)}
               className={({ isActive }) => (isActive ? 'm-on' : undefined)}
             >
               <Icon name={item.icon} size={22} stroke={1.8} />
               {item.label}
             </NavLink>
           ))}
-          <a className="m-soon" aria-disabled="true" title="Próximamente">
-            <Icon name="report" size={22} stroke={1.8} />
-            Reportes
-          </a>
         </div>
 
         <button className="m-nav__alerts" type="button" onClick={verAlertas}>
@@ -85,12 +110,14 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
             <Icon name="bell" size={22} stroke={1.8} />
             Alertas
           </span>
-          <small>{alerts} alertas</small>
+          <small>{alerts} {alerts === 1 ? 'alerta' : 'alertas'}</small>
         </button>
 
         <div className="m-drawer__user">
           <span className="m-avatar">{userInitials}</span>
-          <span>Mi cuenta</span>
+          <Link className="m-drawer__cuenta" to="/ajustes" onClick={elegir('/ajustes')}>
+            Mi cuenta
+          </Link>
           <button className="m-logout" type="button" onClick={onLogout}>
             <Icon name="logout" size={18} />
             Salir

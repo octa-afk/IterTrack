@@ -4,10 +4,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+# Tope de la columna INTEGER de Postgres.
+MAX_SEQUENCE = 2_147_483_647
+
 
 class DeviceIngestPoint(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    sequence: int = Field(ge=0)
+    # El JSON de Python acepta `Infinity` y `NaN`: guardados, rompen toda respuesta
+    # que incluya el punto.
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sequence: int = Field(ge=0, le=MAX_SEQUENCE)
     lat: float = Field(ge=-90, le=90)
     long: float = Field(ge=-180, le=180)
     speed: float = Field(ge=0)

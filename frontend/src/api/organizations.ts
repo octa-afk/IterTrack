@@ -46,7 +46,7 @@ export function getSettings(organizationId: number): Promise<OrganizationSetting
 
 export function updateSettings(
   organizationId: number,
-  settings: OrganizationSettings,
+  settings: Partial<OrganizationSettings>,
 ): Promise<OrganizationSettings> {
   return apiRequest<OrganizationSettings>(`/organizations/${organizationId}/settings`, {
     method: 'PATCH',

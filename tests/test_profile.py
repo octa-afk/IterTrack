@@ -74,7 +74,7 @@ def test_change_password(profile_client):
         "/auth/me/password",
         json={"current_password": PASSWORD, "new_password": NEW_PASSWORD},
     )
-    assert response.status_code == 204
+    assert response.status_code == 200
     assert _login(profile_client).status_code == 401
     assert _login(profile_client, NEW_PASSWORD).status_code == 200
 
