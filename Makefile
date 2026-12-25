@@ -1,8 +1,11 @@
-.PHONY: test dev migrate check simulation demo frontend bootstrap seed-demo reset-demo
+.PHONY: test dev migrate check simulation demo demo-completa frontend bootstrap seed-demo reset-demo
 
 SIMULATION_COUNT ?= 3
 SIMULATION_INTERVAL ?= 2
 SIMULATION_ID ?= 1
+# Opciones extra para el seed y el simulador; vacías, `demo` hace lo de siempre.
+SEED_ARGS ?=
+SIMULATION_ARGS ?=
 
 # Credenciales locales (ADMIN_API_USER, ADMIN_API_PASSWORD, DATABASE_URL...) que
 # viven en el .env raíz. Los targets las cargan en el shell del recetario sin
@@ -32,7 +35,7 @@ simulation:
 	@$(LOAD_ENV); env/bin/python scripts/simulate_trucks.py \
 		--count $(SIMULATION_COUNT) \
 		--interval $(SIMULATION_INTERVAL) \
-		--id $(SIMULATION_ID)
+		--id $(SIMULATION_ID) $(SIMULATION_ARGS)
 
 # Un solo comando para ver la flota moviéndose: migra, bootstrapea, siembra el
 # tenant demo, levanta la API si no está arriba y corre el simulador.
@@ -41,7 +44,7 @@ demo:
 	@$(LOAD_ENV); set -e; \
 	env/bin/alembic upgrade head; \
 	env/bin/python -m scripts.bootstrap_platform; \
-	env/bin/python -m scripts.seed_demo; \
+	env/bin/python -m scripts.seed_demo $(SEED_ARGS); \
 	api=""; \
 	if ! curl -sf http://127.0.0.1:8000/health >/dev/null 2>&1; then \
 		env/bin/uvicorn source.main:app --port 8000 & api=$$!; \
@@ -57,7 +60,13 @@ demo:
 	env/bin/python scripts/simulate_trucks.py \
 		--count $(SIMULATION_COUNT) \
 		--interval $(SIMULATION_INTERVAL) \
-		--id $(SIMULATION_ID)
+		--id $(SIMULATION_ID) $(SIMULATION_ARGS)
+
+# La demo con más para probar: 7 días de historia para los reportes y escenarios
+# en vivo repartidos entre los camiones, sin borrar el historial al arrancar.
+demo-completa: SEED_ARGS += --history-days 7
+demo-completa: SIMULATION_ARGS += --scenario mixto --keep-history
+demo-completa: demo
 
 # One-time platform owner and internal organization. Never touched by the demo reset.
 bootstrap:

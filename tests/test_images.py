@@ -6,7 +6,14 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 COMPOSE = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 
-DEMO_FILES = ("simulate_trucks", "seed_demo", "demo_addresses", "cordoba_route")
+DEMO_FILES = (
+    "simulate_trucks",
+    "simulation_scenarios",
+    "seed_demo",
+    "demo_history",
+    "demo_addresses",
+    "cordoba_route",
+)
 
 
 def _stage(name: str) -> str:

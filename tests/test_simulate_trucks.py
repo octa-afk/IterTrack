@@ -407,6 +407,24 @@ def test_objetivo_del_camion_replica_las_reglas_del_progreso_y_de_la_ruta():
     assert objetivo_del_camion([_viaje(status="done")]) == Objetivo()
 
 
+def test_una_parada_sin_ubicar_o_adelantada_no_cambia_lo_que_toca():
+    """Como el progreso: la sin coordenada se saltea y la alcanzada manda."""
+    sin_ubicar = objetivo_del_camion(
+        [_viaje((None, None, "pending"), (-31.43, -64.23, "pending"))]
+    )
+    assert sin_ubicar.proxima is not None and sin_ubicar.proxima["seq"] == 2
+    assert sin_ubicar.destino == sin_ubicar.proxima
+
+    adelantada = objetivo_del_camion(
+        [_viaje((-31.40, -64.20, "pending"), (-31.41, -64.21, "arrived"))]
+    )
+    assert adelantada.proxima is not None and adelantada.proxima["seq"] == 2
+    assert adelantada.destino is not None and adelantada.destino["seq"] == 1
+
+    ninguna = objetivo_del_camion([_viaje((None, None, "pending"))])
+    assert ninguna.proxima is None and ninguna.destino is None
+
+
 def test_el_tramo_sigue_valiendo_al_llegar_pero_no_si_el_viaje_cambia():
     p1, p2 = (-31.40, -64.20), (-31.41, -64.21)
     yendo = objetivo_del_camion([_viaje((*p1, "delivered"), (*p2, "pending"))])
