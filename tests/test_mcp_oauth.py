@@ -515,16 +515,18 @@ def test_token_de_otro_recurso_no_sirve(mcp_api, sesiones):
     assert not sirve(mcp_api, conexion.acceso)
 
 
-def test_el_token_interno_no_puede_escribir_en_ninguna_ruta(mcp_api):
+def test_el_token_interno_no_puede_escribir_en_ninguna_ruta(mcp_api, monkeypatch):
     """Recorre la API entera: una ruta nueva queda cubierta sin tocar este test."""
+    # Con «Continuar con Google» apagado sus rutas darían `404` sin probar nada.
+    monkeypatch.setattr(settings, "google_client_id", "cliente-de-prueba")
     interno = create_access_token({"sub": "jefa", "ver": 0, "solo_lectura": True})
     cabeceras = {"Authorization": f"Bearer {interno}"}
     assert mcp_api.get("/auth/me", headers=cabeceras).status_code == 200
 
     # `POST` públicos: no miran la sesión.
     publicas = {("POST", "/auth/login"), ("POST", "/auth/register")}
-    # Autentica al equipo con su propio token, así que un JWT no entra.
-    del_equipo = {("POST", "/devices/ingest")}
+    # Autentican con su propio token o cookie, así que un JWT no entra.
+    con_credencial_propia = {("POST", "/devices/ingest"), ("POST", "/auth/google/session")}
     revisadas = 0
     for ruta, operaciones in app.openapi()["paths"].items():
         for metodo in {m.upper() for m in operaciones} - {"GET"}:
@@ -535,7 +537,7 @@ def test_el_token_interno_no_puede_escribir_en_ninguna_ruta(mcp_api):
                 url = url.replace(nombre, "")
             url = "/".join("1" if p.endswith("_id") or p == "id" else p for p in url.split("/"))
             respuesta = mcp_api.request(metodo, url, headers=cabeceras)
-            esperado = 401 if (metodo, ruta) in del_equipo else 403
+            esperado = 401 if (metodo, ruta) in con_credencial_propia else 403
             assert respuesta.status_code == esperado, (metodo, ruta, respuesta.text)
             if esperado == 403:
                 assert "sólo lectura" in respuesta.json()["detail"], (metodo, ruta)

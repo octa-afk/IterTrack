@@ -76,8 +76,8 @@ export function SessionsSection({ cardClass }: { cardClass: string }) {
         onCancelar={() => setConfirmando(false)}
       >
         Se cierra tu sesión en el resto de tus computadoras y teléfonos, y tendrás que volver a
-        ingresar con tu contraseña. En este dispositivo seguís conectado. También se desconectan las
-        aplicaciones conectadas a tu cuenta.
+        ingresar. En este dispositivo seguís conectado. También se desconectan las aplicaciones
+        conectadas a tu cuenta.
       </ConfirmDialog>
     </>
   );

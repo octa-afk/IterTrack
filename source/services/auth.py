@@ -255,6 +255,27 @@ def _renew_session(db: Session, user: models.User) -> dict[str, str]:
     return {"access_token": token, "token_type": "bearer"}
 
 
+def check_current_password(user: models.User, password: str) -> None:
+    """Vuelve a pedir la contraseña antes de tocar las llaves de la cuenta.
+
+    Mismo tope que el login: con un token robado no se puede adivinar la clave.
+    El contador es uno solo para todo lo que la pida.
+    """
+    key = f"password:{user.id}"
+    retry_after = limiter.retry_after(
+        key, settings.login_max_failures_per_user, LOGIN_WINDOW_SECONDS
+    )
+    if retry_after:
+        raise _too_many_attempts(retry_after)
+    # 400 y no 401: el cliente toma el 401 como sesión vencida y cierra sesión.
+    if not verify_password(password, user.hashed_password):
+        limiter.record(key)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña actual no es correcta"
+        )
+    limiter.clear(key)
+
+
 @router.post("/me/password", response_model=schemas.Token)
 def change_password(
     payload: schemas.PasswordChange,
@@ -267,20 +288,7 @@ def change_password(
     emitidos dejan de servir y la respuesta trae uno nuevo para este dispositivo.
     """
     forbid_demo_account(current_user)
-    # Mismo tope que el login: con un token robado no se puede adivinar la clave.
-    key = f"password:{current_user.id}"
-    retry_after = limiter.retry_after(
-        key, settings.login_max_failures_per_user, LOGIN_WINDOW_SECONDS
-    )
-    if retry_after:
-        raise _too_many_attempts(retry_after)
-    # 400 y no 401: el cliente toma el 401 como sesión vencida y cierra sesión.
-    if not verify_password(payload.current_password, current_user.hashed_password):
-        limiter.record(key)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña actual no es correcta"
-        )
-    limiter.clear(key)
+    check_current_password(current_user, payload.current_password)
     current_user.hashed_password = hash_password(payload.new_password)
     return _renew_session(db, current_user)
 

@@ -1,6 +1,15 @@
 """Pydantic request/response schemas."""
 
-from .auth import PasswordChange, Token, UserCreate, UserResponse, UserUpdate
+from .auth import (
+    GoogleLinkRequest,
+    GoogleLinkResponse,
+    GoogleStatus,
+    PasswordChange,
+    Token,
+    UserCreate,
+    UserResponse,
+    UserUpdate,
+)
 from .destination import (
     ChargerCreate,
     ChargerResponse,
@@ -54,6 +63,9 @@ __all__ = [
     "DeviceProvisioned",
     "DeviceReassign",
     "DeviceResponse",
+    "GoogleLinkRequest",
+    "GoogleLinkResponse",
+    "GoogleStatus",
     "InvitationRotate",
     "MemberResponse",
     "MemberUpdate",
