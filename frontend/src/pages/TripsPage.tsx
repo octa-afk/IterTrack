@@ -47,6 +47,8 @@ export default function TripsPage() {
     viajeAbiertoDelCamion,
     numeroDeParada,
     moverParada,
+    quitarParada,
+    ubicarParada,
     moviendo,
     cargando,
     ocupados,
@@ -234,6 +236,16 @@ export default function TripsPage() {
                     ? (stopId, paso) => void moverParada(viajeSel.id, stopId, paso)
                     : undefined
                 }
+                onQuitar={
+                  puedeEditar && viajeSelAbierto
+                    ? (stop) => quitarParada(viajeSel.id, stop)
+                    : undefined
+                }
+                onUbicar={
+                  puedeEditar && viajeSelAbierto
+                    ? (stop, punto) => ubicarParada(viajeSel.id, stop, punto)
+                    : undefined
+                }
                 moviendo={moviendo}
               />
             ) : (
@@ -396,8 +408,8 @@ export default function TripsPage() {
             </button>
             <p className="hint">
               {viajeAbiertoDelCamion
-                ? 'Si la dirección no se puede ubicar, la parada se agrega igual y queda pendiente de revisión. El orden se cambia desde el detalle del viaje.'
-                : 'Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda pendiente de revisión.'}
+                ? 'Si la dirección no se puede ubicar, la parada se agrega igual y queda pendiente de revisión. Desde el detalle del viaje se ubica, se quita o se cambia el orden.'
+                : 'Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda pendiente de revisión: se ubica desde el detalle del viaje.'}
             </p>
           </form>
         </div>

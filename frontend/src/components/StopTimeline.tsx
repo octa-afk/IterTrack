@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TripStop } from '../api/types';
+import type { Punto } from '../lib/coordenadas';
 import { formatDistance, formatMinutes } from '../lib/trucks';
 import { useSeguimientoViaje } from '../state/seguimientoViaje';
 import { useNextStop } from '../state/useNextStop';
+import { ConfirmDialog } from './ConfirmDialog';
+import { AccionesParada, UbicarDialogo } from './ParadaAcciones';
+import { StateIcon } from './StateIcon';
 
 /*
  * Línea de paradas de un viaje: cada parada se nombra por su dirección, la
@@ -14,7 +18,9 @@ import { useNextStop } from '../state/useNextStop';
  * abierto: por eso recibe el camión (`truck`) y no lo pide si el viaje terminó.
  * Comparte el seguimiento con el mapa, así que no agrega pedidos.
  *
- * Con `onMover`, cada parada pendiente suma los botones de subir y bajar.
+ * Con `onMover`, cada parada pendiente suma los botones de subir y bajar; con
+ * `onQuitar`, «Quitar» (salvo que sea la única); con `onUbicar`, «Ubicar» en las
+ * que no tienen coordenada.
  */
 
 /* Con más paradas que esto, las completadas se pliegan en una sola fila. */
@@ -34,8 +40,17 @@ interface Props {
   movil?: boolean;
   /** Si se pasa, las paradas pendientes se pueden subir (-1) y bajar (1). */
   onMover?: (stopId: number, paso: -1 | 1) => void;
-  /** Se está guardando un orden: los botones no responden. */
+  /** Se confirma antes de llamarlo. */
+  onQuitar?: (stop: TripStop) => Promise<void>;
+  /** `null` = listo; un texto = no se guardó y se puede reintentar. */
+  onUbicar?: (stop: TripStop, punto: Punto) => Promise<string | null>;
+  /** Se está guardando un cambio de paradas: los botones no responden. */
   moviendo?: boolean;
+}
+
+/** Sin coordenada el destino no sale en el mapa ni se marca solo como entregado. */
+function sinUbicar(stop: TripStop): boolean {
+  return stop.lat === null || stop.lng === null || stop.needs_review;
 }
 
 function abreviarDireccion(direccion: string): string {
@@ -47,11 +62,22 @@ export function StopTimeline({
   truck = null,
   movil = false,
   onMover,
+  onQuitar,
+  onUbicar,
   moviendo = false,
 }: Props) {
   const nextStop = useNextStop(truck?.id ?? null, truck?.lat ?? null, truck?.lng ?? null);
   const seguimiento = useSeguimientoViaje(truck?.id ?? null);
   const [desplegado, setDesplegado] = useState(false);
+  const [aQuitar, setAQuitar] = useState<TripStop | null>(null);
+  const [quitando, setQuitando] = useState(false);
+  const [aUbicar, setAUbicar] = useState<TripStop | null>(null);
+  const contenedor = useRef<HTMLElement | null>(null);
+  const guardarContenedor = (el: HTMLElement | null) => {
+    contenedor.current = el;
+  };
+  /* A dónde va el foco al cerrar una ventana: el botón que la abrió puede no existir más. */
+  const focoPendiente = useRef<{ stopId?: number; indice: number; boton: string } | null>(null);
 
   const paradas = [...stops].sort((a, b) => a.seq - b.seq);
   const hechas = paradas.filter((s) => s.status === 'delivered').length;
@@ -76,6 +102,65 @@ export function StopTimeline({
         onMover={onMover}
       />
     ) : null;
+  const acciones = (stop: TripStop) => {
+    if (stop.status !== 'pending') return null;
+    const quitar = onQuitar && paradas.length > 1 ? () => setAQuitar(stop) : undefined;
+    const ubicar = onUbicar && sinUbicar(stop) ? () => setAUbicar(stop) : undefined;
+    return quitar || ubicar ? (
+      <AccionesParada stop={stop} ocupado={moviendo} onQuitar={quitar} onUbicar={ubicar} />
+    ) : null;
+  };
+
+  useEffect(() => {
+    const foco = focoPendiente.current;
+    if (!foco || aQuitar || aUbicar) return;
+    focoPendiente.current = null;
+    const id = foco.stopId ?? pendientes[Math.min(foco.indice, pendientes.length - 1)];
+    const fila = contenedor.current?.querySelector(`[data-parada="${id}"]`);
+    const boton =
+      fila?.querySelector<HTMLElement>(foco.boton) ??
+      fila?.querySelector<HTMLElement>('button:not([aria-disabled="true"])');
+    (boton ?? contenedor.current)?.focus();
+  });
+
+  const confirmarQuitar = async () => {
+    if (!aQuitar || !onQuitar || quitando) return;
+    const indice = Math.max(0, pendientes.indexOf(aQuitar.id));
+    setQuitando(true);
+    await onQuitar(aQuitar);
+    setQuitando(false);
+    focoPendiente.current = { indice, boton: '[data-quitar]' };
+    setAQuitar(null);
+  };
+
+  const cerrarUbicar = () => {
+    if (aUbicar) focoPendiente.current = { stopId: aUbicar.id, indice: 0, boton: '[data-ubicar]' };
+    setAUbicar(null);
+  };
+
+  const ventanas = (
+    <>
+      <ConfirmDialog
+        abierto={aQuitar !== null}
+        titulo="¿Quitar esta parada?"
+        accion="Quitar parada"
+        ocupado={quitando}
+        onCancelar={() => setAQuitar(null)}
+        onConfirmar={() => void confirmarQuitar()}
+      >
+        {aQuitar && (
+          <>
+            Se quita del viaje la parada {aQuitar.seq}: <b>{aQuitar.address}</b>. No se puede
+            deshacer.
+          </>
+        )}
+      </ConfirmDialog>
+      {aUbicar && onUbicar && (
+        <UbicarDialogo stop={aUbicar} movil={movil} onGuardar={onUbicar} onCerrar={cerrarUbicar} />
+      )}
+    </>
+  );
+
   const colapsar = paradas.length > PARADAS_VISIBLES && hechas > 1;
   const visibles = colapsar && !desplegado ? paradas.filter((s) => s.status !== 'delivered') : paradas;
 
@@ -90,7 +175,7 @@ export function StopTimeline({
 
   if (movil) {
     return (
-      <div className="m-tl">
+      <div className="m-tl" ref={guardarContenedor} tabIndex={-1}>
         <p className="m-label m-tl-head">
           Paradas · {hechas} de {paradas.length}
         </p>
@@ -124,7 +209,12 @@ export function StopTimeline({
             const estadoTexto = ESTADO[stop.status] ?? 'Pendiente';
             const mover = botones(stop);
             return (
-              <li key={stop.id} data-e={e} className={mover ? 'tl-movible' : undefined}>
+              <li
+                key={stop.id}
+                data-e={e}
+                data-parada={stop.id}
+                className={mover ? 'tl-movible' : undefined}
+              >
                 <span className="tl-mk" aria-hidden="true">
                   {hecha && <Tilde />}
                 </span>
@@ -147,7 +237,7 @@ export function StopTimeline({
                         {stop.status === 'arrived' && (
                           <span className="m-tl-badge m-tl-badge--gris">En el lugar</span>
                         )}
-                        {stop.needs_review && (
+                        {sinUbicar(stop) && (
                           <span className="m-tl-badge m-tl-badge--warn">Sin ubicar</span>
                         )}
                       </>
@@ -156,7 +246,7 @@ export function StopTimeline({
                     ) : (
                       <>
                         <span className="m-tl-badge m-tl-badge--gris">{estadoTexto}</span>
-                        {stop.needs_review && (
+                        {sinUbicar(stop) && (
                           <span className="m-tl-badge m-tl-badge--warn">Sin ubicar</span>
                         )}
                       </>
@@ -173,81 +263,98 @@ export function StopTimeline({
                         : estadoTexto}
                     </span>
                   )}
+                  {acciones(stop)}
                 </div>
                 {mover}
               </li>
             );
           })}
         </ol>
+        {ventanas}
       </div>
     );
   }
 
   return (
-    <ol className="tl-lista">
-      {colapsar && (
-        <li data-e="done">
-          <span className="tl-mk" aria-hidden="true">
-            <Tilde />
-          </span>
-          <div className="tl-st">
-            <button
-              type="button"
-              className="tl-colapsa"
-              aria-expanded={desplegado}
-              onClick={() => setDesplegado((v) => !v)}
-            >
-              <b>
-                {hechas} {hechas === 1 ? 'parada completada' : 'paradas completadas'}
-              </b>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 9.5l6 6 6-6" />
-              </svg>
-            </button>
-          </div>
-        </li>
-      )}
-      {visibles.map((stop) => {
-        const hecha = stop.status === 'delivered';
-        const esProxima = !hecha && stop.id === proxima?.id;
-        const e = esProxima ? 'next' : hecha ? 'done' : 'todo';
-        const mover = botones(stop);
-        return (
-          <li key={stop.id} data-e={e} className={mover ? 'tl-movible' : undefined}>
+    <>
+      <ol className="tl-lista" ref={guardarContenedor} tabIndex={-1}>
+        {colapsar && (
+          <li data-e="done">
             <span className="tl-mk" aria-hidden="true">
-              {hecha && <Tilde />}
+              <Tilde />
             </span>
             <div className="tl-st">
-              {esProxima && (
-                <div className="tl-top">
-                  <span className="tl-chip">Próxima</span>
-                  {tramo && <span className="tl-min">{formatMinutes(tramo.durationS)}</span>}
-                </div>
-              )}
-              <b className="tl-dir" title={stop.address}>
-                {stop.address}
-              </b>
-              {stop.receiver && <span className="tl-rec">{stop.receiver}</span>}
-              {esProxima && truck ? (
-                <span className="tl-sub">
-                  {tramo
-                    ? `${formatDistance(tramo.distanceM)} de distancia`
-                    : calculandoRuta
-                      ? 'Calculando ruta…'
-                      : 'Sin ruta disponible'}
-                </span>
-              ) : (
-                <span className="tl-estado">
-                  <i aria-hidden="true" />
-                  {ESTADO[stop.status] ?? 'Pendiente'}
-                </span>
-              )}
+              <button
+                type="button"
+                className="tl-colapsa"
+                aria-expanded={desplegado}
+                onClick={() => setDesplegado((v) => !v)}
+              >
+                <b>
+                  {hechas} {hechas === 1 ? 'parada completada' : 'paradas completadas'}
+                </b>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 9.5l6 6 6-6" />
+                </svg>
+              </button>
             </div>
-            {mover}
           </li>
-        );
-      })}
-    </ol>
+        )}
+        {visibles.map((stop) => {
+          const hecha = stop.status === 'delivered';
+          const esProxima = !hecha && stop.id === proxima?.id;
+          const e = esProxima ? 'next' : hecha ? 'done' : 'todo';
+          const mover = botones(stop);
+          return (
+            <li
+              key={stop.id}
+              data-e={e}
+              data-parada={stop.id}
+              className={mover ? 'tl-movible' : undefined}
+            >
+              <span className="tl-mk" aria-hidden="true">
+                {hecha && <Tilde />}
+              </span>
+              <div className="tl-st">
+                {esProxima && (
+                  <div className="tl-top">
+                    <span className="tl-chip">Próxima</span>
+                    {tramo && <span className="tl-min">{formatMinutes(tramo.durationS)}</span>}
+                  </div>
+                )}
+                <b className="tl-dir" title={stop.address}>
+                  {stop.address}
+                </b>
+                {stop.receiver && <span className="tl-rec">{stop.receiver}</span>}
+                {esProxima && truck ? (
+                  <span className="tl-sub">
+                    {tramo
+                      ? `${formatDistance(tramo.distanceM)} de distancia`
+                      : calculandoRuta
+                        ? 'Calculando ruta…'
+                        : 'Sin ruta disponible'}
+                  </span>
+                ) : (
+                  <span className="tl-estado">
+                    <i aria-hidden="true" />
+                    {ESTADO[stop.status] ?? 'Pendiente'}
+                  </span>
+                )}
+                {!hecha && sinUbicar(stop) && (
+                  <span className="tl-sinubicar">
+                    <StateIcon kind="alert" />
+                    Sin ubicar
+                  </span>
+                )}
+                {acciones(stop)}
+              </div>
+              {mover}
+            </li>
+          );
+        })}
+      </ol>
+      {ventanas}
+    </>
   );
 }
 

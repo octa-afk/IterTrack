@@ -205,6 +205,8 @@ function DetalleViaje({ id, viajes }: { id: number; viajes: TripsState }) {
     verRecorridoDelViaje,
     viajeAbiertoDe,
     moverParada,
+    quitarParada,
+    ubicarParada,
     moviendo,
   } = viajes;
   const { trucks: flota } = useDashboard();
@@ -288,6 +290,14 @@ function DetalleViaje({ id, viajes }: { id: number; viajes: TripsState }) {
                   onMover={
                     puedeEditar && abierto
                       ? (stopId, paso) => void moverParada(viaje.id, stopId, paso)
+                      : undefined
+                  }
+                  onQuitar={
+                    puedeEditar && abierto ? (stop) => quitarParada(viaje.id, stop) : undefined
+                  }
+                  onUbicar={
+                    puedeEditar && abierto
+                      ? (stop, punto) => ubicarParada(viaje.id, stop, punto)
                       : undefined
                   }
                   moviendo={moviendo}
@@ -550,8 +560,8 @@ function AltaViaje({ viajes }: { viajes: TripsState }) {
         </button>
         <p className="hint">
           {viajeAbiertoDelCamion
-            ? 'Si la dirección no se puede ubicar, la parada se agrega igual y queda pendiente de revisión. El orden se cambia desde el detalle del viaje.'
-            : 'Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda pendiente de revisión.'}
+            ? 'Si la dirección no se puede ubicar, la parada se agrega igual y queda pendiente de revisión. Desde el detalle del viaje se ubica, se quita o se cambia el orden.'
+            : 'Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda pendiente de revisión: se ubica desde el detalle del viaje.'}
         </p>
       </form>
     </section>

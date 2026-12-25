@@ -1173,6 +1173,52 @@
   color: var(--m-ink);
 }
 
+.m-app .m-tl-lista li .tl-acciones button {
+  height: var(--m-tap);
+  min-width: var(--m-tap);
+  background: var(--m-fill);
+  color: var(--m-ink);
+  font-size: 13px;
+}
+
+/* Pin manual: opaco, con los tokens del móvil. */
+.m-app .ubicar-dialogo {
+  background: var(--m-plano);
+  border-color: var(--m-line);
+  color: var(--m-ink);
+}
+
+.m-app .ubicar-dialogo :is(.field, .hint, .ubicar-direccion, .dest-sub) {
+  color: var(--m-muted);
+}
+
+.m-app .ubicar-dialogo .field input {
+  height: 48px;
+  border-color: var(--m-line);
+  background: var(--m-plano);
+  color: var(--m-ink);
+  font-size: 16px;
+}
+
+.m-app .ubicar-dialogo .dest-lista {
+  border-color: var(--m-line);
+}
+
+.m-app .ubicar-dialogo .dest-lista li {
+  min-height: var(--m-tap);
+  justify-content: center;
+  color: var(--m-ink);
+}
+
+.m-app .ubicar-dialogo .dest-lista li[aria-selected='true'] {
+  background: var(--m-accent-soft);
+  color: var(--m-accent-ink);
+}
+
+.m-app .ubicar-dialogo .btn-primary {
+  min-height: 48px;
+}
+
 .m-rutas-danger {
   color: #c22b26;
 }
@@ -1600,7 +1646,8 @@ body:has(.m-app) .dtp-head {
    El único desenfoque del móvil: toda la pantalla de atrás se desenfoca y
    atenúa para pedir atención; el diálogo es opaco. */
 body:has(.m-app) .dialogo-fondo,
-.m-app .m-ajustes .clave-dialogo::backdrop {
+.m-app .m-ajustes .clave-dialogo::backdrop,
+.m-app .ubicar-dialogo::backdrop {
   background: rgba(11, 23, 51, 0.45);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
@@ -1608,7 +1655,8 @@ body:has(.m-app) .dialogo-fondo,
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   body:has(.m-app) .dialogo-fondo,
-  .m-app .m-ajustes .clave-dialogo::backdrop {
+  .m-app .m-ajustes .clave-dialogo::backdrop,
+  .m-app .ubicar-dialogo::backdrop {
     background: rgba(11, 23, 51, 0.7);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

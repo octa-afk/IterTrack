@@ -8,11 +8,14 @@ import {
   deleteTrip,
   listChargers,
   listTrips,
+  pinTripStop,
+  removeTripStop,
   reorderTripStops,
 } from '../api/destinations';
 import { listTrucks } from '../api/trucks';
-import type { Charger, Trip, TripStopPayload } from '../api/types';
+import type { Charger, Trip, TripStop, TripStopPayload } from '../api/types';
 import type { StateKind } from '../components/StateIcon';
+import type { Punto } from '../lib/coordenadas';
 import { refrescarSeguimiento } from './seguimientoViaje';
 import { useDashboard } from './useDashboard';
 
@@ -45,7 +48,7 @@ export const HORA_LOCAL = (iso: string) =>
   });
 
 const PENDIENTE_DE_UBICAR =
-  'No se pudo ubicar la dirección: ese destino no sale en el mapa ni se marca solo como entregado.';
+  'No se pudo ubicar la dirección: ese destino no sale en el mapa ni se marca solo como entregado. Resolvelo con «Ubicar» en el detalle del viaje.';
 
 /** Resultado de enviar el formulario: el viaje y si el destino se sumó a uno que ya existía. */
 export interface Envio {
@@ -193,6 +196,21 @@ export function useTrips() {
     if (viaje.truck_id !== null) refrescarSeguimiento(viaje.truck_id);
   };
 
+  /* Como `guardarViaje`, cuando la API devuelve sólo la parada: se reemplaza sobre lo
+     último que se tenga del viaje, no sobre lo que había al hacer el pedido. */
+  const guardarParada = (tripId: number, parada: TripStop) => {
+    cambiosRef.current += 1;
+    setTrips((actuales) =>
+      actuales.map((t) =>
+        t.id === tripId
+          ? { ...t, stops: t.stops.map((s) => (s.id === parada.id ? parada : s)) }
+          : t,
+      ),
+    );
+    const truck = trips.find((t) => t.id === tripId)?.truck_id;
+    if (truck !== undefined && truck !== null) refrescarSeguimiento(truck);
+  };
+
   const agregarDador = async () => {
     if (guardandoDadorRef.current) return;
     const nombre = nuevoDador.trim();
@@ -307,6 +325,61 @@ export function useTrips() {
     }
   };
 
+  const quitarParada = async (tripId: number, parada: TripStop) => {
+    if (moviendoRef.current) return;
+    moviendoRef.current = true;
+    setMoviendo(true);
+    setError('');
+    setAviso('');
+    try {
+      const viaje = await removeTripStop(tripId, parada.id);
+      guardarViaje(viaje);
+      setAviso(
+        `Parada ${parada.seq} quitada.${
+          viaje.status === 'done' ? ' No quedan destinos por entregar: el viaje quedó finalizado.' : ''
+        }`,
+      );
+    } catch (fallo) {
+      setError(fallo instanceof ApiError ? fallo.message : 'No se pudo quitar la parada');
+      setReloadKey((n) => n + 1);
+    } finally {
+      moviendoRef.current = false;
+      setMoviendo(false);
+    }
+  };
+
+  /*
+   * Pin manual. Devuelve `null` cuando no queda nada que corregir en el formulario
+   * (se guardó, o el viaje cambió y se recarga) y el mensaje si se puede reintentar.
+   */
+  const ubicarParada = async (
+    tripId: number,
+    parada: TripStop,
+    punto: Punto,
+  ): Promise<string | null> => {
+    if (moviendoRef.current) return 'Se está guardando otro cambio. Probá de nuevo.';
+    moviendoRef.current = true;
+    setMoviendo(true);
+    setError('');
+    setAviso('');
+    try {
+      guardarParada(tripId, await pinTripStop(tripId, parada.id, punto));
+      setAviso(`Parada ${parada.seq} ubicada.`);
+      return null;
+    } catch (fallo) {
+      const mensaje = fallo instanceof ApiError ? fallo.message : 'No se pudo ubicar la parada';
+      if (fallo instanceof ApiError && (fallo.status === 404 || fallo.status === 409)) {
+        setError(mensaje);
+        setReloadKey((n) => n + 1);
+        return null;
+      }
+      return mensaje;
+    } finally {
+      moviendoRef.current = false;
+      setMoviendo(false);
+    }
+  };
+
   const borrar = async (tripId: number): Promise<boolean> => {
     setError('');
     setAviso('');
@@ -398,6 +471,8 @@ export function useTrips() {
     viajeAbiertoDelCamion,
     numeroDeParada,
     moverParada,
+    quitarParada,
+    ubicarParada,
     moviendo,
     ocupados,
     destino,

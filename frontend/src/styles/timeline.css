@@ -53,6 +53,29 @@
 .tl-mover button:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
 .tl-mover svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
+/* «Ubicar» y «Quitar»: debajo del texto, para no angostar más la fila. */
+.tl-acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tl-acciones button{
+  display:inline-flex;align-items:center;justify-content:center;width:auto;height:32px;padding:0 14px;border:0;border-radius:999px;cursor:pointer;
+  background:var(--g-fill);color:var(--ink);font:500 12.5px Poppins,system-ui,sans-serif;
+}
+.tl-acciones button:hover{background:var(--g-fill2)}
+.tl-acciones button[aria-disabled='true']{opacity:.4;cursor:default}
+.tl-acciones button[aria-disabled='true']:hover{background:var(--g-fill)}
+.tl-acciones button:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.tl-sinubicar{display:inline-flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;color:var(--ink)}
+.tl-sinubicar .st-ico{width:14px;height:14px}
+
+/* Pin manual: mismo <dialog> que el cambio de contraseña. */
+.ubicar-dialogo .ubicar-direccion{margin:-8px 0 16px;overflow-wrap:anywhere;font-size:13px;color:var(--muted)}
+.ubicar-dialogo .field input{
+  height:46px;padding:0 14px;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface,#fff);color:var(--ink);font-size:15px;
+}
+/* Las sugerencias van en el flujo: flotando, el diálogo (que hace scroll) las recortaría. */
+.ubicar-dialogo .dest-lista{position:static;margin-top:4px;max-height:min(200px,35dvh);border:1px solid var(--line);box-shadow:none}
+.ubicar-dialogo .btn-primary{min-height:46px}
+
 /* Fila que pliega las paradas completadas cuando son muchas. */
 .tl-colapsa{
   all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;

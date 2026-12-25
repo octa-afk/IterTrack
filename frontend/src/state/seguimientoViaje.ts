@@ -89,7 +89,7 @@ function firmaRutaDe(viaje: Trip): string {
     .map((stop) => `${stop.id}:${stop.status}`)
     .sort()
     .join(',');
-  return `${viaje.id}|${destino?.id}:${destino?.seq}:${destino?.lat}:${destino?.lng}|${avance}`;
+  return `${viaje.id}|${destino?.id}:${destino?.lat}:${destino?.lng}|${avance}`;
 }
 
 function crearSeguimiento(truckId: number): Seguimiento {
@@ -138,6 +138,21 @@ function crearSeguimiento(truckId: number): Seguimiento {
     if (nuevaFirma !== firma) {
       firma = nuevaFirma;
       viaje = activo;
+      /* El trazo anterior no se conserva si su parada sigue pendiente pero ya no es la
+         próxima (reordenaron, o se ubicó una anterior) o si la quitaron del viaje. */
+      const anterior = estado.ruta;
+      const suParada = anterior && activo.stops.find((stop) => stop.id === anterior.stopId);
+      const descartar =
+        !!anterior &&
+        anterior.stopId !== destino?.id &&
+        (!suParada || suParada.status === 'pending');
+      /* Quitar una parada renumera las demás: el trazo sirve, cambia su número. */
+      const provisoria = descartar
+        ? null
+        : anterior && anterior.stopId === destino?.id && anterior.stopSeq !== destino.seq
+          ? { ...anterior, stopSeq: destino.seq }
+          : anterior;
+      ruta = provisoria;
       const nuevaFirmaRuta = firmaRutaDe(activo);
       if (nuevaFirmaRuta !== firmaRuta) {
         firmaRuta = nuevaFirmaRuta;
@@ -146,23 +161,10 @@ function crearSeguimiento(truckId: number): Seguimiento {
         hayQuePedir = true;
         reintentarEn = 0;
       }
-      /* Si la parada de la ruta sigue pendiente pero ya no es la próxima, la reordenaron:
-         el trazo anterior llevaría a otro lado y no se conserva. */
-      const anterior = estado.ruta;
-      const reordenada =
-        !!anterior &&
-        anterior.stopId !== destino?.id &&
-        activo.stops.some((stop) => stop.id === anterior.stopId && stop.status === 'pending');
       /* Las paradas ya están: se publican ahora y no después de la ruta. Pedirla al
          proveedor de ruteo es lo lento (puede tardar segundos) y el panel del camión
-         no tiene por qué esperarla para mostrar el viaje. Salvo que se haya reordenado,
-         se conserva la ruta anterior hasta que llegue la nueva. */
-      publicar({
-        cargado: true,
-        viaje,
-        ruta: reordenada ? null : estado.ruta,
-        sinRuta: estado.sinRuta,
-      });
+         no tiene por qué esperarla para mostrar el viaje. */
+      publicar({ cargado: true, viaje, ruta: provisoria, sinRuta: estado.sinRuta });
     }
 
     if (!destino) {

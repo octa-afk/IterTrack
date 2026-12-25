@@ -1,4 +1,4 @@
-"""Editar un viaje abierto: sumar paradas y cambiar el orden de las pendientes.
+"""Editar un viaje: sumar, reordenar, quitar y ubicar paradas.
 
 El geocoder y el ruteo se inyectan como dobles, así que nada sale a la red. SQLite
 ignora `FOR UPDATE`: acá se verifica que el bloqueo se pida y que el estado se
@@ -129,6 +129,26 @@ def _agregar(client, trip_id, **kwargs):
 
 def _ordenar(client, trip_id, stop_ids):
     return client.put(f"/trips/{trip_id}/stops/order", json={"stop_ids": stop_ids})
+
+
+def _quitar(client, trip_id, stop_id):
+    return client.delete(f"/trips/{trip_id}/stops/{stop_id}")
+
+
+def _ubicar(client, trip_id, stop_id, coords=C):
+    return client.patch(
+        f"/trips/{trip_id}/stops/{stop_id}", json={"lat": coords[0], "lng": coords[1]}
+    )
+
+
+def _punto(db_session, truck, coords):
+    advance_trip_progress(
+        db_session,
+        truck_id=truck.id,
+        lat=coords[0],
+        lng=coords[1],
+        measured_at=datetime.now(UTC),
+    )
 
 
 def _recorrido(db_session, trip_id):
@@ -458,6 +478,289 @@ def test_reordenar_un_viaje_ajeno_o_inexistente_responde_404(
     assert [seq for _, seq, _ in _recorrido(db_session, ajeno.id)] == [1, 2]
 
 
+# ---- Quitar paradas ----
+
+SIN_UBICAR = (None, None)
+
+
+def test_quitar_una_parada_devuelve_el_viaje_sin_huecos_en_la_numeracion(
+    admin_client, db_session, test_org
+):
+    trip = _trip(
+        db_session,
+        test_org,
+        status="in_progress",
+        stops=(A, B, C, LEJOS, A),
+        estados=("delivered", "arrived", "pending", "pending", "pending"),
+    )
+    trip_id = trip.id
+    tercera = trip.stops[2].id
+
+    response = _quitar(admin_client, trip_id, tercera)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["id"] == trip_id
+    assert body["status"] == "in_progress"
+    assert [(s["address"], s["seq"], s["status"]) for s in body["stops"]] == [
+        ("Parada 1", 1, "delivered"),
+        ("Parada 2", 2, "arrived"),
+        ("Parada 4", 3, "pending"),
+        ("Parada 5", 4, "pending"),
+    ]
+    assert len(_recorrido(db_session, trip_id)) == 4
+
+
+def test_quitar_la_primera_corre_tambien_a_las_ya_entregadas(
+    admin_client, db_session, test_org
+):
+    """Con una entregada después de la que se quita, tampoco queda el hueco."""
+    trip = _trip(
+        db_session,
+        test_org,
+        stops=(A, B, C),
+        estados=("pending", "delivered", "pending"),
+    )
+
+    response = _quitar(admin_client, trip.id, trip.stops[0].id)
+
+    assert [(s["address"], s["seq"]) for s in response.json()["stops"]] == [
+        ("Parada 2", 1),
+        ("Parada 3", 2),
+    ]
+
+
+def test_quitar_la_unica_parada_responde_409(admin_client, db_session, test_org):
+    trip = _trip(db_session, test_org)
+
+    response = _quitar(admin_client, trip.id, trip.stops[0].id)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Es la única parada del viaje; borrá el viaje"
+    assert len(_recorrido(db_session, trip.id)) == 1
+
+
+@pytest.mark.parametrize("estado", ["arrived", "delivered", "failed"])
+def test_solo_se_quita_una_parada_pendiente(
+    admin_client, db_session, test_org, estado
+):
+    trip = _trip(db_session, test_org, stops=(A, B), estados=(estado, "pending"))
+
+    response = _quitar(admin_client, trip.id, trip.stops[0].id)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Sólo se puede quitar una parada pendiente"
+    assert len(_recorrido(db_session, trip.id)) == 2
+
+
+@pytest.mark.parametrize("estado", ["done", "cancelled"])
+def test_de_un_viaje_cerrado_no_se_quitan_paradas(
+    admin_client, db_session, test_org, estado
+):
+    trip = _trip(db_session, test_org, status=estado, stops=(A, B))
+
+    response = _quitar(admin_client, trip.id, trip.stops[0].id)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "El viaje ya no está abierto"
+    assert len(_recorrido(db_session, trip.id)) == 2
+
+
+def test_quitar_de_un_viaje_ajeno_o_una_parada_de_otro_viaje_responde_404(
+    admin_client, db_session, test_org, test_org2
+):
+    ajeno = _trip(db_session, test_org2, stops=(A, B))
+    propio = _trip(db_session, test_org, stops=(A, B))
+    de_ajeno = ajeno.stops[0].id
+
+    viaje_ajeno = _quitar(admin_client, ajeno.id, de_ajeno)
+    parada_ajena = _quitar(admin_client, propio.id, de_ajeno)
+
+    assert viaje_ajeno.status_code == 404
+    assert viaje_ajeno.json()["detail"] == "Viaje no encontrado"
+    assert parada_ajena.status_code == 404
+    assert parada_ajena.json()["detail"] == "Destino no encontrado"
+    assert _quitar(admin_client, 9999, de_ajeno).status_code == 404
+    assert len(_recorrido(db_session, ajeno.id)) == 2
+    assert len(_recorrido(db_session, propio.id)) == 2
+
+
+def test_member_no_puede_quitar_ni_ubicar(client, db_session, test_org, test_user):
+    trip = _trip(db_session, test_org, stops=(A, SIN_UBICAR))
+    ubicada, sin_ubicar = [stop.id for stop in trip.stops]
+    app.dependency_overrides[get_current_user] = lambda: test_user
+
+    assert _quitar(client, trip.id, ubicada).status_code == 403
+    assert _ubicar(client, trip.id, sin_ubicar).status_code == 403
+    assert [stop.lat for stop in trip.stops] == [A[0], None]
+
+
+def test_quitar_la_ultima_sin_ubicar_cierra_el_viaje_ya_entregado(
+    admin_client, db_session, test_org
+):
+    trip = _trip(
+        db_session,
+        test_org,
+        status="in_progress",
+        stops=(A, SIN_UBICAR),
+        estados=("delivered", "pending"),
+    )
+
+    response = _quitar(admin_client, trip.id, trip.stops[1].id)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "done"
+
+
+def test_quitar_no_cierra_un_viaje_que_todavia_no_empezo(
+    admin_client, db_session, test_org
+):
+    trip = _trip(db_session, test_org, stops=(A, B), estados=("delivered", "pending"))
+
+    response = _quitar(admin_client, trip.id, trip.stops[1].id)
+
+    assert response.json()["status"] == "planned"
+
+
+# ---- Ubicar paradas ----
+
+
+def test_ubicar_una_parada_devuelve_solo_la_parada_y_la_telemetria_avanza_a_ella(
+    admin_client, db_session, test_org, test_truck
+):
+    trip = _trip(
+        db_session,
+        test_org,
+        truck=test_truck,
+        status="in_progress",
+        stops=(A, SIN_UBICAR),
+        estados=("delivered", "pending"),
+    )
+    stop_id = trip.stops[1].id
+
+    response = _ubicar(admin_client, trip.id, stop_id, B)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["id"], body["lat"], body["lng"]) == (stop_id, *B)
+    assert body["geo_source"] == "manual"
+    assert body["needs_review"] is False
+    for coords in (B, LEJOS):
+        _punto(db_session, test_truck, coords)
+    assert trip.status == "done"
+
+
+def test_ubicar_una_anterior_no_deja_sin_cerrar_la_parada_donde_esta_el_camion(
+    admin_client, db_session, test_org, test_truck
+):
+    trip = _trip(
+        db_session,
+        test_org,
+        truck=test_truck,
+        status="in_progress",
+        stops=(SIN_UBICAR, B),
+    )
+    primera = trip.stops[0].id
+    _punto(db_session, test_truck, B)
+    db_session.commit()
+
+    assert _ubicar(admin_client, trip.id, primera, A).status_code == 200
+    _punto(db_session, test_truck, LEJOS)
+    db_session.commit()
+
+    assert [estado for *_, estado in _recorrido(db_session, trip.id)] == [
+        "pending",
+        "delivered",
+    ]
+    # Cerrada la que estaba en curso, la recién ubicada es la que toca.
+    _punto(db_session, test_truck, A)
+    assert [stop.status for stop in trip.stops] == ["arrived", "delivered"]
+
+
+def test_una_parada_sin_ubicar_de_un_viaje_cancelado_se_puede_ubicar(
+    admin_client, db_session, test_org
+):
+    """Sigue en la cola de revisión: ubicarla la saca y entrena la caché."""
+    trip = _trip(db_session, test_org, status="cancelled", stops=(SIN_UBICAR,))
+
+    response = _ubicar(admin_client, trip.id, trip.stops[0].id)
+
+    assert response.status_code == 200, response.text
+    assert db_session.query(AddressCache).one().provider == "manual"
+
+
+def test_el_pin_de_una_pendiente_ya_ubicada_se_puede_corregir(
+    admin_client, db_session, test_org
+):
+    trip = _trip(db_session, test_org)
+
+    response = _ubicar(admin_client, trip.id, trip.stops[0].id, B)
+
+    assert response.status_code == 200, response.text
+    assert (response.json()["lat"], response.json()["lng"]) == B
+
+
+@pytest.mark.parametrize(
+    ("viaje", "parada", "detalle"),
+    [
+        ("in_progress", "arrived", "Sólo se puede ubicar una parada pendiente"),
+        ("in_progress", "delivered", "Sólo se puede ubicar una parada pendiente"),
+        ("done", "delivered", "El viaje ya no está abierto"),
+        ("cancelled", "pending", "El viaje ya no está abierto"),
+    ],
+)
+def test_el_pin_de_una_parada_ya_ubicada_no_reescribe_la_historia(
+    admin_client, db_session, test_org, viaje, parada, detalle
+):
+    trip = _trip(db_session, test_org, status=viaje, estados=(parada,))
+
+    response = _ubicar(admin_client, trip.id, trip.stops[0].id, B)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == detalle
+    assert (trip.stops[0].lat, trip.stops[0].lng) == A
+    assert db_session.query(AddressCache).count() == 0
+
+
+def test_ubicar_en_un_viaje_ajeno_o_una_parada_de_otro_viaje_responde_404(
+    admin_client, db_session, test_org, test_org2
+):
+    ajeno = _trip(db_session, test_org2, stops=(SIN_UBICAR,))
+    propio = _trip(db_session, test_org)
+    de_ajeno = ajeno.stops[0].id
+
+    assert _ubicar(admin_client, ajeno.id, de_ajeno).status_code == 404
+    assert _ubicar(admin_client, propio.id, de_ajeno).status_code == 404
+    assert ajeno.stops[0].lat is None
+    assert db_session.query(AddressCache).count() == 0
+
+
+@pytest.mark.parametrize(
+    "cuerpo",
+    [
+        '{"lat": NaN, "lng": 0}',
+        '{"lat": 0, "lng": Infinity}',
+        '{"lat": -Infinity, "lng": 0}',
+        '{"lat": 1e999, "lng": 0}',
+        '{"lat": "nan", "lng": 0}',
+        '{"lat": NaN}',
+    ],
+)
+def test_un_pin_que_no_es_un_numero_finito_responde_422(
+    admin_client, db_session, test_org, cuerpo
+):
+    trip = _trip(db_session, test_org, stops=(SIN_UBICAR,))
+
+    response = admin_client.patch(
+        f"/trips/{trip.id}/stops/{trip.stops[0].id}",
+        content=cuerpo,
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 422, response.text
+    assert trip.stops[0].lat is None
+
+
 # ---- Bloqueo ----
 
 
@@ -495,6 +798,18 @@ def test_agregar_reordenar_y_la_telemetria_bloquean_el_viaje(
         measured_at=datetime.now(UTC),
     )
     assert len(bloqueos) == 3
+
+
+def test_quitar_y_ubicar_bloquean_el_viaje(
+    admin_client, db_session, test_org, bloqueos
+):
+    trip = _trip(db_session, test_org, stops=(A, SIN_UBICAR))
+    ubicada, sin_ubicar = [stop.id for stop in trip.stops]
+
+    assert _ubicar(admin_client, trip.id, sin_ubicar).status_code == 200
+    assert len(bloqueos) == 1
+    assert _quitar(admin_client, trip.id, ubicada).status_code == 200
+    assert len(bloqueos) == 2
 
 
 def test_el_progreso_no_decide_con_paradas_que_la_sesion_tenia_cargadas(

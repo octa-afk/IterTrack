@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ApiError, clearToken } from '../api/client';
 import { createDepot, listDepots, updateDepot } from '../api/destinations';
 import type { Depot, DepotPayload } from '../api/types';
+import { leerCoordenadas } from '../lib/coordenadas';
 import { useDashboard } from '../state/useDashboard';
 import { DestinationInput } from './DestinationInput';
 import { Toast } from './Toast';
@@ -13,15 +14,6 @@ import { Toast } from './Toast';
  * viajes lo toman automáticamente.
  */
 const RADIO_POR_DEFECTO = 150;
-
-/** Lee un par "lat, lng" como se copia de un mapa; `null` si no es válido. */
-function leerCoordenadas(texto: string): { lat: number; lng: number } | null {
-  const partes = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(texto);
-  if (!partes) return null;
-  const lat = Number(partes[1]);
-  const lng = Number(partes[2]);
-  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
-}
 
 export function DepotSection({ cardClass }: { cardClass: string }) {
   const { role } = useDashboard();
