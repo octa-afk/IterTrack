@@ -19,6 +19,20 @@ from uuid import uuid4
 
 import requests
 
+if not __package__:
+    # Como archivo suelto (`python scripts/simulate_trucks.py`) la raíz del repo
+    # no está en `sys.path`.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.simulation_scenarios import (
+    ESCENARIOS,
+    Ajustes,
+    Escenario,
+    Punto,
+    avisos_de_escala,
+    tipos_por_camion,
+)
+
 SCRIPT_ENV_FILE = Path(__file__).resolve().parent / ".env"
 
 # Cuánto esperar antes de reintentar una recuperación de token que ya falló.
@@ -419,6 +433,36 @@ def _pedir_como_admin(metodo: str, url: str, headers: dict, **kwargs):
     return respuesta
 
 
+def leer_ajustes(headers: dict) -> Ajustes:
+    """Velocidad máxima y umbral de sin señal de la organización del admin.
+
+    Sólo lo usan los escenarios. Si la API no los da, valen los de por defecto.
+    """
+    raiz = _api_root(BASE_URL)
+    try:
+        yo = _pedir_como_admin("get", f"{raiz}/auth/me", headers, timeout=5)
+        if yo.status_code == 200:
+            respuesta = _pedir_como_admin(
+                "get",
+                f"{raiz}/organizations/{yo.json()['organization_id']}/settings",
+                headers,
+                timeout=5,
+            )
+            if respuesta.status_code == 200:
+                datos = respuesta.json()
+                return Ajustes(
+                    int(datos["speed_limit_kmh"]), int(datos["stale_after_min"])
+                )
+    except (requests.RequestException, KeyError, TypeError, ValueError):
+        pass
+    ajustes = Ajustes()
+    print(
+        "⚠️ No se pudieron leer los ajustes de la organización: se asumen "
+        f"{ajustes.speed_limit_kmh} km/h y {ajustes.stale_after_min} min sin señal."
+    )
+    return ajustes
+
+
 def reiniciar_viaje(truck_id: int, headers=None):
     """Deja el viaje abierto del camión sin paradas hechas, para la corrida nueva.
 
@@ -581,9 +625,10 @@ def pedir_ruta(viaje_id: int, headers=None) -> Ruta:
 class Objetivo:
     """Lo que le toca al camión según su viaje abierto.
 
-    `proxima` es la parada que evalúa el progreso automático: la primera, por
-    `seq`, que no está entregada (`pending` o `arrived`). `destino` es a la que
-    apunta la ruta del mapa: la primera `pending` con coordenada. Coinciden
+    `proxima` es la parada que evalúa el progreso automático: la ya alcanzada
+    (`arrived`) o, si no hay, la primera `pending` por `seq`. `destino` es a la
+    que apunta la ruta del mapa: la primera `pending`. Las que no tienen
+    coordenada se saltean en los dos casos. Coinciden
     salvo cuando el camión ya llegó a una parada: ahí el mapa dibuja el tramo a
     la siguiente.
     """
@@ -607,19 +652,12 @@ def objetivo_del_camion(viajes: Sequence[dict]) -> Objetivo:
     # que mueve el progreso automático.
     viaje = abiertos[0]
     paradas = sorted(viaje.get("stops") or [], key=lambda parada: parada.get("seq", 0))
-    proxima = next(
-        (p for p in paradas if p.get("status") in ("pending", "arrived")), None
-    )
-    destino = next(
-        (
-            p
-            for p in paradas
-            if p.get("status") == "pending"
-            and p.get("lat") is not None
-            and p.get("lng") is not None
-        ),
-        None,
-    )
+    ubicadas = [
+        p for p in paradas if p.get("lat") is not None and p.get("lng") is not None
+    ]
+    alcanzada = next((p for p in ubicadas if p.get("status") == "arrived"), None)
+    destino = next((p for p in ubicadas if p.get("status") == "pending"), None)
+    proxima = alcanzada or destino
     return Objetivo(viaje_id=viaje.get("id"), proxima=proxima, destino=destino)
 
 
@@ -832,6 +870,56 @@ def preparar_dispositivo(
     return _rotar_token(nuestro["id"], admin_headers)
 
 
+def _punto_ingesta(sequence: int, punto: Punto) -> dict[str, Any]:
+    lat, long, speed, heading, recorded_at = punto
+    return {
+        "sequence": sequence,
+        "lat": lat,
+        "long": long,
+        "speed": speed,
+        "heading": heading,
+        "recorded_at": recorded_at.isoformat(),
+    }
+
+
+def _postear_ingesta(
+    token: str,
+    payload: dict[str, Any],
+    on_unauthorized: Callable[[], str | None] | None = None,
+    timeout: float = 5,
+) -> list[dict] | None:
+    """Manda un lote y devuelve el resultado de cada punto; `None` si no llegó."""
+
+    def enviar(autenticacion: str):
+        return requests.post(
+            INGEST_URL,
+            json=payload,
+            headers={"Authorization": f"Bearer {autenticacion}"},
+            timeout=timeout,
+        )
+
+    try:
+        response = enviar(token)
+        if response.status_code == 401 and on_unauthorized is not None:
+            renovado = on_unauthorized()
+            if renovado:
+                response = enviar(renovado)
+    except requests.RequestException as e:
+        print(f"⚠️ Error al enviar ingesta: {e}")
+        return None
+    if response.status_code != 200:
+        print(f"⚠️ Ingesta rechazada ({response.status_code}): {response.text}")
+        return None
+    return response.json().get("results") or []
+
+
+def _rechazados(results: list[dict]) -> list[dict]:
+    rechazados = [result for result in results if result.get("status") != "accepted"]
+    if rechazados:
+        print(f"⚠️ Ingesta con puntos rechazados: {rechazados}")
+    return rechazados
+
+
 def enviar_ingesta(
     token: str,
     lat: float,
@@ -853,43 +941,26 @@ def enviar_ingesta(
     """
     payload: dict[str, Any] = {
         "batch_id": batch_id or str(uuid4()),
-        "points": [
-            {
-                "sequence": sequence,
-                "lat": lat,
-                "long": long,
-                "speed": speed,
-                "heading": heading,
-                "recorded_at": recorded_at.isoformat(),
-            }
-        ],
+        "points": [_punto_ingesta(sequence, (lat, long, speed, heading, recorded_at))],
     }
-    def enviar(autenticacion: str):
-        return requests.post(
-            INGEST_URL,
-            json=payload,
-            headers={"Authorization": f"Bearer {autenticacion}"},
-            timeout=5,
-        )
+    results = _postear_ingesta(token, payload, on_unauthorized)
+    return results is not None and not _rechazados(results)
 
-    try:
-        response = enviar(token)
-        if response.status_code == 401 and on_unauthorized is not None:
-            renovado = on_unauthorized()
-            if renovado:
-                response = enviar(renovado)
-    except requests.RequestException as e:
-        print(f"⚠️ Error al enviar ingesta: {e}")
-        return False
-    if response.status_code != 200:
-        print(f"⚠️ Ingesta rechazada ({response.status_code}): {response.text}")
-        return False
-    results = response.json().get("results") or []
-    rechazados = [result for result in results if result.get("status") != "accepted"]
-    if rechazados:
-        print(f"⚠️ Ingesta con puntos rechazados: {rechazados}")
-        return False
-    return True
+
+@dataclass(frozen=True)
+class SenderDeDispositivo:
+    """El sender de un camión: un punto en vivo, o un lote guardado sin señal."""
+
+    punto: Callable[[float, float, float, float, datetime], bool]
+    lote: Callable[[Sequence[Punto], str], bool]
+
+    def __call__(
+        self, lat: float, lon: float, velocidad: float, rumbo: float, medido_en: datetime
+    ) -> bool:
+        return self.punto(lat, lon, velocidad, rumbo, medido_en)
+
+    def enviar_lote(self, puntos: Sequence[Punto], batch_id: str) -> bool:
+        return self.lote(puntos, batch_id)
 
 
 def constructor_de_sender(
@@ -929,7 +1000,24 @@ def constructor_de_sender(
             sequence=secuencia["n"], on_unauthorized=renovar,
         )
 
-    return enviar
+    def enviar_lote(puntos: Sequence[Punto], batch_id: str) -> bool:
+        # La secuencia es la posición en el lote: así un reintento repite las mismas.
+        payload = {
+            "batch_id": batch_id,
+            "points": [_punto_ingesta(n, punto) for n, punto in enumerate(puntos, start=1)],
+        }
+        results = _postear_ingesta(
+            estado["token"],
+            payload,
+            renovar if on_unauthorized is not None else None,
+            timeout=30,
+        )
+        if results is None:
+            return False
+        _rechazados(results)
+        return True
+
+    return SenderDeDispositivo(enviar, enviar_lote)
 
 
 def _leer_exacto(conexion: socket.socket, n: int) -> bytes:
@@ -956,10 +1044,6 @@ def constructor_de_sender_teltonika(
     en su reset), ``on_rejected`` re-aprovisiona y se reintenta, con el mismo
     enfriamiento que el camino HTTP.
     """
-    # `source` no está en sys.path cuando el simulador corre como archivo suelto.
-    raiz = str(Path(__file__).resolve().parent.parent)
-    if raiz not in sys.path:
-        sys.path.insert(0, raiz)
     from source.gateway.codec import IMEI_ACCEPT, AvlRecord, encode_avl_packet
 
     estado: dict[str, Any] = {"conexion": None, "ultimo_intento": -RECOVERY_COOLDOWN}
@@ -988,8 +1072,9 @@ def constructor_de_sender_teltonika(
         estado["ultimo_intento"] = -RECOVERY_COOLDOWN if recuperado else monotonic()
         return bool(recuperado)
 
-    def enviar(lat, lon, velocidad, rumbo, medido_en) -> bool:
-        registro = AvlRecord(
+    def registro(punto: Punto) -> AvlRecord:
+        lat, lon, velocidad, rumbo, medido_en = punto
+        return AvlRecord(
             timestamp_ms=int(medido_en.timestamp() * 1000),
             priority=0,
             longitude=lon,
@@ -1001,7 +1086,9 @@ def constructor_de_sender_teltonika(
             event_io_id=0,
             io={239: 1, 240: 1 if velocidad > 0 else 0},
         )
-        trama = encode_avl_packet([registro])
+
+    def transmitir(registros: list[AvlRecord]) -> bool:
+        trama = encode_avl_packet(registros)
         rechazado = False
         for _ in range(2):
             try:
@@ -1019,14 +1106,21 @@ def constructor_de_sender_teltonika(
                 cerrar()
                 print(f"⚠️ Error hablando con el gateway: {e}")
                 continue
-            if ack == struct.pack(">I", 1):
+            if ack == struct.pack(">I", len(registros)):
                 return True
             print(f"⚠️ ACK inesperado del gateway: {ack!r}")
             cerrar()
             return False
         return False
 
-    return enviar
+    def enviar(lat, lon, velocidad, rumbo, medido_en) -> bool:
+        return transmitir([registro((lat, lon, velocidad, rumbo, medido_en))])
+
+    def enviar_lote(puntos: Sequence[Punto], _batch_id: str) -> bool:
+        # El gateway arma su propio lote a partir de la hora de cada registro.
+        return transmitir([registro(punto) for punto in puntos])
+
+    return SenderDeDispositivo(enviar, enviar_lote)
 
 
 def simular_ruta(
@@ -1053,6 +1147,9 @@ def simular_ruta(
     terminar la vieja. Si no puede planificar, espera en el lugar: nunca se va a
     un recorrido que el mapa no muestra. El circuito fijo queda para cuando no
     tiene viaje que hacer.
+
+    Si `sender` es un `Escenario`, además cambia el ritmo, hace las detenciones y
+    no planifica mientras haya puntos sin entregar.
     """
     if sender is None:
         raise ValueError("simular_ruta necesita un sender de dispositivo")
@@ -1070,12 +1167,29 @@ def simular_ruta(
     if stop_event is None:
         stop_event = Event()
 
+    escenario = sender if isinstance(sender, Escenario) else None
+    # `(intervalo mínimo, velocidad objetivo)` del tramo que el camión está
+    # recorriendo: la velocidad que informa y la espera salen del mismo par.
+    ritmo = (intervalo, objetivo_kmh)
+
     ultimo: list[float] | None = None
     ultimo_rumbo = 0.0
     # Lo último que recorrió hacia una parada: al llegar a la última, el camión
     # sale de su radio volviendo por ahí.
     ultimo_tramo: list[list[float]] = []
     espera_reintento = ESPERA_REINTENTO_INICIAL
+
+    def quedarse_quieto(
+        escenario: Escenario, mientras_que: Callable[[], bool], motivo: str
+    ) -> None:
+        """Reporta velocidad 0 en el lugar mientras dure la fase del escenario."""
+        if not mientras_que():
+            return
+        print(f"\n--- 🅿️ Camión #{truck_id}: {motivo} ---")
+        while not stop_event.is_set() and mientras_que():
+            if ultimo is not None:
+                escenario(ultimo[0], ultimo[1], 0.0, ultimo_rumbo, datetime.now(UTC))
+            stop_event.wait(escenario.paso(intervalo))
 
     def recorrer(
         puntos: list[list[float]],
@@ -1089,10 +1203,12 @@ def simular_ruta(
         que el llamador planifique de nuevo. Devuelve los puntos emitidos y si
         llegó al final del tramo.
         """
-        nonlocal ultimo, ultimo_rumbo
+        nonlocal ultimo, ultimo_rumbo, ritmo
         emitidos: list[list[float]] = []
         total = len(puntos)
         for i, (lat, lon) in enumerate(puntos):
+            if escenario is not None and ultimo is not None:
+                quedarse_quieto(escenario, escenario.detenido, "detención programada")
             if stop_event.is_set():
                 return emitidos, False
             if i > 0 and vigente is not None and not vigente():
@@ -1107,9 +1223,7 @@ def simular_ruta(
             if referencia is not None and dist >= 1:
                 rumbo = calcular_rumbo(referencia[0], referencia[1], lat, lon)
                 cardinal = punto_cardinal(rumbo)
-                _, velocidad_kmh = espera_y_velocidad(
-                    dist, intervalo, objetivo_kmh
-                )
+                _, velocidad_kmh = espera_y_velocidad(dist, *ritmo)
                 telemetria_str = (
                     f"| Rumbo: {rumbo:5.1f}° {cardinal:2}"
                     f" | Vel: {velocidad_kmh:4.1f} km/h | Tramo: {dist:4.1f}m"
@@ -1122,14 +1236,16 @@ def simular_ruta(
 
             # La espera es la del tramo que viene: el camión tarda en llegar al
             # próximo punto, no en llegar al que acaba de reportar.
-            espera = espera_hacia_el_siguiente(
-                puntos, i, intervalo, objetivo_kmh, bucle=bucle
-            )
+            if escenario is not None:
+                ritmo = escenario.ritmo(intervalo, objetivo_kmh)
+            espera = espera_hacia_el_siguiente(puntos, i, *ritmo, bucle=bucle)
 
             # Hora de medición: el instante en que el simulador toma la lectura, no el envío.
             medido_en = datetime.now(UTC)
             ok = sender(lat, lon, velocidad_kmh, rumbo, medido_en)
             status = "🟢 OK" if ok else "🔴 FAIL"
+            if escenario is not None and escenario.pendientes:
+                status = "📵 SIN SEÑAL"
 
             print(
                 f"[{i + 1:3}/{total}] {status} | Lat: {lat:10.6f}, Long: {lon:10.6f} "
@@ -1226,6 +1342,8 @@ def simular_ruta(
             )
             if not completo:
                 return
+        if escenario is not None and escenario.sin_entregar():
+            return  # el servidor todavía no sabe que salió del radio
         # Sin un tramo por donde volver (o con uno más corto que el radio), el
         # viaje se reabre directamente para no quedar en la parada para siempre.
         # Si ya se cerró, `reiniciar_viaje` no encuentra nada abierto y no toca
@@ -1241,6 +1359,14 @@ def simular_ruta(
             print(f"\n--- 🔄 Iniciando Vuelta #{vuelta} del circuito ---")
             recorrer(circuito_desde_aca(), bucle=True)
             vuelta += 1
+            continue
+
+        if escenario is not None and escenario.sin_entregar():
+            # Planificar con puntos sin entregar daría la ruta desde donde se
+            # perdió la señal y el camión saltaría hacia atrás.
+            quedarse_quieto(escenario, escenario.sin_senal, "sin señal, espera en el destino")
+            if not stop_event.is_set() and not escenario.vaciar():
+                stop_event.wait(ESPERA_REINTENTO_INICIAL)
             continue
 
         objetivo = consultar()
@@ -1285,6 +1411,23 @@ def simular_ruta(
         )
 
 
+def _con_escenarios(
+    trabajos: list, scenario: str, escala: float, admin_headers: dict
+) -> list:
+    """Envuelve el sender de cada camión disponible con los escenarios que le tocan."""
+    ajustes = leer_ajustes(admin_headers)
+    envueltos = []
+    usados: set[str] = set()
+    for indice, (config, sender) in enumerate(trabajos):
+        tipos = tipos_por_camion(scenario, indice, len(trabajos))
+        usados.update(tipos)
+        print(f"🎬 Camión #{config.truck_id} ({config.plate}): {', '.join(tipos)}")
+        envueltos.append((config, Escenario(sender, tipos, ajustes, escala)))
+    for aviso in avisos_de_escala(sorted(usados), ajustes, escala):
+        print(f"⚠️ Con --scenario-scale {escala}: {aviso}.")
+    return envueltos
+
+
 def ejecutar_simulaciones(
     base_id: int,
     base_plate: str,
@@ -1297,6 +1440,8 @@ def ejecutar_simulaciones(
     transport: str = "http",
     gateway_host: str = GATEWAY_HOST,
     gateway_port: int = GATEWAY_PORT,
+    scenario: str = "normal",
+    scenario_scale: float = 1.0,
 ):
     """Run all configured truck workers until interrupted.
 
@@ -1308,7 +1453,14 @@ def ejecutar_simulaciones(
     conserva). Sólo se borra el historial de los camiones que llegaron hasta
     acá: los que tienen hardware real se saltean antes, así que su recorrido
     nunca se toca.
+
+    Con `scenario` distinto de `normal`, cada camión emite a través de un
+    `Escenario` (ver `scripts/simulation_scenarios.py`).
     """
+    if scenario not in ESCENARIOS:
+        raise ValueError(f"escenario desconocido: {scenario}")
+    if not scenario_scale > 0:
+        raise ValueError("scenario_scale debe ser mayor que cero")
     admin_headers = dict(autenticar_admin())
     if not admin_headers:
         print("⛔ El simulador necesita ADMIN_API_USER/ADMIN_API_PASSWORD. Abortando.")
@@ -1346,6 +1498,9 @@ def ejecutar_simulaciones(
         print("⛔ Ningún camión quedó disponible para simular. Abortando.")
         return False
 
+    if scenario != "normal":
+        trabajos = _con_escenarios(trabajos, scenario, scenario_scale, admin_headers)
+
     stop_event = Event()
     executor = ThreadPoolExecutor(max_workers=max(len(trabajos), 1))
     futures = [
@@ -1373,6 +1528,13 @@ def ejecutar_simulaciones(
         stop_event.set()
         executor.shutdown(wait=True, cancel_futures=True)
     return True
+
+def _positivo(texto: str) -> float:
+    valor = float(texto)
+    if not valor > 0:
+        raise argparse.ArgumentTypeError("debe ser mayor que cero")
+    return valor
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Simulador de camión con ruta urbana realista en Córdoba")
@@ -1428,6 +1590,28 @@ if __name__ == "__main__":
     parser.add_argument("--gateway-host", default=GATEWAY_HOST, help="Host del gateway TCP")
     parser.add_argument("--gateway-port", type=int, default=GATEWAY_PORT, help="Puerto del gateway TCP")
 
+    parser.add_argument(
+        "--scenario",
+        choices=ESCENARIOS,
+        default="normal",
+        help=(
+            "Qué probar además de andar: `exceso` (supera la velocidad máxima), "
+            "`detencion` (para 3 min), `sin-senal` (deja de enviar y después manda lo "
+            "guardado), `datos-invalidos` (intercala puntos que la ingesta rechaza) o "
+            "`mixto` (los reparte entre los camiones; default: normal)."
+        ),
+    )
+    parser.add_argument(
+        "--scenario-scale",
+        type=_positivo,
+        default=1.0,
+        help=(
+            "Multiplica las duraciones de los escenarios (default: 1). Menos de 1 las "
+            "acorta, pero por debajo de los umbrales reales el efecto no se ve: una "
+            "detención necesita 2 min y sin señal, los minutos configurados en Ajustes."
+        ),
+    )
+
     args = parser.parse_args()
     ok = ejecutar_simulaciones(
         base_id=args.id,
@@ -1443,5 +1627,7 @@ if __name__ == "__main__":
         transport=args.transport,
         gateway_host=args.gateway_host,
         gateway_port=args.gateway_port,
+        scenario=args.scenario,
+        scenario_scale=args.scenario_scale,
     )
     raise SystemExit(0 if ok else 1)

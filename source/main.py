@@ -1,8 +1,11 @@
+from math import isfinite
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from source.database.config import settings
@@ -43,8 +46,33 @@ def docs_urls(enabled: bool) -> DocsUrls:
     return {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
 
+def _json_safe(value: Any) -> Any:
+    """Reemplaza NaN e Infinity por texto: JSON no los admite."""
+    if isinstance(value, float) and not isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(item) for item in value]
+    return value
+
+
 app = FastAPI(**docs_urls(settings.enable_docs))
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """El `422` de FastAPI, sin romperse con un NaN o un Infinity.
+
+    La respuesta devuelve el valor rechazado: con uno de esos números no se
+    podía serializar y el pedido terminaba en `500`.
+    """
+    return JSONResponse(
+        status_code=422,
+        content={"detail": _json_safe(jsonable_encoder(exc.errors()))},
+    )
+
 app.include_router(tracking_router)
 app.include_router(org_router)
 app.include_router(auth_router)

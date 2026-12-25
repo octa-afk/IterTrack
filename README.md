@@ -125,8 +125,9 @@ Los tests no necesitan PostgreSQL. Los de SPA y CSS se saltean si falta `fronten
 El simulador emite **solo** por `POST /devices/ingest`, igual que un ESP32. Con un viaje abierto, cada camión va por donde el mapa dibuja: la ruta hasta la próxima parada (o una recta, sin proveedor de ruteo), y la vuelve a pedir si el viaje cambia. Sin viaje, recorre su propio circuito urbano de Córdoba (georreferenciado con OSRM, datos de OpenStreetMap bajo ODbL).
 
 ```bash
-make demo         # migra, siembra la demo, levanta la API y simula; Ctrl+C corta
-make simulation   # solo el simulador, contra una API ya levantada
+make demo          # migra, siembra la demo, levanta la API y simula; Ctrl+C corta
+make demo-completa # igual, con 7 días de historia para Reportes y escenarios en vivo
+make simulation    # solo el simulador, contra una API ya levantada
 make demo SIMULATION_COUNT=5 SIMULATION_INTERVAL=1
 ```
 
@@ -136,6 +137,10 @@ Las credenciales salen de `ADMIN_API_USER` y `ADMIN_API_PASSWORD` en el `.env` r
 * Al arrancar borra el historial de sus propios camiones; `--keep-history` lo conserva.
 * Si no hay viaje abierto, reabre el último terminado para que el mapa tenga ruta.
 * Si la API o el ruteo fallan, espera en el lugar (de 5 a 60 s) en vez de inventar un recorrido.
+
+**Para probar más cosas:** `--scenario` acepta `exceso`, `detencion`, `sin-senal`, `datos-invalidos` o `mixto` (por defecto `normal`), y se puede pasar con `make simulation SIMULATION_ARGS="--scenario exceso"`. El corte de señal tarda lo que diga «Ajustes → Estados de la flota» (10 min por defecto): bajalo a 2 para verlo antes. `--scenario-scale` acorta o alarga las duraciones, pero por debajo de los umbrales reales no se ve el efecto.
+
+**Historia para los reportes:** `python -m scripts.seed_demo --history-days 7` (hasta 31) genera recorridos de días anteriores para la flota de la demo. Para que el simulador no los borre al arrancar, usá `--keep-history`.
 
 ---
 

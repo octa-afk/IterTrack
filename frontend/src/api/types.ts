@@ -177,22 +177,28 @@ export interface Trip {
   stops: TripStop[];
 }
 
+/** Destino que se manda al crear un viaje o al sumarle una parada. */
+export interface TripStopPayload {
+  address: string;
+  receiver?: string | null;
+  /** Si el destino se eligió de las sugerencias, llegan resueltas. */
+  lat?: number;
+  lng?: number;
+}
+
+/** PUT /trips/{id}/stops/order: todas las paradas `pending`, en el orden nuevo. */
+export interface TripStopOrderPayload {
+  stop_ids: number[];
+}
+
 export interface TripCreatePayload {
   charger_id: number;
   departure_at: string;
   truck_id?: number | null;
   depot_id?: number | null;
-  /** Reasigna el camión aunque tenga un viaje abierto (ese viaje se cancela). */
-  replace_open_trip?: boolean;
   driver_name?: string | null;
   external_ref?: string | null;
-  stops: {
-    address: string;
-    receiver?: string | null;
-    /** Si el destino se eligió de las sugerencias, llegan resueltas. */
-    lat?: number;
-    lng?: number;
-  }[];
+  stops: TripStopPayload[];
 }
 
 /** GET /trips/{id}/route — ruta por calles del tramo que falta. */
