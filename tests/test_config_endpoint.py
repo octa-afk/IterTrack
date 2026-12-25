@@ -9,15 +9,20 @@ la demo nunca salen del servidor.
 from types import SimpleNamespace
 
 MCP_APAGADO = {"enabled": False, "url": None}
+GOOGLE_APAGADO = {"enabled": False}
 
 
 def test_config_hides_the_demo_credentials_when_the_flag_is_off(client, monkeypatch):
-    monkeypatch.setattr("source.main.settings", SimpleNamespace(demo_enabled=False, mcp_public_url=""))
+    monkeypatch.setattr("source.main.settings", SimpleNamespace(demo_enabled=False, mcp_public_url="", google_enabled=False))
 
     response = client.get("/config")
 
     assert response.status_code == 200
-    assert response.json() == {"demo": {"enabled": False}, "mcp": MCP_APAGADO}
+    assert response.json() == {
+        "demo": {"enabled": False},
+        "mcp": MCP_APAGADO,
+        "google": GOOGLE_APAGADO,
+    }
 
 
 def test_config_returns_the_public_read_only_demo_account(client, monkeypatch):
@@ -26,6 +31,7 @@ def test_config_returns_the_public_read_only_demo_account(client, monkeypatch):
         SimpleNamespace(
             demo_enabled=True,
             mcp_public_url="",
+            google_enabled=False,
             demo_username="demo",
             demo_password="demo-member-2026",
         ),
@@ -41,6 +47,7 @@ def test_config_returns_the_public_read_only_demo_account(client, monkeypatch):
             "password": "demo-member-2026",
         },
         "mcp": MCP_APAGADO,
+        "google": GOOGLE_APAGADO,
     }
 
 
@@ -51,6 +58,7 @@ def test_config_never_exposes_the_demo_admin_credentials(client, monkeypatch):
         SimpleNamespace(
             demo_enabled=True,
             mcp_public_url="",
+            google_enabled=False,
             demo_username="demo",
             demo_password="demo-member-2026",
             demo_admin_username="demo-admin",

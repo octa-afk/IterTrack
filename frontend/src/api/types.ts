@@ -133,8 +133,15 @@ export interface McpConfig {
 
 export interface ClientConfig {
   demo: DemoConfig;
-  /** Opcional: una API anterior no lo envía. */
+  /** Opcionales: una API anterior no los envía. */
   mcp?: McpConfig;
+  google?: { enabled: boolean };
+}
+
+/** GET /auth/google — la cuenta de Google vinculada, para mostrarla. */
+export interface GoogleStatus {
+  linked: boolean;
+  email: string | null;
 }
 
 // ---- Aplicaciones conectadas por OAuth (odd/tasks/mcp-oauth.md) ----

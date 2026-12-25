@@ -1,6 +1,7 @@
 import { useOutletContext } from 'react-router-dom';
 import { ConnectedAppsSection } from '../components/ConnectedAppsSection';
 import { DepotSection } from '../components/DepotSection';
+import { GoogleSection } from '../components/GoogleSection';
 import { ProfileForms } from '../components/ProfileForms';
 import { SessionsSection } from '../components/SessionsSection';
 import { SpeedLimitSection } from '../components/SpeedLimitSection';
@@ -55,6 +56,7 @@ export default function MobileSettingsPage() {
 
       <div className="m-list m-ajustes">
         <ProfileForms cardClass="m-card" />
+        <GoogleSection cardClass="m-card" />
         <Apariencia />
         <TeamSection cardClass="m-card" />
         <SpeedLimitSection cardClass="m-card" />

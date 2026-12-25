@@ -19,6 +19,21 @@ export function rutaDeVuelta(valor: string | null): string | null {
   return valor;
 }
 
+/*
+ * «Continuar con Google» sale de la app y `volver` no entra en una cookie: se
+ * guarda en la pestaña y al volver se valida otra vez.
+ */
+const CLAVE_VUELTA = 'itertrack_google_volver';
+
+export function guardarVuelta(volver: string | null): void {
+  if (volver) sessionStorage.setItem(CLAVE_VUELTA, volver);
+  else sessionStorage.removeItem(CLAVE_VUELTA);
+}
+
+export function leerVuelta(): string | null {
+  return rutaDeVuelta(sessionStorage.getItem(CLAVE_VUELTA));
+}
+
 /** Login que al terminar retoma la solicitud de autorización. */
 export function rutaDeLogin(solicitud: string): string {
   const vuelta = `${PREFIJO_VUELTA}solicitud=${encodeURIComponent(solicitud)}`;

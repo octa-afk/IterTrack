@@ -31,6 +31,7 @@ Plataforma de rastreo y telemetría satelital GPS para flotas de camiones en tie
 * **Multi-organización:** roles `platform_admin`, `org_admin` y `member`. Ningún listado cruza organizaciones y un recurso ajeno responde `404`.
 * **Autenticación:** OAuth2 + JWT con contraseñas hasheadas con bcrypt. El registro exige un código de invitación.
 * **Consultas desde una IA (MCP):** una aplicación compatible puede leer la flota de una persona con su permiso, sin escribir nada. Apagado por defecto; ver [`docs/MCP.md`](./docs/MCP.md).
+* **Continuar con Google:** quien ya tiene cuenta puede vincular Google en Ajustes y entrar sin contraseña. Apagado por defecto; ver [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) (sección 7d).
 
 ---
 

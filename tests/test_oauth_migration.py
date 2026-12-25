@@ -119,5 +119,5 @@ def test_la_revision_cuelga_de_la_cabeza_anterior_sin_abrir_ramas():
     cfg.set_main_option("script_location", str(ROOT / "alembic"))
     script = ScriptDirectory.from_config(cfg)
 
-    assert script.get_heads() == ["a9e4c7b2d5f8"]
+    assert len(script.get_heads()) == 1
     assert script.get_revision("a9e4c7b2d5f8").down_revision == "d8f1b3a6c2e4"

@@ -9,6 +9,9 @@ os.environ.setdefault("ROUTING_PROVIDER", "none")
 os.environ.setdefault("GEOCODER_PROVIDER", "none")
 os.environ.setdefault("MCP_PUBLIC_URL", "")
 os.environ.setdefault("MCP_INCLUDE_NAMES", "false")
+os.environ.setdefault("GOOGLE_CLIENT_ID", "")
+os.environ.setdefault("GOOGLE_CLIENT_SECRET", "")
+os.environ.setdefault("GOOGLE_PUBLIC_URL", "")
 
 import pytest
 from fastapi.testclient import TestClient

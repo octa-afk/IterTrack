@@ -1,7 +1,7 @@
 import re
 from urllib.parse import urlsplit
 
-from pydantic import field_validator
+from pydantic import ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # A short key lets anyone forge an HS256 token and impersonate an admin, so the
@@ -74,7 +74,16 @@ class Settings(BaseSettings):
     mcp_public_url: str = ""
     mcp_include_names: bool = False
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # «Continuar con Google» (`/auth/google`). Se enciende con las tres juntas y
+    # queda apagado con las tres vacías; `google_public_url` es el origen público
+    # de la app, con las mismas reglas que `mcp_public_url`.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_public_url: str = ""
+
+    # `hide_input_in_errors`: un error de configuración no puede imprimir los
+    # valores (claves, contraseña de la base) en el log de arranque.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     @field_validator("database_url")
     @classmethod
@@ -89,10 +98,12 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg2://" + value[len(prefix) :]
         return value
 
-    @field_validator("mcp_public_url")
+    @field_validator("mcp_public_url", "google_public_url")
     @classmethod
-    def _validate_mcp_public_url(cls, value: str) -> str:
-        """Un origen exacto: es el `issuer` y los clientes lo comparan letra por letra."""
+    def _validate_public_origin(cls, value: str, info: ValidationInfo) -> str:
+        """Un origen exacto: es el `issuer` del MCP y la base de la vuelta de Google,
+        y ambos se comparan letra por letra."""
+        name = str(info.field_name).upper()
         value = value.strip()
         if not value:
             return ""
@@ -101,13 +112,32 @@ class Settings(BaseSettings):
             match[1] == "http" and match[2] not in ("localhost", "127.0.0.1", "[::1]")
         ):
             raise ValueError(
-                "MCP_PUBLIC_URL tiene que ser un origen https en minúsculas y sin ruta ni barra "
+                f"{name} tiene que ser un origen https en minúsculas y sin ruta ni barra "
                 "final, por ejemplo https://flota.example.com (http sólo en localhost)."
             )
         port = urlsplit(value).port
         if port == (443 if match[1] == "https" else 80):
-            raise ValueError("MCP_PUBLIC_URL no tiene que llevar el puerto por defecto.")
+            raise ValueError(f"{name} no tiene que llevar el puerto por defecto.")
         return value
+
+    @field_validator("google_client_id", "google_client_secret")
+    @classmethod
+    def _strip_google_credentials(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def _require_complete_google_config(self) -> "Settings":
+        values = (self.google_client_id, self.google_client_secret, self.google_public_url)
+        if any(values) and not all(values):
+            raise ValueError(
+                "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_PUBLIC_URL van juntas: "
+                "completá las tres o dejá las tres vacías."
+            )
+        return self
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id)
 
     @property
     def demo_enabled(self) -> bool:

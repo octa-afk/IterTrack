@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
+import { GoogleButton } from '../components/GoogleButton';
 import { ApiError, setToken } from '../api/client';
 import { login } from '../api/auth';
 import { getConfig } from '../api/config';
-import { rutaDeVuelta } from '../lib/redireccion';
+import { GOOGLE_START_URL, openGoogleSession } from '../api/google';
+import { errorAlEntrar } from '../lib/google';
+import { guardarVuelta, leerVuelta, rutaDeVuelta } from '../lib/redireccion';
 
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;
@@ -31,17 +34,22 @@ function EyeIcon({ off }: { off: boolean }) {
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // Con qué código volvió de Google, si viene de ahí.
+  const [codigo] = useState(() => params.get('google'));
+  const [vueltaGuardada] = useState(() => (codigo === null ? null : leerVuelta()));
   // Quien llega desde la pantalla de autorización vuelve a ella.
-  const volver = rutaDeVuelta(params.get('volver'));
+  const volver = rutaDeVuelta(params.get('volver')) ?? vueltaGuardada;
   const entrar = () => navigate(volver ?? '/map', { replace: volver !== null });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [usernameError, setUsernameError] = useState('');
   const [passError, setPassError] = useState('');
-  const [status, setStatus] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState(() => errorAlEntrar(codigo));
+  // Con `ok` se está cambiando la cookie por la sesión: nada más que hacer.
+  const [submitting, setSubmitting] = useState(codigo === 'ok');
+  const [google, setGoogle] = useState(false);
   const [demo, setDemo] = useState<{ username: string; password: string } | null>(null);
 
   // La demo se decide en el servidor: la misma imagen corre para un cliente
@@ -52,6 +60,7 @@ export default function LoginPage() {
     getConfig()
       .then((cfg) => {
         if (!active) return;
+        setGoogle(cfg.google?.enabled === true);
         const { enabled, username, password } = cfg.demo;
         if (enabled && username && password) setDemo({ username, password });
       })
@@ -62,6 +71,40 @@ export default function LoginPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (codigo === null) return;
+    guardarVuelta(null);
+    // El código se quita de la dirección; `volver` se repone.
+    const limpiar = () => setParams(volver ? { volver } : {}, { replace: true });
+    if (codigo !== 'ok') {
+      limpiar();
+      return;
+    }
+    let active = true;
+    openGoogleSession()
+      .then(({ access_token }) => {
+        if (!active) return;
+        setToken(access_token);
+        entrar();
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setStatus(errorMessage(err));
+        setSubmitting(false);
+        limpiar();
+      });
+    return () => {
+      active = false;
+    };
+    // Sólo al llegar: lo demás cambia al limpiar la dirección.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codigo]);
+
+  const irAGoogle = () => {
+    guardarVuelta(volver);
+    window.location.assign(GOOGLE_START_URL);
+  };
 
   const usernameRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
@@ -130,19 +173,18 @@ export default function LoginPage() {
           </p>
 
           {demo && (
-            <>
-              <button
-                className="lg-btn lg-btn-demo"
-                type="button"
-                onClick={handleDemo}
-                disabled={submitting}
-              >
-                <DemoIcon />
-                Entrar a la demo
-              </button>
-              <p className="lg-or">o</p>
-            </>
+            <button
+              className="lg-btn lg-btn-demo"
+              type="button"
+              onClick={handleDemo}
+              disabled={submitting}
+            >
+              <DemoIcon />
+              Entrar a la demo
+            </button>
           )}
+          {google && <GoogleButton onClick={irAGoogle} disabled={submitting} />}
+          {(demo || google) && <p className="lg-or">o</p>}
 
           <div>
             <input
