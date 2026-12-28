@@ -10,7 +10,7 @@
 .m-app {
   --m-bg: #eef1f8;
   --m-map-bg: #ece8e0;
-  --m-barra: #f3eeea; /* barra de estado sobre el mapa: igual que `lib/barraSistema.ts` */
+  --m-barra: #ffffff; /* barra de estado sobre el mapa: igual que `lib/barraSistema.ts` */
   --m-surface: #ffffff;
   --m-ink: #1b2033;
   --m-muted: #4a5168;
