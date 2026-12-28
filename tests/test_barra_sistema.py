@@ -42,3 +42,13 @@ def test_el_acceso_usa_el_fondo_del_login():
     claro, oscuro = re.findall(r"--canvas: (#[0-9a-f]{6})", css)
     assert _color("/", "light") == claro
     assert _color("/", "dark") == oscuro
+
+
+def test_el_degradado_del_mapa_usa_el_color_de_la_barra_y_solo_en_la_app_instalada():
+    estilos = FRONTEND / "src" / "styles"
+    movil = (estilos / "mobile.css").read_text(encoding="utf-8")
+    for css, tema in ((movil, "light"), ((estilos / "dark.css").read_text(encoding="utf-8"), "dark")):
+        assert re.findall(r"--m-barra: (#[0-9a-f]{6})", css) == [_color("/map", tema)]
+    antes = movil.split(".m-screen--map::before")
+    assert len(antes) == 2
+    assert antes[0].rstrip().endswith("@media (display-mode: standalone) {")

@@ -10,6 +10,7 @@
 .m-app {
   --m-bg: #eef1f8;
   --m-map-bg: #ece8e0;
+  --m-barra: #f3eeea; /* barra de estado sobre el mapa: igual que `lib/barraSistema.ts` */
   --m-surface: #ffffff;
   --m-ink: #1b2033;
   --m-muted: #4a5168;
@@ -266,6 +267,26 @@
   display: grid;
   place-items: center;
   flex: none;
+}
+
+/* ===== Degradado bajo la barra de estado =====
+   Funde el color de la barra con el mapa, sin corte. Sólo en la app instalada: en
+   una pestaña, arriba está la barra del navegador. Si el sistema deja dibujar
+   detrás de la barra, crece con el margen seguro y le da fondo a la hora. */
+@media (display-mode: standalone) {
+  .m-screen--map::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: calc(env(safe-area-inset-top, 0px) + 56px);
+    background: linear-gradient(
+      var(--m-barra),
+      color-mix(in srgb, var(--m-barra) 45%, transparent) 50%,
+      transparent
+    );
+    pointer-events: none;
+  }
 }
 
 /* ===== Buscador flotante ===== */
@@ -1577,6 +1598,7 @@ body:has(.m-app) .dtp-pop {
 }
 
 .m-app .leaflet-control-attribution {
+  margin-bottom: env(safe-area-inset-bottom, 0px); /* encima de la barra de gestos */
   font-size: 9.5px;
   line-height: 16px;
   white-space: nowrap;
