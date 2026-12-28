@@ -5,7 +5,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from mcp_types import ToolAnnotations
+from mcp_types import Icon, ToolAnnotations
 from pydantic import Field
 
 from mcp.server import MCPServer
@@ -162,13 +162,22 @@ def _datos_tramo(fila: dict[str, Any]) -> dict[str, Any]:
 
 
 def crear_servidor(
-    abrir: AbrirCliente, *, nombres: bool, auth: AuthSettings, token_verifier: TokenVerifier
+    abrir: AbrirCliente,
+    *,
+    origen: str,
+    nombres: bool,
+    auth: AuthSettings,
+    token_verifier: TokenVerifier,
 ) -> MCPServer:
     """`abrir` da la API con la identidad de quien llama. Sin `nombres` no salen chofer
     ni destinatario."""
     mcp = MCPServer(
         "itertrack",
         instructions=INSTRUCCIONES,
+        icons=[
+            Icon(src=f"{origen}/icons/icon-{n}.png", mime_type="image/png", sizes=[f"{n}x{n}"])
+            for n in (192, 512)
+        ],
         auth=auth,
         token_verifier=token_verifier,
         # El SDK no toca el logging del proceso, y nadie escucha cambios: no hay ninguno.

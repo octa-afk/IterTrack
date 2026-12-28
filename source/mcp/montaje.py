@@ -135,6 +135,7 @@ async def servir_mcp(app: FastAPI, origen: str, *, nombres: bool) -> AsyncIterat
     proveedor = Proveedor(origen, SessionLocal)
     servidor = crear_servidor(
         lambda: abrir_cliente(app),
+        origen=origen,
         nombres=nombres,
         token_verifier=ProviderTokenVerifier(proveedor),
         auth=AuthSettings(
