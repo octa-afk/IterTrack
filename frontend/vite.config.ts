@@ -16,6 +16,7 @@ function devDemoConfig(): Plugin {
               username: 'demo',
               password: 'demo-member-2026',
             },
+            mcp: { enabled: true, url: 'http://localhost:5173/mcp' },
           }),
         )
       })
@@ -31,6 +32,9 @@ export default defineConfig({
       // Forward API calls to the FastAPI dev server so the React app can
       // talk to the backend during development (until T12 serves the build).
       '/auth': 'http://localhost:8000',
+      '/oauth': 'http://localhost:8000',
+      '/mcp': 'http://localhost:8000',
+      '/.well-known': 'http://localhost:8000',
       '/trucks': 'http://localhost:8000',
       '/devices': 'http://localhost:8000',
       '/trips': 'http://localhost:8000',

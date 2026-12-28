@@ -5,6 +5,7 @@ workers o réplicas cada uno contaría por separado y habría que mover esto a u
 almacén compartido.
 """
 
+import ipaddress
 import math
 import threading
 import time
@@ -41,6 +42,23 @@ class RateLimiter:
             self._purge(now)
             self._hits.setdefault(key, deque()).append(now)
 
+    def hit(self, key: str, limit: int, window: int) -> int:
+        """Cuenta un pedido. Si ya no hay cupo no lo cuenta y devuelve los segundos de espera.
+
+        Guarda a lo sumo `limit` golpes por clave, así un tope por minuto no
+        acumula una hora de pedidos.
+        """
+        now = self._clock()
+        with self._lock:
+            self._purge(now)
+            hits = self._hits.setdefault(key, deque())
+            while hits and now - hits[0] >= window:
+                hits.popleft()
+            if len(hits) >= limit:
+                return max(1, math.ceil(hits[0] + window - now))
+            hits.append(now)
+            return 0
+
     def clear(self, key: str) -> None:
         with self._lock:
             self._hits.pop(key, None)
@@ -68,3 +86,16 @@ limiter = RateLimiter()
 def client_ip(request: Request) -> str:
     """IP del cliente. Detrás de Caddy depende de `--proxy-headers` en uvicorn."""
     return request.client.host if request.client else "unknown"
+
+
+def client_network(request: Request) -> str:
+    """Como `client_ip`, pero agrupa IPv6 por /64: quien tiene una red entera podría
+    estrenar dirección en cada pedido, saltear el tope y llenar la memoria."""
+    ip = client_ip(request)
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == 4:
+        return ip
+    return str(ipaddress.ip_network((address, 64), strict=False))

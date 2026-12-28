@@ -2,9 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { changePassword, me, updateMe } from '../api/auth';
 import { ApiError, clearToken, setToken } from '../api/client';
+import { googleStatus } from '../api/google';
 import type { UserResponse } from '../api/types';
 import { Toast } from './Toast';
 import { useCerrarConAtras } from '../lib/useCerrarConAtras';
+import { avisarSesionesCerradas } from '../lib/sesiones';
+import { GOOGLE_DESVINCULADO } from '../lib/google';
 
 /*
  * «Mi perfil»: datos personales y contraseña. Lo comparten la sección Ajustes
@@ -33,6 +36,15 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
   const ventana = useRef<HTMLDialogElement>(null);
   const abrir = useRef<HTMLButtonElement>(null);
   const idVentana = useId();
+  /* Cambiar la contraseña no desvincula Google: si sigue, se avisa. `null` no
+     hay nada que avisar; si no, el email vinculado (o vacío si no se sabe). */
+  const [googleSigue, setGoogleSigue] = useState<string | null>(null);
+
+  useEffect(() => {
+    const quitar = () => setGoogleSigue(null);
+    window.addEventListener(GOOGLE_DESVINCULADO, quitar);
+    return () => window.removeEventListener(GOOGLE_DESVINCULADO, quitar);
+  }, []);
 
   const [claveAbierta, setClaveAbierta] = useState(false);
   useCerrarConAtras(claveAbierta, () => {
@@ -114,8 +126,14 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
     try {
       const token = await changePassword(actual, nueva);
       setToken(token.access_token);
+      avisarSesionesCerradas();
       ventana.current?.close();
       setAviso('Contraseña actualizada. Cerramos tus otras sesiones.');
+      googleStatus()
+        .then(({ linked, email }) => setGoogleSigue(linked ? (email ?? '') : null))
+        .catch(() => {
+          /* apagado (404) o sin red: no hay aviso que dar */
+        });
     } catch (fallo) {
       if (fallo instanceof ApiError && fallo.status === 401) {
         clearToken();
@@ -188,6 +206,19 @@ export function ProfileForms({ cardClass }: { cardClass: string }) {
           >
             Cambiar contraseña
           </button>
+          {googleSigue !== null && (
+            <span className="hint google-cuenta" role="status">
+              Tu cuenta sigue vinculada con Google
+              {googleSigue && (
+                <>
+                  {' '}
+                  (<bdi>{googleSigue}</bdi>)
+                </>
+              )}
+              . Cambiar la contraseña no la desvincula: si no es tu cuenta, desvinculala en la
+              tarjeta «Google».
+            </span>
+          )}
         </div>
         <dialog
           ref={ventana}

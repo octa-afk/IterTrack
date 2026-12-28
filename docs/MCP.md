@@ -1,0 +1,74 @@
+# Conectar una IA a IterTrack (MCP)
+
+IterTrack puede responderle a una aplicación de IA compatible con [MCP](https://modelcontextprotocol.io) preguntas como «¿qué camiones están sin señal?» o «¿cuántos km hizo la flota ayer?». Es **de sólo lectura**: no crea, modifica ni borra nada.
+
+Cada persona conecta su propia cuenta: inicia sesión en IterTrack y acepta en una pantalla de permiso. La aplicación nunca recibe la contraseña.
+
+## Conectar
+
+La dirección es `https://<dominio>/mcp`. También aparece en **Ajustes**, si el servidor lo tiene activado.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http itertrack https://<dominio>/mcp
+claude mcp login itertrack
+```
+
+**Codex**
+
+```bash
+codex mcp add itertrack --url https://<dominio>/mcp
+codex mcp login itertrack
+```
+
+**Otras aplicaciones:** agregá un servidor MCP remoto (HTTP, *streamable HTTP*) con esa dirección, sin token ni clave. La aplicación tiene que admitir OAuth con registro dinámico de clientes (RFC 7591) y PKCE.
+
+Después se abre el navegador. Antes de aceptar, revisá **a dónde vuelve** el permiso: el nombre lo elige la propia aplicación y no está verificado.
+
+> La sintaxis de los comandos se comprobó con su `--help`. El flujo está probado de forma automática con el cliente oficial de MCP para Python, no con cada aplicación.
+
+Pueden conectar las cuentas `member` y `org_admin`. `platform_admin` no, porque ve los datos de todas las empresas.
+
+## Qué datos salen
+
+Lo que la aplicación consulta **llega al proveedor de la IA que uses**, con las condiciones de ese proveedor.
+
+| Herramienta | Entrega |
+|---|---|
+| `flota_en_vivo` | Patente, estado, velocidad, posición y último reporte de cada camión |
+| `listar_viajes`, `detalle_viaje` | Dador de carga, patente, salida, estado y direcciones de las paradas |
+| `resumen_flota` | Km, tiempos y velocidades por camión en un período (hasta 31 días) |
+| `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas |
+| `alertas_equipos` | Equipos GPS cuyos datos fueron rechazados |
+
+Sólo se ve la propia empresa. **Nunca salen** las notas de los viajes, las referencias externas, el contacto de los dadores, los emails ni las contraseñas. El chofer y el destinatario salen únicamente si el servidor tiene `MCP_INCLUDE_NAMES=true`.
+
+## Desconectar
+
+- **Una aplicación:** Ajustes → aplicaciones conectadas. Deja de tener acceso en el acto.
+- **Todas:** «Cerrar sesión en todos los dispositivos» o cambiar la contraseña.
+- Quitarla sólo en la aplicación (`claude mcp remove itertrack`) puede dejar el permiso vigente en IterTrack: desconectala también en Ajustes.
+
+También se corta si se deshabilita la cuenta. Sin uso, el permiso vence a los 30 días. La cuenta pública de la demo puede conectar, pero no ve ni desconecta aplicaciones porque la comparten desconocidos.
+
+## Activarlo en un despliegue
+
+Está apagado por defecto. En el `.env` del servidor:
+
+```bash
+MCP_PUBLIC_URL=https://<dominio>
+# Opcional: incluir chofer y destinatario.
+MCP_INCLUDE_NAMES=false
+```
+
+Los detalles están en [`DEPLOYMENT.md`](./DEPLOYMENT.md), sección 7c.
+
+## Limitaciones
+
+- 60 consultas por minuto por aplicación conectada.
+- Un cliente que corra dentro de una página web de otro dominio no puede usar `/mcp`: el servidor rechaza ese `Origin`.
+- No admite clientes con `client_secret` ni *Client ID Metadata Documents*.
+- Las direcciones y nombres los cargan terceros: un texto malintencionado podría confundir a la IA. Como no hay escritura, el daño posible es una respuesta engañosa.
+
+El diseño está en [`odd/tasks/mcp-oauth.md`](../odd/tasks/mcp-oauth.md).

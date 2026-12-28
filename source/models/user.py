@@ -40,5 +40,9 @@ class User(Base):
     # Sube al cerrar sesión en todos los dispositivos: el JWT lleva la versión con
     # la que se emitió y un token de otra versión deja de servir.
     token_version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    # Cuenta de Google vinculada desde Ajustes. La identidad es `sub`; el email
+    # sólo se guarda para mostrar cuál es. Ninguna respuesta de usuarios los lleva.
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    google_email: Mapped[str | None] = mapped_column(String(320))
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
     organization: Mapped["Organization"] = relationship(back_populates="users")

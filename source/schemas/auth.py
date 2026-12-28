@@ -73,3 +73,16 @@ class PasswordChange(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+
+
+class GoogleLinkRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+
+
+class GoogleLinkResponse(BaseModel):
+    url: str
+
+
+class GoogleStatus(BaseModel):
+    linked: bool
+    email: str | None

@@ -349,6 +349,74 @@ evita exponer el puerto a internet.
 `env/bin/python scripts/simulate_trucks.py --transport teltonika --gateway-host <host> --force`.
 `--force` hace falta si el camión ya tiene el dispositivo simulado HTTP.
 
+## 7c. MCP remoto (consultas desde una IA)
+
+Apagado por defecto. Permite que cada persona conecte una aplicación de IA a su cuenta, en sólo lectura ([`MCP.md`](./MCP.md)).
+
+| Variable (`.env`) | Valor |
+|---|---|
+| `MCP_PUBLIC_URL` | Origen público exacto: `https://<dominio>`, en minúsculas y sin barra final ni ruta. Vacío lo apaga; un valor inválido impide arrancar |
+| `MCP_INCLUDE_NAMES` | `true` agrega chofer y destinatario a lo que recibe el proveedor de la IA. Por defecto `false` |
+
+```bash
+docker compose up -d web
+
+# Verificación: 401 y la cabecera con la dirección de los metadatos
+curl -si -X POST https://<dominio>/mcp | grep -iE '^HTTP|www-authenticate'
+curl -fsS https://<dominio>/.well-known/oauth-authorization-server
+```
+
+- El dominio tiene que ser el mismo que sirve Caddy: con otro `Host`, `/mcp` responde `421`. Cambiarlo obliga a todos a conectar de nuevo.
+- Encendido suma unos 28 MB de memoria al servicio `web`; apagado no suma.
+- Los límites (por IP, 60 registros por hora, 60 autorizaciones y 120 canjes por minuto; por permiso, 60 consultas por minuto) viven en memoria, como los del login.
+- El log de accesos de uvicorn muestra la dirección completa de `/oauth/authorize` y `/autorizar`, con la solicitud firmada. Vence a los 10 minutos y no da acceso a datos, pero el log no se comparte.
+
+## 7d. «Continuar con Google»
+
+Apagado por defecto. Deja entrar con Google a cuentas que **ya existen** y que lo vincularon desde Ajustes; no crea usuarios. Diseño en `odd/tasks/google-login.md`.
+
+| Variable (`.env`) | Valor |
+|---|---|
+| `GOOGLE_CLIENT_ID` | El del cliente OAuth «Web application» |
+| `GOOGLE_CLIENT_SECRET` | Su secreto; sólo en el `.env` del servidor |
+| `GOOGLE_PUBLIC_URL` | Origen público exacto: `https://<dominio>`, en minúsculas y sin barra final ni ruta |
+
+Las tres van juntas: con las tres vacías queda apagado y con sólo alguna la app **no arranca**.
+
+**Crear el cliente en Google Cloud Console** (lo hace el responsable del deploy, con su cuenta). Los nombres de pantalla están en inglés, como en la documentación oficial, y Google puede cambiarlos.
+
+> Si en algún paso Google pide una tarjeta o activar la facturación, **parar ahí** y decidir antes de seguir. No encontramos una página oficial que garantice que esto no tiene costo.
+
+1. Entrar a [Google Cloud Console](https://console.cloud.google.com/) y crear o elegir un proyecto.
+2. Abrir **Google Auth Platform**. Si dice que no está configurada, **Get Started**:
+   *App Information* (nombre de la app y email de soporte), **Next**; *Audience*: **External**, **Next**; *Contact Information*, **Next**; aceptar la política de datos, **Continue** y **Create**.
+3. En **Data Access → Add or Remove Scopes**, sólo `openid` y el de email (`.../auth/userinfo.email`): la app no pide nada más. Tienen que quedar en la lista de permisos no sensibles.
+4. En **Clients → Create client**, tipo **Web application**. En *Authorized redirect URIs* cargar exactamente:
+   ```
+   https://<dominio>/auth/google/callback
+   ```
+   No hace falta ningún *Authorized JavaScript origin*. Google exige `https` (salvo `localhost`) y no admite una IP como host.
+5. Copiar el ID y el secreto **en el momento**: el secreto se muestra una sola vez. Van al `.env` del servidor, nunca al repositorio ni a un chat.
+6. En **Audience**, **Publish app** para pasar de *Testing* a *In production*. Google puede pedir la verificación de marca para mostrar el nombre y el logo en su pantalla.
+
+**Encender**
+
+```bash
+# En la VM, con la imagen que incluye la migración de `users.google_sub`
+docker compose up -d web
+
+# Verificación: `google.enabled` en true y una redirección a accounts.google.com
+curl -fsS https://<dominio>/config
+curl -s -o /dev/null -D - https://<dominio>/auth/google/start | grep -i '^location'
+```
+
+Después, cada persona entra con su contraseña, va a **Ajustes → Google → Vincular Google** y desde ahí puede usar «Continuar con Google».
+
+- La gente tiene que entrar por el mismo dominio de `GOOGLE_PUBLIC_URL`: desde otro, la vuelta de Google termina en «El intento venció».
+- El log de accesos de uvicorn guarda `/auth/google/callback?[oculto]`, sin el código. Si se agrega log de accesos en Caddy, hay que ocultar esa consulta también ahí.
+- Para probar en local: la app compilada en `http://localhost:8000`, con `GOOGLE_PUBLIC_URL=http://localhost:8000` y esa dirección de retorno en el cliente. En el servidor de Vite el botón no aparece, porque simula `/config`.
+- Apagarlo (las tres vacías) no borra las vinculaciones ni deja a nadie afuera: todos conservan su contraseña.
+
 ## 8. Rollback
 
 ```bash

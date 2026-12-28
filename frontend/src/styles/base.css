@@ -63,3 +63,50 @@ body,
 /* El isotipo de la curva trae margen interno y el del bloque no: se la agranda
    para que ambas variantes se vean del mismo tamaño (Ctrl + . las alterna). */
 .mark[data-logo='curva'] { transform: scale(1.4); }
+
+/* ===== «Continuar con Google»: colores, tipografía y logo de las pautas de
+   marca de Google. Lo usan el acceso y Ajustes, por eso vive acá y con un
+   selector que le gana a los reinicios de cada pantalla. ===== */
+button.google-btn[type] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid #747775;
+  border-radius: 999px;
+  background-color: #fff;
+  color: #1f1f1f;
+  font-family: 'Google Sans', 'Google Sans Flex', Roboto, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+}
+button.google-btn[type]:hover:not(:disabled) {
+  background-image: linear-gradient(rgba(31, 31, 31, 0.05), rgba(31, 31, 31, 0.05));
+}
+button.google-btn[type]:disabled { opacity: 0.6; cursor: progress; }
+button.google-btn[type]:focus-visible { outline: 2px solid #2a52c4; outline-offset: 2px; }
+.google-g {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  background: url('../assets/google-g-light.png') center / contain no-repeat;
+}
+/* El email vinculado puede ser largo y sin espacios. */
+.google-cuenta { overflow-wrap: anywhere; }
+:root[data-theme='dark'] button.google-btn[type] {
+  border-color: #8e918f;
+  background-color: #131314;
+  color: #e3e3e3;
+}
+:root[data-theme='dark'] button.google-btn[type]:hover:not(:disabled) {
+  background-image: linear-gradient(rgba(227, 227, 227, 0.08), rgba(227, 227, 227, 0.08));
+}
+:root[data-theme='dark'] button.google-btn[type]:focus-visible { outline-color: #b3c6ff; }
+:root[data-theme='dark'] .google-g { background-image: url('../assets/google-g-dark.png'); }

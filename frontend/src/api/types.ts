@@ -125,8 +125,48 @@ export interface DemoConfig {
   password?: string;
 }
 
+/** Servidor MCP del despliegue; `url` es null si está apagado. */
+export interface McpConfig {
+  enabled: boolean;
+  url: string | null;
+}
+
 export interface ClientConfig {
   demo: DemoConfig;
+  /** Opcionales: una API anterior no los envía. */
+  mcp?: McpConfig;
+  google?: { enabled: boolean };
+}
+
+/** GET /auth/google — la cuenta de Google vinculada, para mostrarla. */
+export interface GoogleStatus {
+  linked: boolean;
+  email: string | null;
+}
+
+// ---- Aplicaciones conectadas por OAuth (odd/tasks/mcp-oauth.md) ----
+
+/** GET /oauth/consent */
+export interface OAuthConsent {
+  /** Lo declara la propia aplicación. */
+  client_name: string;
+  redirect_host: string;
+  username: string;
+  full_name: string;
+  organization: string;
+}
+
+/** POST /oauth/consent */
+export interface OAuthDecision {
+  redirect_to: string;
+}
+
+/** GET /oauth/applications */
+export interface OAuthApplication {
+  id: number;
+  client_name: string;
+  connected_at: string;
+  last_used_at: string | null;
 }
 
 

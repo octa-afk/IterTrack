@@ -8,6 +8,7 @@ from .alert import Alert, AlertOccurrence
 from .destination import AddressCache, Charger, Depot, Trip, TripStop
 from .device import Device, DeviceAssignment
 from .ingestion import IngestedPoint, RejectedIngestPoint
+from .oauth import OAuthClient, OAuthCode, OAuthGrant, OAuthToken
 from .organization import Organization
 from .truck import TrackingPoint, Truck
 from .user import User
@@ -21,6 +22,10 @@ __all__ = [
     "Device",
     "DeviceAssignment",
     "IngestedPoint",
+    "OAuthClient",
+    "OAuthCode",
+    "OAuthGrant",
+    "OAuthToken",
     "Organization",
     "RejectedIngestPoint",
     "TrackingPoint",
