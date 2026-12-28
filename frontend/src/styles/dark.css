@@ -173,6 +173,7 @@
 :root[data-theme='dark'] .m-app {
   --m-bg: #0b1226;
   --m-map-bg: #131b26;
+  --m-barra: #131b26;
   --m-surface: #111a2e;
   --m-ink: #eef3ff;
   --m-muted: #a9b6d3;
