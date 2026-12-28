@@ -130,3 +130,23 @@ def test_personas_de_empresas_distintas_a_la_vez_no_se_mezclan(mcp_encendido, do
     assert [
         [f["patente"] for f in r.structured_content["items"]] for r in resultados
     ] == [["MARCA1"], ["MARCA2"]] * 25
+
+
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+def test_el_servidor_declara_su_icono_y_se_puede_descargar(mcp_encendido, dos_empresas):
+    persona = Persona(mcp_encendido, "persona1")
+
+    async def correr():
+        async with mcp_encendido.router.lifespan_context(mcp_encendido):
+            async with persona.conectada() as c:
+                iconos = c.server_info.icons
+            async with persona.http() as http:
+                return iconos, [await http.get(icono.src) for icono in iconos]
+
+    iconos, descargas = asyncio.run(correr())
+
+    assert [(i.src, i.mime_type, i.sizes) for i in iconos] == [
+        (f"{ORIGEN}/icons/icon-{n}.png", "image/png", [f"{n}x{n}"]) for n in (192, 512)
+    ]
+    assert all(r.status_code == 200 for r in descargas)
+    assert all(r.headers["content-type"] == "image/png" for r in descargas)
