@@ -20,13 +20,13 @@ requires_build = pytest.mark.skipif(
 )
 
 
-def _correr(expresion: str, argumento: object) -> object:
-    """Evalúa `expresion` (usa `m` y `arg`) contra el módulo, en Node."""
+def correr_en_node(modulo: Path, expresion: str, argumento: object) -> object:
+    """Evalúa `expresion` (usa `m` y `arg`) contra un módulo sin dependencias, en Node."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node no está instalado")
     script = (
-        f"const m = await import({json.dumps(MODULO.as_uri())});"
+        f"const m = await import({json.dumps(modulo.as_uri())});"
         "const arg = JSON.parse(process.argv[1]);"
         f"console.log(JSON.stringify({expresion}));"
     )
@@ -40,6 +40,10 @@ def _correr(expresion: str, argumento: object) -> object:
         pytest.skip("esta versión de Node no ejecuta TypeScript")
     assert proceso.returncode == 0, proceso.stderr
     return json.loads(proceso.stdout)
+
+
+def _correr(expresion: str, argumento: object) -> object:
+    return correr_en_node(MODULO, expresion, argumento)
 
 
 def test_volver_solo_admite_la_pantalla_de_autorizacion():

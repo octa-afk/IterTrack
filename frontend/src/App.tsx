@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { DashboardLayout } from './components/DashboardLayout';
 import { MobileLayout } from './mobile/MobileLayout';
+import { useBarraSistema } from './mobile/useBarraSistema';
 import { useMediaQuery } from './mobile/useMediaQuery';
 import LoginPage from './pages/LoginPage';
 import AutorizarPage from './pages/AutorizarPage';
@@ -35,6 +36,7 @@ const MOBILE_DEVICE = '(hover: none) and (pointer: coarse)';
 export default function App() {
   const mobile = useMediaQuery(MOBILE_DEVICE);
   useAtajoLogo();
+  useBarraSistema(mobile);
 
   return (
     <Routes>
