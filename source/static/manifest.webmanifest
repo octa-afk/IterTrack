@@ -6,7 +6,7 @@
   "start_url": "/map",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#1b3a99",
+  "theme_color": "#f3eeea",
   "background_color": "#dfe8f6",
   "icons": [
     {

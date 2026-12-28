@@ -10,6 +10,7 @@ import { createTruckPin, updateTruckPin, type TruckPin } from '../lib/truckIcon'
 import { createMovementController, type ActiveMove } from '../lib/movement';
 import { POLL_MS, haversineM, type TruckState } from '../lib/trucks';
 import { recortarRuta } from '../lib/route';
+import { crearTrazoRuta } from '../lib/trazoRuta';
 import { registrarBase, registrarMapa } from '../lib/mapHandle';
 import { estiloCargado, quitarParadasDeColectivo } from '../lib/capasMapa';
 import { aplicarPaletaOscura } from '../lib/paletaOscura';
@@ -404,6 +405,9 @@ export default function MapView({
     const seguimiento = seguimientoDe(id);
     const capaParadas = L.layerGroup().addTo(map);
     const capaRuta = L.layerGroup().addTo(map);
+    /* En escritorio dibuja medio mapa de más: al alejar con la rueda, el trazo ya
+     * está. En el teléfono el pellizco redibuja en cada cuadro y no hace falta. */
+    const trazoRuta = crearTrazoRuta(fitSelection ? 0.1 : 0.5);
 
     /** Viaje ya pintado: el seguimiento conserva el objeto mientras no cambie. */
     let viajePintado: Trip | null | undefined;
@@ -460,7 +464,15 @@ export default function MapView({
 
     /* Misma geometría en dos capas: la oscura abajo, la clara encima. */
     const trazar = (puntos: [number, number][], dashArray?: string) => {
-      const base = { opacity: 1, lineJoin: 'round', lineCap: 'round', dashArray } as const;
+      const base = {
+        opacity: 1,
+        lineJoin: 'round',
+        lineCap: 'round',
+        dashArray,
+        renderer: trazoRuta,
+        /* Sin simplificar: al acercar con la rueda se vería la forma del zoom anterior. */
+        smoothFactor: 0,
+      } as const;
       const oscuro = temaActual() === 'dark';
       L.polyline(puntos, {
         ...base,
@@ -551,6 +563,7 @@ export default function MapView({
       if (redibujarViajeRef.current === dibujar) redibujarViajeRef.current = null;
       capaParadas.remove();
       capaRuta.remove();
+      trazoRuta.remove();
     };
   }, [selectedId, fitSelection]);
 
