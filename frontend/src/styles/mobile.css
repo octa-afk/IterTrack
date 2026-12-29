@@ -279,7 +279,7 @@
     position: absolute;
     z-index: 1;
     inset: 0 0 auto;
-    height: calc(env(safe-area-inset-top, 0px) + 56px);
+    height: var(--m-top); /* hasta donde empieza el buscador, sin pisarlo */
     background: linear-gradient(
       var(--m-barra),
       color-mix(in srgb, var(--m-barra) 45%, transparent) 50%,
