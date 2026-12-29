@@ -169,6 +169,7 @@ La referencia completa e interactiva de endpoints es **Swagger** en `/docs`, apa
 | Ingesta | `POST /devices/ingest` | Token de dispositivo |
 | Viajes | `/chargers`, `/depots`, `/depots/{id}`, `/trips`, `/trips/{id}/route`, `/destinations/pending` | Bearer (escritura: `org_admin`) |
 | Alertas | `/alerts`, `/alerts/{id}/close` | Bearer (cerrar: `org_admin`) |
+| Geocercas | `/geofences`, `/geofences/{id}`, `/geofences/events` | Bearer (escritura: `org_admin`) |
 | Organizaciones | `/organizations`, `/organizations/{id}/invitation`, `/organizations/{id}/members`, `/organizations/{id}/members/{user_id}` | admin (crear: `platform_admin`; rotar o revocar la invitación e integrantes: `org_admin`) |
 | Ajustes | `/organizations/{id}/settings` (velocidad máxima y estados de la flota) | Bearer (cambiar: `org_admin`) |
 | Reportes | `/reports/positions`, `/reports/drives`, `/reports/stops`, `/reports/summary`, `/reports/logs` | Bearer |

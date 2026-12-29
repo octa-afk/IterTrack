@@ -77,7 +77,7 @@ Motor de alertas con reglas configurables por cliente. Ojo con el nombre: las
 operativas —ver `GET /alerts`—; lo que falta es este motor de reglas de negocio.
 - **Desvío de ruta**: vehículo fuera de corredor planificado (distancia > umbral).
 - **Caída de combustible**: descenso anómalo del nivel reportado por el hardware. Con el FMC125 hace falta un accesorio que lea el nivel, y guardar ese dato en la ingesta.
-- **Salida/entrada de geocerca**.
+- **Salida/entrada de geocerca**: backend hecho (zonas circulares, eventos y marca de alerta por horario, `/geofences`); faltan la pantalla y la notificación. Detalle en `odd/tasks/geocercas.md`.
 - **Parada prolongada** en zona no autorizada.
 - **Exceso de velocidad**: el umbral por organización existe (`speed_limit_kmh`) y el mapa marca en alerta al camión que lo supera; `GET /reports/speeding` los calcula al pedirlos; faltan el evento guardado y la notificación.
 - Notificaciones: email / webhook / push (a definir).

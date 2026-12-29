@@ -36,6 +36,7 @@ from source.models.destination import (
     TripStop,
 )
 from source.models.device import Device, DeviceAssignment
+from source.models.geofence import Geofence, GeofenceEvent, GeofenceState, GeofenceTruck
 from source.models.ingestion import IngestedPoint, RejectedIngestPoint
 from source.models.organization import Organization
 from source.models.truck import TrackingPoint, Truck
@@ -249,6 +250,18 @@ def _reset_tenant(db: Session, organization_id: int) -> None:
     db.query(AddressCache).filter(
         AddressCache.organization_id == organization_id
     ).delete(synchronize_session=False)
+
+    if truck_ids:
+        for table in (GeofenceEvent, GeofenceState, GeofenceTruck):
+            db.query(table).filter(table.truck_id.in_(truck_ids)).delete(
+                synchronize_session=False
+            )
+    db.query(GeofenceEvent).filter(
+        GeofenceEvent.organization_id == organization_id
+    ).delete(synchronize_session=False)
+    db.query(Geofence).filter(Geofence.organization_id == organization_id).delete(
+        synchronize_session=False
+    )
 
     if truck_ids:
         db.query(DeviceAssignment).filter(

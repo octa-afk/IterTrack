@@ -32,6 +32,13 @@ from .device import (
     DeviceReassign,
     DeviceResponse,
 )
+from .geofence import (
+    GeofenceCreate,
+    GeofenceEventPage,
+    GeofenceEventResponse,
+    GeofenceResponse,
+    GeofenceUpdate,
+)
 from .ingestion import DeviceIngestBatch, DeviceIngestPoint
 from .oauth import ConnectedApplication, ConsentDecision, ConsentInfo, ConsentRedirect
 from .organization import (
@@ -63,6 +70,11 @@ __all__ = [
     "DeviceProvisioned",
     "DeviceReassign",
     "DeviceResponse",
+    "GeofenceCreate",
+    "GeofenceEventPage",
+    "GeofenceEventResponse",
+    "GeofenceResponse",
+    "GeofenceUpdate",
     "GoogleLinkRequest",
     "GoogleLinkResponse",
     "GoogleStatus",
