@@ -56,6 +56,7 @@ HERRAMIENTAS = {
     "resumen_flota",
     "recorridos",
     "detenciones",
+    "excesos_velocidad",
     "alertas_equipos",
 }
 
@@ -178,7 +179,7 @@ def _sembrar(archivo: Path) -> None:
                     truck_id=102,
                     lat=LATITUD_ANTERIOR + minuto * 0.001,
                     long=-58.5555,
-                    speed=50,
+                    speed=130,  # sería un exceso: tampoco se tiene que ver
                     heading=0,
                     recorded_at=ahora - timedelta(minutes=minuto),
                 )
@@ -209,6 +210,18 @@ def _sembrar_empresa(db: Any, models: Any, empresa: Empresa, ahora: datetime) ->
                 speed=40 if andando else 0,
                 heading=90,
                 recorded_at=ahora - timedelta(minutes=minuto),
+            )
+        )
+    # Un exceso de 20 segundos en plena marcha, entre dos puntos a velocidad normal.
+    for segundo in (20, 30, 40):
+        db.add(
+            models.TrackingPoint(
+                truck_id=empresa.camion_id,
+                lat=empresa.lat - 0.0005,
+                long=empresa.lng - 0.0005,
+                speed=120,
+                heading=90,
+                recorded_at=ahora - timedelta(minutes=15) + timedelta(seconds=segundo),
             )
         )
     db.add(
@@ -763,7 +776,7 @@ def _requeridos(herramienta: dict[str, Any]) -> set[str]:
 
 
 def _barrido(mcp: Mcp, propia: Empresa) -> dict[str, str]:
-    """Llama a las siete herramientas con datos propios y devuelve cada respuesta."""
+    """Llama a las ocho herramientas con datos propios y devuelve cada respuesta."""
     salidas = {}
     for nombre, herramienta in mcp.herramientas().items():
         argumentos: dict[str, Any] = {}
@@ -952,7 +965,9 @@ def test_cada_empresa_ve_lo_suyo_y_nada_ajeno(
         _sin_rastros(texto, ajena)
         assert f"{LATITUD_ANTERIOR}"[:5] not in texto, f"{nombre}: historial de otra empresa"
     # Sin esto el test pasaría con respuestas vacías.
-    for nombre in ("flota_en_vivo", "resumen_flota", "recorridos", "detenciones"):
+    for nombre in (
+        "flota_en_vivo", "resumen_flota", "recorridos", "detenciones", "excesos_velocidad",
+    ):
         assert propia.patente in salidas[nombre], f"{nombre}: {salidas[nombre][:800]}"
     assert propia.direccion in salidas["detalle_viaje"]
     assert propia.nombre in salidas["listar_viajes"]
@@ -1021,7 +1036,7 @@ def test_llamadas_simultaneas_no_cruzan_empresas(tmp_path: Path) -> None:
 # --- 4. Sólo lectura ---------------------------------------------------------
 
 
-def test_publica_exactamente_las_siete_herramientas_de_lectura(servidor: Servidor) -> None:
+def test_publica_exactamente_las_ocho_herramientas_de_lectura(servidor: Servidor) -> None:
     herramientas = servidor.mcp(servidor.conectar("ambar_member").access).herramientas()
     assert set(herramientas) == HERRAMIENTAS
     for nombre, herramienta in herramientas.items():

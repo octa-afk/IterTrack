@@ -87,10 +87,11 @@ Con el `Authorization: Bearer` de la sesión (no hay cookies, así que no hay CS
 
 ## Herramientas
 
-Siete, de sólo lectura: `flota_en_vivo`, `listar_viajes`, `detalle_viaje`, `resumen_flota`,
-`recorridos`, `detenciones`, `alertas_equipos`. Notas, referencias externas y contacto del dador
-nunca salen; chofer y destinatario sólo con `MCP_INCLUDE_NAMES=true`. Tope de 60 llamadas por minuto
-por permiso: los reportes recorren hasta 300 000 puntos por camión y 1 000 000 en total.
+Ocho, de sólo lectura: `flota_en_vivo`, `listar_viajes`, `detalle_viaje`, `resumen_flota`,
+`recorridos`, `detenciones`, `excesos_velocidad`, `alertas_equipos`. Notas, referencias externas y
+contacto del dador nunca salen; chofer y destinatario sólo con `MCP_INCLUDE_NAMES=true`. Tope de 60
+llamadas por minuto por permiso: los reportes recorren hasta 300 000 puntos por camión y 1 000 000
+en total.
 
 Son `async`: si corrieran en hilos y además esperaran a un endpoint síncrono del mismo proceso,
 podrían agotar el pool de hilos y trabarse entre sí.

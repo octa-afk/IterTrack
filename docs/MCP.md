@@ -38,9 +38,12 @@ Lo que la aplicación consulta **llega al proveedor de la IA que uses**, con las
 |---|---|
 | `flota_en_vivo` | Patente, estado, velocidad, posición y último reporte de cada camión |
 | `listar_viajes`, `detalle_viaje` | Dador de carga, patente, salida, estado y direcciones de las paradas |
-| `resumen_flota` | Km, tiempos (en movimiento, detenido y sin datos) y velocidades por camión en un período (hasta 31 días) |
+| `resumen_flota` | Km, tiempos (en movimiento, detenido y sin datos), velocidades y cantidad de excesos por camión en un período (hasta 31 días) |
 | `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas |
+| `excesos_velocidad` | Excesos con hora, duración en segundos, velocidad máxima, límite y lugar del pico |
 | `alertas_equipos` | Equipos GPS con datos o conexiones rechazados, con su identificador (en los Teltonika, el IMEI) |
+
+Un exceso son al menos 20 segundos seguidos (y 3 puntos) por encima del límite; un salto aislado del GPS no cuenta. Se compara con el límite **actual** de la empresa, también para fechas pasadas. Un equipo que reporta cada más de 60 segundos no llega a registrar excesos.
 
 Sólo se ve la propia empresa. **Nunca salen** las notas de los viajes, las referencias externas, el contacto de los dadores, los emails ni las contraseñas. El chofer y el destinatario salen únicamente si el servidor tiene `MCP_INCLUDE_NAMES=true`.
 

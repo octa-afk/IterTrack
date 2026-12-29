@@ -46,8 +46,8 @@ El equipo previsto para los camiones es, por ahora, un **Teltonika FMC125**; la 
 | **Router de Google** (`source/services/google_login.py`) | «Continuar con Google» para cuentas existentes que lo vincularon. Opcional. |
 | **Router de organizaciones** | Alta de organizaciones, invitaciones rotables, integrantes y ajustes de la flota (velocidad máxima y umbrales de estado). Alcance de `platform_admin` / `org_admin`. |
 | **Router de destinos y viajes** | Dadores de carga, depósitos, viajes, paradas, resolución manual de destinos y ruta por calles. |
-| **Router de reportes** | Posiciones, recorridos, detenciones, resumen y registros por período, en JSON o CSV. |
-| **MCP remoto** (`source/mcp/`, `source/services/oauth.py`) | Siete herramientas de sólo lectura para aplicaciones de IA, con permiso OAuth 2.1. Opcional. |
+| **Router de reportes** | Posiciones, recorridos, detenciones, excesos de velocidad, resumen y registros por período, en JSON o CSV. |
+| **MCP remoto** (`source/mcp/`, `source/services/oauth.py`) | Ocho herramientas de sólo lectura para aplicaciones de IA, con permiso OAuth 2.1. Opcional. |
 | **Progreso de viaje** | Módulo de dominio que traduce cada punto de telemetría en avance de paradas. No es un router. |
 | **Geocoder** | Dirección → coordenada, detrás de una interfaz inyectable. |
 | **Router de ruteo** | Geometría por calles entre dos puntos, detrás de una interfaz inyectable. |
@@ -171,7 +171,7 @@ Decisiones asociadas:
 
 ### 4.3 Aplicaciones de IA (MCP)
 
-Con `MCP_PUBLIC_URL` definido, `/mcp` ofrece siete herramientas de **sólo lectura**; vacío, `/mcp` y `/oauth/*` responden `404`. Cada persona autoriza a la aplicación en `/autorizar` (OAuth 2.1 con PKCE) y la desconecta desde Ajustes.
+Con `MCP_PUBLIC_URL` definido, `/mcp` ofrece ocho herramientas de **sólo lectura**; vacío, `/mcp` y `/oauth/*` responden `404`. Cada persona autoriza a la aplicación en `/autorizar` (OAuth 2.1 con PKCE) y la desconecta desde Ajustes.
 
 - Los códigos y tokens son opacos y se guardan como hash; no sirven en la API, ni el JWT de sesión sirve en `/mcp`.
 - Las herramientas no tocan la base: consultan la propia API por `GET`, en memoria, con un JWT interno de 60 segundos que `get_current_user` rechaza en cualquier otro método. Así heredan el aislamiento por organización.
@@ -296,7 +296,7 @@ La **elegibilidad** de un camión no usa el radio del depósito: está disponibl
 
 ### 7.4 Reportes
 
-`GET /reports/positions`, `/drives`, `/stops`, `/summary` y `/logs` se calculan al pedirlos sobre lo que guardó la ingesta, sin tablas propias. Aceptan un período de hasta 31 días y `format=csv`, pensado para Excel en español. Los recorridos y detenciones salen de la velocidad informada y de los umbrales de la organización; un corte de señal parte el tramo. Si hay demasiados puntos responden `422` en lugar de truncar, porque un cálculo parcial deformaría los totales. El mensaje crudo de `/logs` sólo lo recibe `platform_admin`.
+`GET /reports/positions`, `/drives`, `/stops`, `/speeding`, `/summary` y `/logs` se calculan al pedirlos sobre lo que guardó la ingesta, sin tablas propias. Aceptan un período de hasta 31 días y `format=csv`, pensado para Excel en español. Los recorridos y detenciones salen de la velocidad informada y de los umbrales de la organización; un corte de señal parte el tramo. Un exceso de velocidad son al menos 3 puntos y 20 segundos seguidos sobre el límite actual de la organización, para no contar un salto aislado del GPS. Si hay demasiados puntos responden `422` en lugar de truncar, porque un cálculo parcial deformaría los totales. El mensaje crudo de `/logs` sólo lo recibe `platform_admin`.
 
 ## 8. Decisiones y tradeoffs
 

@@ -1,6 +1,7 @@
-"""Las siete herramientas por HTTP, con token MCP real y contra la API real."""
+"""Las ocho herramientas por HTTP, con token MCP real y contra la API real."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -20,6 +21,7 @@ HERRAMIENTAS = {
     "resumen_flota",
     "recorridos",
     "detenciones",
+    "excesos_velocidad",
     "alertas_equipos",
 }
 # Datos que ninguna herramienta puede devolver, se pidan o no los nombres.
@@ -49,12 +51,14 @@ def cargar(db, organizacion, *, patente, dador, calle, chofer, receptor, equipo,
     camion = Truck(plate=patente, organization_id=organizacion.id)
     db.add(camion)
     db.flush()
-    # Cinco minutos andando, cinco detenido y un último punto rápido.
+    # Cinco minutos andando, cinco detenido y un exceso de 30 segundos, casi sin
+    # moverse (menos de 100 m) para que no sea otro recorrido.
     for i in range(11):
         db.add(punto(camion, 20 - i * 0.5, 40, lat + i * 0.003))
     for i in range(11):
         db.add(punto(camion, 14 - i * 0.5, 0, lat + 0.03))
-    db.add(punto(camion, 1, maxima, lat + 0.031))
+    for minutos_atras, speed, avance in ((1.5, 95, 0), (1.25, 97, 0.0001), (1, maxima, 0.0002)):
+        db.add(punto(camion, minutos_atras, speed, lat + 0.031 + avance))
     cargador = Charger(
         organization_id=organizacion.id, name=dador, contact="CONTACTO-SECRETO"
     )
@@ -199,6 +203,7 @@ def test_reportes(mcp, datos):
     resumen = salida(mcp, "resumen_flota", {"patente": "AB123CD"})
     fila = resumen["items"][0]
     assert fila["supero_velocidad_maxima"] is True
+    assert fila["excesos"] == 1
     assert fila["velocidad_maxima_kmh"] == 100
     assert fila["distancia_km"] > 1
     assert fila["minutos_en_movimiento"] == 5.0
@@ -243,6 +248,126 @@ def test_la_descripcion_del_resumen_aclara_que_es_sin_datos(mcp):
     aclaracion = texto[texto.index("sin datos") :]
     assert "no" in aclaracion.split() and "deten" in aclaracion
     assert "report" in aclaracion and "sabe" in aclaracion
+
+
+# Un período pasado y fijo, lejos de los puntos de `cargar`.
+INICIO = datetime(2026, 3, 5, 12, 0, tzinfo=UTC)
+PERIODO = {"desde": "2026-03-05T09:00", "hasta": "2026-03-05T10:00"}
+
+
+def sembrar(sesiones, camion_id, puntos):
+    """`(segundo, velocidad)` desde `INICIO`, cada uno en otra posición."""
+    with sesiones() as db:
+        for i, (segundo, speed) in enumerate(puntos):
+            db.add(
+                TrackingPoint(
+                    truck_id=camion_id, lat=-31.5 - i * 0.001, long=-64.2 - i * 0.001,
+                    speed=speed, heading=90, recorded_at=INICIO + timedelta(seconds=segundo),
+                )
+            )
+        db.commit()
+
+
+DOS_EXCESOS = [
+    (0, 95), (15, 120.5), (35, 110), (45, 60), (100, 100), (110, 100), (125, 101), (130, 60),
+]  # fmt: skip
+
+
+def test_excesos_velocidad(mcp, datos, sesiones):
+    sembrar(sesiones, datos["camion"], DOS_EXCESOS)
+
+    excesos = salida(mcp, "excesos_velocidad", PERIODO)
+    assert (excesos["total"], excesos["mostrados"], excesos["recortado"]) == (2, 2, False)
+    assert excesos["periodo"] == {
+        "desde": "2026-03-05T09:00:00-03:00",
+        "hasta": "2026-03-05T10:00:00-03:00",
+    }
+    reciente, viejo = excesos["items"]
+    assert reciente["inicio"] == "2026-03-05T09:01:40-03:00"
+    assert viejo == {
+        "patente": "AB 123 CD",
+        "inicio": "2026-03-05T09:00:00-03:00",
+        "fin": "2026-03-05T09:00:35-03:00",
+        "duracion_s": 35,
+        "velocidad_maxima_kmh": 120.5,
+        "limite_kmh": 90,
+        "hora_pico": "2026-03-05T09:00:15-03:00",
+        "latitud": pytest.approx(-31.501),
+        "longitud": pytest.approx(-64.201),
+    }
+    assert type(viejo["duracion_s"]) is int
+
+
+def test_excesos_por_defecto_son_los_de_las_ultimas_24_horas(mcp, datos, sesiones):
+    sembrar(sesiones, datos["camion"], DOS_EXCESOS)
+    (exceso,) = salida(mcp, "excesos_velocidad")["items"]
+    assert exceso["patente"] == "AB 123 CD" and exceso["velocidad_maxima_kmh"] == 100
+
+
+def test_excesos_filtrados_por_patente_y_recortados(mcp, datos, sesiones):
+    sembrar(sesiones, datos["camion"], DOS_EXCESOS)
+
+    recorte = salida(mcp, "excesos_velocidad", {**PERIODO, "limite": 1})
+    assert (recorte["total"], recorte["mostrados"], recorte["recortado"]) == (2, 1, True)
+    assert recorte["items"][0]["inicio"] == "2026-03-05T09:01:40-03:00"  # queda el más nuevo
+    assert salida(mcp, "excesos_velocidad", {**PERIODO, "patente": "ab-123-cd"})["total"] == 2
+    assert salida(mcp, "excesos_velocidad", {**PERIODO, "patente": "SIN000"})["items"] == []
+
+
+def test_excesos_valida_como_recorridos(mcp, datos):
+    herramientas = {h["name"]: h for h in rpc(mcp.http, mcp.token, "tools/list")["tools"]}
+    parametros = herramientas["excesos_velocidad"]["inputSchema"]["properties"]
+    assert list(parametros) == ["desde", "hasta", "patente", "limite"]
+    assert parametros == herramientas["recorridos"]["inputSchema"]["properties"]
+
+    largo = {"desde": "2026-01-01", "hasta": "2026-12-01"}
+    invertido = {"desde": PERIODO["hasta"], "hasta": PERIODO["desde"]}
+    for args, esperado in (
+        ({"patente": "XXX000"}, "XXX000"),
+        ({"desde": "ayer"}, "Fecha inválida"),
+        (largo, "31 días"),
+        (invertido, "anterior"),
+        ({"limite": 0}, "limite"),
+        ({"limite": 201}, "limite"),
+    ):
+        assert esperado in error(mcp, "excesos_velocidad", args), args
+
+
+def test_un_salto_aislado_no_es_haber_superado_la_maxima(mcp, datos, sesiones):
+    sembrar(sesiones, datos["camion"], [(0, 60), (10, 150), (20, 60)])
+
+    items = {i["patente"]: i for i in salida(mcp, "resumen_flota", PERIODO)["items"]}
+    fila = items["AB 123 CD"]
+    assert fila["velocidad_maxima_kmh"] == 150  # la máxima sigue siendo la de cualquier punto
+    assert fila["supero_velocidad_maxima"] is False
+    assert fila["excesos"] == 0
+    assert (items["SIN000"]["supero_velocidad_maxima"], items["SIN000"]["excesos"]) == (False, 0)
+    assert salida(mcp, "excesos_velocidad", PERIODO)["items"] == []
+
+
+def test_el_resumen_cuenta_los_excesos(mcp, datos, sesiones):
+    sembrar(sesiones, datos["camion"], DOS_EXCESOS)
+
+    fila = salida(mcp, "resumen_flota", {**PERIODO, "patente": "AB123CD"})["items"][0]
+    assert fila["supero_velocidad_maxima"] is True
+    assert fila["excesos"] == 2 and type(fila["excesos"]) is int
+
+
+def test_las_descripciones_explican_los_excesos(mcp):
+    """Lo que el modelo tiene que saber, sin atarse a una redacción exacta."""
+    textos = {
+        h["name"]: " ".join(h["description"].lower().split())
+        for h in rpc(mcp.http, mcp.token, "tools/list")["tools"]
+    }
+    excesos = textos["excesos_velocidad"]
+    assert "aislado" in excesos and "gps" in excesos
+    assert re.search(r"\b20 s(egundos)?\b", excesos)
+    assert re.search(r"límite[^.]*\bactual\b|\bactual\b[^.]*límite", excesos)
+    resumen = textos["resumen_flota"]
+    assert "velocidad_maxima_kmh" in resumen and "aislado" in resumen
+    assert "excesos_velocidad" in resumen
+    assert "excesos_velocidad" in textos["alertas_equipos"]
+    assert "flota_en_vivo" in textos["alertas_equipos"]
 
 
 def test_alertas(mcp, datos):
@@ -310,7 +435,7 @@ def test_una_empresa_no_ve_nada_de_otra(con_nombres, mcp_api, datos, usuario):
 
     viaje_ajeno = {"viaje_id": datos["viaje_ajeno"]}
     assert "No existe un viaje" in error(propia, "detalle_viaje", viaje_ajeno)
-    for nombre in ("flota_en_vivo", "listar_viajes", "resumen_flota", "recorridos", "detenciones"):
+    for nombre in sorted(HERRAMIENTAS - {"detalle_viaje", "alertas_equipos"}):
         assert "No hay un camión" in error(propia, nombre, {"patente": "ZZZ999"}), nombre
 
 

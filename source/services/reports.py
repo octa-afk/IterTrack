@@ -1,9 +1,9 @@
-"""Reportes de flota: posiciones, recorridos, detenciones, resumen y registros.
+"""Reportes de flota: posiciones, recorridos, detenciones, excesos, resumen y registros.
 
 Todo se deriva de lo que la ingesta ya guarda (`tracking_points`,
 `ingested_points` y `rejected_ingest_points`); no hay tablas nuevas. Los
-recorridos y las detenciones se calculan al pedirlos, a partir de la velocidad
-que informó el equipo.
+recorridos, las detenciones y los excesos se calculan al pedirlos, a partir de la
+velocidad que informó el equipo.
 
 Alcance igual al del resto de las lecturas: cada organización ve sus camiones y
 `platform_admin` ve todos. Un camión ajeno responde `404`, como en `/trucks`.
@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from source import models
 from source.database.config import settings
 from source.database.database import get_db
+from source.models.organization import DEFAULT_SPEED_LIMIT_KMH
 from source.models.user import ROLE_PLATFORM_ADMIN
 from source.schemas.report import (
     DriveRow,
@@ -35,6 +36,7 @@ from source.schemas.report import (
     LogsReport,
     PositionRow,
     PositionsReport,
+    SpeedingRow,
     StopRow,
     SummaryRow,
 )
@@ -57,6 +59,11 @@ MAX_POINTS_TOTAL = 1_000_000
 # recorrido. Un tramo en movimiento de menos de `MIN_DRIVE_M` es ruido de GPS.
 MIN_STOP = timedelta(minutes=2)
 MIN_DRIVE_M = 100.0
+# Un exceso necesita duración y varios puntos: uno solo puede ser un salto del GPS.
+# Sin puntos durante más de `MAX_SPEEDING_GAP` no se sabe si el camión siguió excedido.
+MIN_SPEEDING = timedelta(seconds=20)
+MIN_SPEEDING_POINTS = 3
+MAX_SPEEDING_GAP = timedelta(seconds=60)
 MAX_DATA_CHARS = 2000
 
 Format = Literal["json", "csv"]
@@ -323,6 +330,7 @@ class Thresholds:
 
     stale_after: timedelta = STALE_AFTER
     idle_below_kmh: int = IDLE_BELOW_KMH
+    speed_limit_kmh: int = DEFAULT_SPEED_LIMIT_KMH
 
 
 def _thresholds(db: Session, trucks: list[models.Truck]) -> dict[int, Thresholds]:
@@ -331,7 +339,9 @@ def _thresholds(db: Session, trucks: list[models.Truck]) -> dict[int, Thresholds
     if not org_ids:
         return {}
     by_org = {
-        org.id: Thresholds(timedelta(minutes=org.stale_after_min), org.idle_below_kmh)
+        org.id: Thresholds(
+            timedelta(minutes=org.stale_after_min), org.idle_below_kmh, org.speed_limit_kmh
+        )
         for org in db.query(models.Organization).filter(models.Organization.id.in_(org_ids))
     }
     return {t.id: by_org.get(t.organization_id, Thresholds()) for t in trucks}
@@ -385,6 +395,25 @@ def _segments(
         elif run.duration >= MIN_STOP:
             stops.append(run)
     return drives, stops
+
+
+def _speeding(points: list[_Point], limit_kmh: int) -> list[list[_Point]]:
+    """Rachas de puntos consecutivos sobre el límite que cuentan como exceso."""
+    runs: list[list[_Point]] = []
+    previous: _Point | None = None  # el punto anterior, sólo si excedía
+    for point in points:
+        if point.speed <= limit_kmh:
+            previous = None
+            continue
+        if previous is None or point.at - previous.at > MAX_SPEEDING_GAP:
+            runs.append([])
+        runs[-1].append(point)
+        previous = point
+    return [
+        run
+        for run in runs
+        if len(run) >= MIN_SPEEDING_POINTS and run[-1].at - run[0].at >= MIN_SPEEDING
+    ]
 
 
 def _period_points(
@@ -491,6 +520,22 @@ def _drive_row(truck: models.Truck, run: _Run) -> DriveRow:
     )
 
 
+def _speeding_row(truck: models.Truck, run: list[_Point], limit_kmh: int) -> SpeedingRow:
+    peak = max(run, key=lambda p: p.speed)  # si empatan, el primero
+    return SpeedingRow(
+        truck_id=truck.id,
+        plate=truck.plate,
+        start_at=run[0].at,
+        end_at=run[-1].at,
+        duration_s=_seconds(run[-1].at - run[0].at),
+        max_speed_kmh=peak.speed,
+        limit_kmh=limit_kmh,
+        lat=peak.lat,
+        long=peak.long,
+        peak_at=peak.at,
+    )
+
+
 DRIVE_COLUMNS: list[Column] = [
     ("Patente", "plate", "text"),
     ("Inicio ({tz})", "start_at", "dt"),
@@ -510,6 +555,18 @@ STOP_COLUMNS: list[Column] = [
     ("Inicio ({tz})", "start_at", "dt"),
     ("Fin ({tz})", "end_at", "dt"),
     ("Duración (h:mm:ss)", "duration_s", "dur"),
+    ("Latitud", "lat", "coord"),
+    ("Longitud", "long", "coord"),
+]
+
+SPEEDING_COLUMNS: list[Column] = [
+    ("Patente", "plate", "text"),
+    ("Inicio ({tz})", "start_at", "dt"),
+    ("Fin ({tz})", "end_at", "dt"),
+    ("Duración (h:mm:ss)", "duration_s", "dur"),
+    ("Velocidad máxima (km/h)", "max_speed_kmh", "speed"),
+    ("Límite (km/h)", "limit_kmh", "int"),
+    ("Hora del pico ({tz})", "peak_at", "dt"),
     ("Latitud", "lat", "coord"),
     ("Longitud", "long", "coord"),
 ]
@@ -599,6 +656,28 @@ def stops_report(
     return _respond("detenciones", STOP_COLUMNS, rows, format)
 
 
+@router.get("/speeding", response_model=list[SpeedingRow])
+def speeding_report(
+    truck_id: int | None = Query(None),
+    format: Format = "json",
+    period: Period = Depends(get_period),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> Any:
+    trucks = _scoped_trucks(db, current_user, truck_id)
+    _check_point_limits(db, current_user, trucks, period)
+    limits = _thresholds(db, trucks)
+    rows: list[SpeedingRow] = []
+    for truck in trucks:
+        limit_kmh = limits[truck.id].speed_limit_kmh
+        rows += [
+            _speeding_row(truck, run, limit_kmh)
+            for run in _speeding(_load_points(db, current_user, truck, period), limit_kmh)
+        ]
+    rows.sort(key=lambda r: r.start_at, reverse=True)
+    return _respond("excesos", SPEEDING_COLUMNS, rows, format)
+
+
 def _summary_row(
     truck: models.Truck, pts: list[_Point], th: Thresholds, period: Period, now: datetime
 ) -> SummaryRow:
@@ -619,6 +698,7 @@ def _summary_row(
         no_data_s=_seconds(_no_data(pts, period, now, th)),
         drives=len(drives),
         stops=len(stops),
+        speeding=len(_speeding(pts, th.speed_limit_kmh)),
     )
 
 

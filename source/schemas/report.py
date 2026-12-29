@@ -49,6 +49,22 @@ class StopRow(BaseModel):
     long: float
 
 
+class SpeedingRow(BaseModel):
+    """Un exceso de velocidad de un camión."""
+
+    truck_id: int
+    plate: str
+    start_at: datetime
+    end_at: datetime
+    duration_s: int
+    max_speed_kmh: float
+    limit_kmh: int
+    # Dónde y cuándo se midió la velocidad máxima del exceso.
+    lat: float
+    long: float
+    peak_at: datetime
+
+
 class SummaryRow(BaseModel):
     truck_id: int
     plate: str
@@ -64,6 +80,7 @@ class SummaryRow(BaseModel):
     no_data_s: int
     drives: int
     stops: int
+    speeding: int
 
 
 class LogRow(BaseModel):
