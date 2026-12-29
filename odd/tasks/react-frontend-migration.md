@@ -9,7 +9,7 @@ monolithic `App.tsx`, commits `035d82b`..`fc52895`) was reverted in `8eb1580`.
 
 ## Specs
 
-1. **S1 — Target:** migrate the frontend to React + TypeScript + Vite, preserving the FastAPI API surface, JWT key `itertrack_token`, routes `/`, `/map`, `/register`, organization isolation, and current user-visible behavior. Status: reopened; no implementation on disk as of `8eb1580`.
+1. **S1 — Target:** migrate the frontend to React + TypeScript + Vite, preserving the FastAPI API surface, JWT key `itertrack_token`, routes `/`, `/map`, `/register`, organization isolation, and current user-visible behavior. Status: complete (T7–T12).
 2. **S2 — HTML modularization first:** "comencemos modularizando primero el html". Split the monolithic static pages into dedicated CSS files and native ES modules (`<script type="module">`), with no build step. Layout, styling, and behavior must stay identical to the current vanilla pages. `map.html` markup must end up free of inline `<style>` and application `<script>` blocks.
 3. **S3 — Tests decoupled from markup internals:** `tests/test_static.py` must assert observable behavior (skeleton ids, auth wiring, navigation) and asset serving, not inline CSS values embedded in the HTML response. This removes the blocker that would otherwise fail every modularization step.
 4. **S4 — Checks:** `make test` and `make check` green at the end of every task, plus a manual smoke of `/`, `/map`, and `/register` against the running dev server.

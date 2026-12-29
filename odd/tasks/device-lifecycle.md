@@ -3,6 +3,8 @@
 Objective: administrators can provision, list, reassign, rotate the token of, and revoke GPS devices through the API instead of the local CLI, closing the last backend item of Phase 2.
 Branch: `develop` | Delivery: one work unit, commits only with explicit user authorization | Test runner: `env/bin/python -m pytest tests/ -v`
 
+> **Superseded:** the single `admin` role became `org_admin` (manages only its own organization's devices; others answer `404`) and `platform_admin` (lists and provisions across organizations). See `demo-deployment.md`, L4. `POST /devices` also accepts `protocol` (`http` or `teltonika`).
+
 ## Specs
 
 - **S1.** `POST /devices` (admin) creates a device and its open assignment to `truck_id`, and returns the plaintext token exactly once. Response `201`. Duplicate identifier → `400` `"Ya existe un dispositivo con ese identificador"`. Unknown truck → `404` `"Camión no encontrado"`. Inactive truck → `400` `"El camión está inactivo"`. Truck with an open assignment → `400` `"El camión ya tiene un dispositivo asignado"`.
@@ -37,4 +39,4 @@ Assumptions (recorded, not user-confirmed):
 - `make test` → 138 passed (121 before this feature).
 - End-to-end against the dev server: `GET /devices` 200 empty; `POST /devices` 201 with token; duplicate identifier 400; reassign to truck 2 200; token rotation returned a different token; revoke 200 with `active: false` and no assignment; ingest with the revoked token 401; `GET /devices` as a client 403. Test device and its assignments deleted afterwards.
 - No migration needed: `devices.active` and the partial unique indexes already existed.
-- No commits made: the user has not authorized them for this feature.
+- No commits made at that point; the work was committed later and is in `main`.

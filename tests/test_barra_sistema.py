@@ -15,13 +15,14 @@ def _color(ruta: str, tema: str) -> object:
     return correr_en_node(MODULO, "m.colorDeBarra(...arg)", [ruta, tema])
 
 
-def test_en_el_mapa_la_barra_usa_el_fondo_del_mapa():
+def test_en_el_mapa_la_barra_es_blanca_o_el_fondo_del_mapa_oscuro():
     paleta = (FRONTEND / "src" / "lib" / "paletaOscura.ts").read_text(encoding="utf-8")
     fondo = re.search(r"fondo: '(#[0-9a-f]{6})'", paleta)
     assert fondo is not None
     assert _color("/map", "dark") == fondo.group(1)
 
     claro = _color("/map", "light")
+    assert claro == "#ffffff"
     manifiesto = json.loads((ROOT / "source/static/manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifiesto["theme_color"] == claro
     html = (FRONTEND / "index.html").read_text(encoding="utf-8")
@@ -42,3 +43,13 @@ def test_el_acceso_usa_el_fondo_del_login():
     claro, oscuro = re.findall(r"--canvas: (#[0-9a-f]{6})", css)
     assert _color("/", "light") == claro
     assert _color("/", "dark") == oscuro
+
+
+def test_el_degradado_del_mapa_usa_el_color_de_la_barra_y_solo_en_la_app_instalada():
+    estilos = FRONTEND / "src" / "styles"
+    movil = (estilos / "mobile.css").read_text(encoding="utf-8")
+    for css, tema in ((movil, "light"), ((estilos / "dark.css").read_text(encoding="utf-8"), "dark")):
+        assert re.findall(r"--m-barra: (#[0-9a-f]{6})", css) == [_color("/map", tema)]
+    antes = movil.split(".m-screen--map::before")
+    assert len(antes) == 2
+    assert antes[0].rstrip().endswith("@media (display-mode: standalone) {")

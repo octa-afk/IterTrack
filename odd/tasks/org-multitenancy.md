@@ -35,6 +35,8 @@ El MVP requiere que múltiples empresas puedan usar la plataforma de forma aisla
 - Los endpoints públicos (GET location, GET iter) también deben filtrar por organización
 - Mantener compatibilidad con tests existentes (conftest.py usa SQLite en memoria)
 
+> **Reemplazado:** el registro ya no crea organizaciones con `org_name` (T9 a T12): exige un código de invitación (`invitation-codes.md`). También se retiró `PUT /trucks/{id}/location` (`telemetry-only-devices.md`).
+
 ## Tasks
 
 - [x] T1: Crear modelo `Organization` + campo `invitation_code` único
@@ -52,13 +54,13 @@ El MVP requiere que múltiples empresas puedan usar la plataforma de forma aisla
 
 ## Acceptance Criteria
 
-- [ ] Un usuario registrado con código de invitación válido queda asignado a esa organización
-- [ ] Un usuario registrado con código inválido recibe error 400
-- [ ] `GET /trucks` solo devuelve camiones de la organización del usuario
-- [ ] `POST /trucks` asigna automáticamente la organización del usuario
-- [ ] `PUT /{truck_id}/location` verifica que el camión pertenece a la organización
-- [ ] No existe ningún endpoint que liste organizaciones
-- [ ] Tests pasan con `make test`
+- [x] Un usuario registrado con código de invitación válido queda asignado a esa organización
+- [x] Un usuario registrado con código inválido recibe error 400
+- [x] `GET /trucks` solo devuelve camiones de la organización del usuario
+- [x] `POST /trucks` asigna automáticamente la organización del usuario
+- [x] `PUT /{truck_id}/location` verifica que el camión pertenece a la organización (endpoint retirado después)
+- [x] No existe ningún endpoint que liste organizaciones (reemplazado: `GET /organizations` existe, y sólo `platform_admin` ve todas)
+- [x] Tests pasan con `make test`
 
 ## Verification
 

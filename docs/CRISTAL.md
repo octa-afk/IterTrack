@@ -14,7 +14,7 @@ Cinco rasgos, todos necesarios para que no parezca un simple fondo translúcido:
 
 ## Tokens
 
-Se definen en el contenedor que activa el material (en la prueba, `.m-screen--map[data-cristal]`). `--cg-bg-hoja` es el tinte de las piezas grandes: más cargado, porque bajo texto largo el tinte bajo deja pasar las etiquetas del mapa.
+Se definen en el contenedor que activa el material (en la prueba, `.m-screen--map[data-cristal]`). `--cg-bg-hoja` es el tinte de las piezas grandes: más cargado, porque bajo texto largo el tinte bajo deja pasar las etiquetas del mapa. En el mapa lo usa también el buscador, para que las dos piezas se vean iguales.
 
 ### Claro
 
@@ -144,7 +144,7 @@ Verificada en la prueba del mapa (claro y oscuro): con `--cg-bg-hoja` en 0,74 el
 
 ## Dónde se usa
 
-Prueba en curso: sólo el buscador (`.m-searchbar`) y la hoja de la flota (`.m-sheet`) de la pantalla del mapa móvil, bajo `data-cristal` en `MobileMapPage`. El resto del móvil sigue opaco. La decisión final de adoptarlo, ampliarlo o retirarlo es del usuario. Código: bloque «Prueba de cristal en el mapa» al final de `frontend/src/styles/mobile.css` y su par oscuro al final de `frontend/src/styles/dark.css`.
+Prueba en curso: sólo el buscador (`.m-searchbar`) y la hoja de la flota (`.m-sheet`) de la pantalla del mapa móvil, bajo `data-cristal` en `MobileMapPage`. El resto del móvil sigue opaco, salvo el riel segmentado (abajo). La decisión final de adoptarlo, ampliarlo o retirarlo es del usuario. Código: bloque «Prueba de cristal en el mapa» al final de `frontend/src/styles/mobile.css` y su par oscuro al final de `frontend/src/styles/dark.css`.
 
 ### Excepción: riel segmentado (`Segmentos`)
 

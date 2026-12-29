@@ -6,7 +6,7 @@ Que cualquier aplicación compatible con MCP (Claude, Codex, Antigravity…) con
 persona, con su permiso explícito y sin que nadie le entregue una contraseña. La persona agrega la
 dirección `https://<dominio>/mcp`, inicia sesión en IterTrack y acepta.
 
-Fuera de alcance: escritura desde el chat, «Continuar con Google» (viene después) y los
+Fuera de alcance: escritura desde el chat, «Continuar con Google» (hecho después, ver `google-login.md`) y los
 *Client ID Metadata Documents*: obligan al servidor a descargar una URL elegida por un tercero y
 requieren protección contra SSRF. Por ahora se usa el registro dinámico (RFC 7591).
 
@@ -90,7 +90,7 @@ Con el `Authorization: Bearer` de la sesión (no hay cookies, así que no hay CS
 Siete, de sólo lectura: `flota_en_vivo`, `listar_viajes`, `detalle_viaje`, `resumen_flota`,
 `recorridos`, `detenciones`, `alertas_equipos`. Notas, referencias externas y contacto del dador
 nunca salen; chofer y destinatario sólo con `MCP_INCLUDE_NAMES=true`. Tope de 60 llamadas por minuto
-por permiso: los reportes recorren hasta 50 000 puntos.
+por permiso: los reportes recorren hasta 300 000 puntos por camión y 1 000 000 en total.
 
 Son `async`: si corrieran en hilos y además esperaran a un endpoint síncrono del mismo proceso,
 podrían agotar el pool de hilos y trabarse entre sí.

@@ -3,6 +3,8 @@
 ## Objective
 Use the user-provided mobile skeleton as the phone layout for `/map`, while keeping the existing authenticated API, telemetry state, Leaflet map, and desktop layout as the single source of truth.
 
+> **Superseded:** `map.html` and `map-mobile.html` were retired with the React migration; the current phone UI is in `mobile-ui.md`.
+
 ## Problem and why
 `source/static/map-mobile.html` is a standalone visual prototype: it creates synthetic trucks, fake telemetry, and a generic coordinate grid. Serving or copying it directly would show invented fleet data and disconnect mobile users from the real API. The current `map.html` already owns authentication, polling, Leaflet markers, and desktop behavior, but its mobile breakpoint does not provide the skeleton's tab-based mobile experience.
 
@@ -43,7 +45,7 @@ Use the user-provided mobile skeleton as the phone layout for `/map`, while keep
   - Route evidence: delegated because mobile styling interacts with the existing layout and test contract.
   - Commit: `d6411fc5e5d6c07f549f7d7f03396028069282e7`.
 
-- [ ] MOB-3 — Restore the mobile views and glass treatment in the current map page.
+- [x] MOB-3 — Restore the mobile views and glass treatment in the current map page (delivered, later replaced by `mobile-ui.md`).
   - Authorized scope: `source/static/map.html`, `tests/test_static.py`.
   - Acceptance: restore the tested Panel/Camiones/Mapa tabs and responsive glass surfaces; keep logout reachable on mobile; keep the search bar and alert control on one row without overlap; show the map title and tiles only in Mapa; use a simple opaque neutral surface behind Panel/Flota for legibility; use the existing authenticated fleet data and one Leaflet map; invalidate map size after revealing it; preserve desktop behavior and unrelated worktree changes.
   - Checks: `env/bin/python -m pytest tests/test_static.py -k 'mobile_tabs or mobile_glass_surfaces'`, `make check`, and `make test`.
@@ -64,4 +66,4 @@ Use the user-provided mobile skeleton as the phone layout for `/map`, while keep
   - Browser setup: abandoned at the user's request. `npx --yes playwright@1.64.0 install chrome` stopped when system dependency installation required interactive sudo; Chrome's final install state was not checked. Do not retry or change browser setup without a new request.
 
 ## Next step
-User will implement the mobile frontend manually later. No more agent frontend edits or Playwright setup unless explicitly requested. Unrelated ROADMAP and gradient edits remain untouched.
+None: the mobile frontend was rebuilt in React (`mobile-ui.md`).

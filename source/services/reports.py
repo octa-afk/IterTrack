@@ -13,16 +13,15 @@ import csv
 import io
 import json
 import math
-from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
-from itertools import pairwise
+from itertools import chain, pairwise
 from typing import Any, Literal, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Query as Query_
 from sqlalchemy.orm import Session
 
@@ -46,11 +45,14 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 
 DEFAULT_RANGE = timedelta(hours=24)
 MAX_RANGE = timedelta(days=31)
-# Filas que devuelve un listado, y puntos que se cargan para calcular tramos.
+# Filas que devuelve un listado.
 MAX_ROWS = 5000
 # El CSV es para descargar y abrir en Excel: admite muchas más filas que la pantalla.
 CSV_MAX_ROWS = 50_000
-MAX_POINTS = 50_000
+# Puntos para calcular tramos. Por camión entra un mes entero a un punto cada 10 s
+# (267.840); el total acota cuánto trabaja un solo pedido de flota.
+MAX_POINTS = 300_000
+MAX_POINTS_TOTAL = 1_000_000
 # Un alto más corto que esto es un semáforo, no una detención: se absorbe en el
 # recorrido. Un tramo en movimiento de menos de `MIN_DRIVE_M` es ruido de GPS.
 MIN_STOP = timedelta(minutes=2)
@@ -281,7 +283,7 @@ def positions_report(
 # --- Recorridos y detenciones ----------------------------------------------
 
 
-@dataclass
+@dataclass(slots=True)  # hay cientos de miles a la vez: sin `__dict__` ocupan menos
 class _Point:
     at: datetime
     lat: float
@@ -385,33 +387,81 @@ def _segments(
     return drives, stops
 
 
-def _load_points(
-    db: Session, user: models.User, trucks: list[models.Truck], period: Period
-) -> dict[int, list[_Point]]:
-    rows = (
-        _visible_points(db, user)
-        .filter(
-            models.TrackingPoint.truck_id.in_([t.id for t in trucks]),
-            models.TrackingPoint.recorded_at >= period.start,
-            models.TrackingPoint.recorded_at <= period.end,
-        )
-        .order_by(
-            models.TrackingPoint.truck_id,
-            models.TrackingPoint.recorded_at,
-            models.TrackingPoint.id,
-        )
-        .limit(MAX_POINTS + 1)
-        .all()
+def _period_points(
+    db: Session, user: models.User, truck_ids: list[int], period: Period
+) -> Query_[models.TrackingPoint]:
+    return _visible_points(db, user).filter(
+        models.TrackingPoint.truck_id.in_(truck_ids),
+        models.TrackingPoint.recorded_at >= period.start,
+        models.TrackingPoint.recorded_at <= period.end,
     )
-    if len(rows) > MAX_POINTS:
+
+
+def _check_point_limits(
+    db: Session, user: models.User, trucks: list[models.Truck], period: Period
+) -> None:
+    """Rechaza un pedido demasiado grande contando en la base, antes de cargar nada.
+
+    No se trunca: un recorrido cortado daría distancias y tiempos falsos.
+    """
+    counts = {
+        truck_id: total
+        for truck_id, total in _period_points(db, user, [t.id for t in trucks], period)
+        .with_entities(models.TrackingPoint.truck_id, func.count())
+        .group_by(models.TrackingPoint.truck_id)
+    }
+    for truck in trucks:
+        if counts.get(truck.id, 0) > MAX_POINTS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"El camión {truck.plate} tiene demasiados puntos en el período: "
+                "acotá las fechas",
+            )
+    if sum(counts.values()) > MAX_POINTS_TOTAL:
         raise HTTPException(
             status_code=422,
-            detail="El rango tiene demasiados puntos: elegí un camión o acotá las fechas",
+            detail="La flota tiene demasiados puntos en el período: "
+            "elegí un camión o acotá las fechas",
         )
-    by_truck: dict[int, list[_Point]] = defaultdict(list)
-    for r in rows:
-        by_truck[r.truck_id].append(_Point(_utc(r.recorded_at), r.lat, r.long, r.speed))
-    return by_truck
+
+
+def _load_points(
+    db: Session, user: models.User, truck: models.Truck, period: Period
+) -> list[_Point]:
+    """Los puntos de un solo camión, para no tener la flota entera en memoria.
+
+    Quien llama no debe guardarlos en una variable de su bucle: seguirían vivos
+    mientras se cargan los del camión siguiente.
+    """
+    rows = (
+        _period_points(db, user, [truck.id], period)
+        # Columnas sueltas y por lotes: ni objetos ORM ni el resultado crudo entero.
+        .with_entities(
+            models.TrackingPoint.recorded_at,
+            models.TrackingPoint.lat,
+            models.TrackingPoint.long,
+            models.TrackingPoint.speed,
+        )
+        .order_by(models.TrackingPoint.recorded_at, models.TrackingPoint.id)
+        .yield_per(10_000)
+    )
+    return [_Point(_utc(at), lat, long, speed) for at, lat, long, speed in rows]
+
+
+def _no_data(points: list[_Point], period: Period, now: datetime, th: Thresholds) -> timedelta:
+    """Tiempo sin reportes: los huecos mayores al umbral de «sin señal», enteros.
+
+    Cuentan también los bordes del período. Un equipo con el reloj adelantado
+    puede dejar puntos en el futuro: se llevan a `end`, porque el futuro no cuenta.
+    """
+    end = min(period.end, now)
+    if end <= period.start:
+        return timedelta()
+    if not points:
+        return end - period.start
+    moments = chain([period.start], (min(p.at, end) for p in points), [end])
+    gaps = (b - a for a, b in pairwise(moments))
+    return sum((gap for gap in gaps if gap > th.stale_after), timedelta())
 
 
 def _seconds(delta: timedelta) -> int:
@@ -504,13 +554,16 @@ def drives_report(
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
-    points = _load_points(db, current_user, trucks, period)
+    _check_point_limits(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
-    rows = [
-        _drive_row(truck, run)
-        for truck in trucks
-        for run in _segments(points.get(truck.id, []), limits[truck.id])[0]
-    ]
+    rows: list[DriveRow] = []
+    for truck in trucks:
+        rows += [
+            _drive_row(truck, run)
+            for run in _segments(
+                _load_points(db, current_user, truck, period), limits[truck.id]
+            )[0]
+        ]
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("recorridos", DRIVE_COLUMNS, rows, format)
 
@@ -524,23 +577,49 @@ def stops_report(
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
-    points = _load_points(db, current_user, trucks, period)
+    _check_point_limits(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
-    rows = [
-        StopRow(
-            truck_id=truck.id,
-            plate=truck.plate,
-            start_at=run.points[0].at,
-            end_at=run.points[-1].at,
-            duration_s=_seconds(run.duration),
-            lat=run.points[0].lat,
-            long=run.points[0].long,
-        )
-        for truck in trucks
-        for run in _segments(points.get(truck.id, []), limits[truck.id])[1]
-    ]
+    rows: list[StopRow] = []
+    for truck in trucks:
+        rows += [
+            StopRow(
+                truck_id=truck.id,
+                plate=truck.plate,
+                start_at=run.points[0].at,
+                end_at=run.points[-1].at,
+                duration_s=_seconds(run.duration),
+                lat=run.points[0].lat,
+                long=run.points[0].long,
+            )
+            for run in _segments(
+                _load_points(db, current_user, truck, period), limits[truck.id]
+            )[1]
+        ]
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("detenciones", STOP_COLUMNS, rows, format)
+
+
+def _summary_row(
+    truck: models.Truck, pts: list[_Point], th: Thresholds, period: Period, now: datetime
+) -> SummaryRow:
+    drives, stops = _segments(pts, th)
+    distance = sum(d.distance_m for d in drives)
+    moving = sum((d.duration for d in drives), timedelta())
+    return SummaryRow(
+        truck_id=truck.id,
+        plate=truck.plate,
+        points=len(pts),
+        first_at=pts[0].at if pts else None,
+        last_at=pts[-1].at if pts else None,
+        distance_m=round(distance, 1),
+        avg_speed_kmh=_kmh(distance, moving),
+        max_speed_kmh=max((p.speed for p in pts), default=0.0),
+        moving_s=_seconds(moving),
+        stopped_s=_seconds(sum((s.duration for s in stops), timedelta())),
+        no_data_s=_seconds(_no_data(pts, period, now, th)),
+        drives=len(drives),
+        stops=len(stops),
+    )
 
 
 @router.get("/summary", response_model=list[SummaryRow])
@@ -552,30 +631,15 @@ def summary_report(
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
     trucks = _scoped_trucks(db, current_user, truck_id)
-    points = _load_points(db, current_user, trucks, period)
+    _check_point_limits(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
-    rows: list[SummaryRow] = []
-    for truck in trucks:
-        pts = points.get(truck.id, [])
-        drives, stops = _segments(pts, limits[truck.id])
-        distance = sum(d.distance_m for d in drives)
-        moving = sum((d.duration for d in drives), timedelta())
-        rows.append(
-            SummaryRow(
-                truck_id=truck.id,
-                plate=truck.plate,
-                points=len(pts),
-                first_at=pts[0].at if pts else None,
-                last_at=pts[-1].at if pts else None,
-                distance_m=round(distance, 1),
-                avg_speed_kmh=_kmh(distance, moving),
-                max_speed_kmh=max((p.speed for p in pts), default=0.0),
-                moving_s=_seconds(moving),
-                stopped_s=_seconds(sum((s.duration for s in stops), timedelta())),
-                drives=len(drives),
-                stops=len(stops),
-            )
+    now = datetime.now(UTC)
+    rows = [
+        _summary_row(
+            truck, _load_points(db, current_user, truck, period), limits[truck.id], period, now
         )
+        for truck in trucks
+    ]
     return _respond("resumen", SUMMARY_COLUMNS, rows, format)
 
 

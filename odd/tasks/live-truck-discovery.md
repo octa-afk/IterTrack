@@ -31,10 +31,10 @@ The map currently fetches `GET /trucks` only during boot. Its polling loop reque
 - Existing checks and tests pass.
 
 ## Progress
-- Implementation and verification complete; work-unit commit pending.
+- Complete and committed. `map.html` was later replaced by the React app, which polls `GET /trucks/live`.
 
 ## Next Steps
-- Create the work-unit commit, then reload or wait one polling interval in the map to observe newly registered trucks.
+- None.
 
 ## Relevant Files
 - source/static/map.html — map data loading and polling.

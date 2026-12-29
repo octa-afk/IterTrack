@@ -35,7 +35,7 @@ from source.models.ingestion import IngestedPoint, RejectedIngestPoint
 from source.models.organization import Organization
 from source.models.truck import TrackingPoint, Truck
 
-# Con 31 días y 3 camiones tiene que entrar en `reports.MAX_POINTS` (50 000).
+# Con 31 días tiene que entrar holgado en `reports.MAX_POINTS` (300 000 por camión).
 MAX_HISTORY_DAYS = 31
 SEMILLA = "itertrack-demo"
 # Argentina no tiene horario de verano.

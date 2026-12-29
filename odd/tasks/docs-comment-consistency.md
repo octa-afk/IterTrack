@@ -20,7 +20,7 @@ Several documents describe an earlier API shape: they call protected truck reads
 - RDD status: disabled for this clone; ordinary verification applies, with no native review transaction.
 
 ## Tasks
-- [ ] DOCS-1 — Reconcile repository documentation and tracking comments with implemented API behavior.
+- [x] DOCS-1 — Reconcile repository documentation and tracking comments with implemented API behavior.
   - Authorized scope: the five files listed under Scope and constraints.
   - Acceptance: docs correctly describe Bearer authentication for tracking reads and writes, registration's organization-name/invitation-code either/or requirement, organization-scoped access, implemented versus pending roadmap scope, actual routes and telemetry fields, and simulator credential prerequisites; comments distinguish appending tracking points from returning the latest point and deleting history.
   - Checks: `make check`; `make test`; read back every edited file and confirm no behavior changes or edits outside the authorized scope.
@@ -32,4 +32,4 @@ Several documents describe an earlier API shape: they call protected truck reads
   - Commit: `7c7d457719495972781008ca6edc20aa7b748378`.
 
 ## Next step
-Resolve or independently reproduce the existing map-test failure without altering the preserved local changes, then rerun `make test` before marking DOCS-1 complete.
+None: the failing test covered the vanilla map page and was retired with it.
