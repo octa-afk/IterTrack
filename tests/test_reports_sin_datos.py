@@ -311,4 +311,5 @@ def test_los_demas_campos_del_json_siguen_igual(admin_client, camion):
         "stopped_s",
         "drives",
         "stops",
+        "speeding",
     }

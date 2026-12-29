@@ -108,7 +108,7 @@ def test_flujo_completo_con_el_cliente_oficial(mcp_encendido, dos_empresas):
 
     herramientas, resultado = asyncio.run(correr())
 
-    assert len(herramientas) == 7
+    assert len(herramientas) == 8
     assert not resultado.is_error
     assert [f["patente"] for f in resultado.structured_content["items"]] == ["MARCA1"]
 

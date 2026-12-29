@@ -68,8 +68,8 @@ Implementado: estado activo/inactivo del vehículo, alta y cambio de estado rest
 - Pendiente: un geocoder y un servidor de rutas propios para producción (los públicos de Nominatim y OSRM no alcanzan). Detalle en `odd/tasks/destinations.md` y `odd/tasks/trip-progress.md`.
 
 ### Fase 4 — Estadísticas logísticas (parcial)
-- **Hecho:** sección Reportes (`/reportes`) con km, tiempos en movimiento, detenido y sin datos, velocidades, recorridos, detenciones, posiciones y registros de ingesta, por camión y período de hasta 31 días, con exportación a CSV.
-- **Pendiente:** consumo estimado (falta el dato de combustible) y comparativas por conductor y entre períodos.
+- **Hecho:** sección Reportes (`/reportes`) con km, tiempos en movimiento, detenido y sin datos, velocidades, recorridos, detenciones, posiciones y registros de ingesta, por camión y período de hasta 31 días, con exportación a CSV. Los excesos de velocidad se consultan por la API (`GET /reports/speeding`) y el MCP.
+- **Pendiente:** pantalla de excesos de velocidad, consumo estimado (falta el dato de combustible) y comparativas por conductor y entre períodos.
 
 ### Fase 5 — Alertas de seguridad
 Motor de alertas con reglas configurables por cliente. Ojo con el nombre: las
@@ -79,7 +79,7 @@ operativas —ver `GET /alerts`—; lo que falta es este motor de reglas de nego
 - **Caída de combustible**: descenso anómalo del nivel reportado por el hardware. Con el FMC125 hace falta un accesorio que lea el nivel, y guardar ese dato en la ingesta.
 - **Salida/entrada de geocerca**.
 - **Parada prolongada** en zona no autorizada.
-- **Exceso de velocidad**: el umbral por organización existe (`speed_limit_kmh`) y el mapa marca en alerta al camión que lo supera; faltan el evento guardado y la notificación.
+- **Exceso de velocidad**: el umbral por organización existe (`speed_limit_kmh`) y el mapa marca en alerta al camión que lo supera; `GET /reports/speeding` los calcula al pedirlos; faltan el evento guardado y la notificación.
 - Notificaciones: email / webhook / push (a definir).
 
 ### Fase 6 — Demo pública y despliegue ✅

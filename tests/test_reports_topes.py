@@ -14,7 +14,7 @@ from source.models.truck import TrackingPoint, Truck
 # Un período fijo y pasado: ningún resultado depende del reloj.
 DESDE = datetime(2026, 3, 5, 12, 0, tzinfo=UTC)
 HASTA = DESDE + timedelta(hours=1)
-ENDPOINTS = ("drives", "stops", "summary")
+ENDPOINTS = ("drives", "stops", "summary", "speeding")
 cada_reporte = pytest.mark.parametrize("path", ENDPOINTS)
 
 
