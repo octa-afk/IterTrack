@@ -14,11 +14,11 @@ flowchart LR
     K["worker<br/>simulador por dispositivo"] -->|POST /devices/ingest| W
 ```
 
-La demo son cuatro servicios en un solo host (`docker-compose.yml`):
+La demo son cuatro servicios en un solo host (`docker-compose.yml`), más el `gateway` opcional para equipos Teltonika (sección 7b):
 
 | Servicio | Qué hace | Regla |
 |---|---|---|
-| `caddy` | TLS y reverse proxy | Único que publica puertos (80/443) |
+| `caddy` | TLS y reverse proxy | Único que publica puertos (80/443), salvo el `gateway` si se activa |
 | `web` | FastAPI + SPA | Único que corre migraciones |
 | `worker` | Flota simulada de la demo | Profile `demo`; `RUN_MIGRATIONS=false` |
 | `postgres` | Base de datos | **Sin puertos publicados** |
@@ -88,7 +88,7 @@ Lo único atado a Azure es la VM que alquila. Cuando vencen los 12 meses, se lev
 > **El repositorio es público**, pero el paquete de GHCR tiene su propia visibilidad. Si el paquete es privado, la VM debe autenticarse antes de hacer `pull`. Dos caminos:
 >
 > - **Recomendado:** PAT con `read:packages` y `docker login ghcr.io` en la VM.
-> - Alternativa: poner el paquete como público en *Package settings → Change visibility*. Si GitHub lo permite para un repo privado, evita el token; comprobalo en la UI antes de contar con eso.
+> - Alternativa: poner el paquete como público en *Package settings → Change visibility*. Evita el token.
 >
 > Son dos paquetes (`itertrack` e `itertrack-demo`), cada uno con su visibilidad.
 >
@@ -154,7 +154,7 @@ Checklist mínimo:
 
 - [ ] `GET /health` responde 200.
 - [ ] La SPA carga y el botón **Entrar a la demo** aparece y entra al mapa.
-- [ ] `GET /config` devuelve `{"demo":{"enabled":true,...}}` con la cuenta de **solo lectura** (`DEMO_USERNAME`), nunca `demo-admin`.
+- [ ] `GET /config` incluye `"demo":{"enabled":true,...}` con la cuenta de **solo lectura** (`DEMO_USERNAME`), nunca `demo-admin`.
 - [ ] `GET /alerts` responde `401` sin token (el router está registrado) y `200 []` con la cuenta de la demo. Con un equipo mal aprovisionado aparece una alerta abierta.
 - [ ] El registro con el código de la demo responde `400`: la invitación nace revocada.
 - [ ] El mapa muestra 3 camiones moviéndose.
@@ -228,9 +228,9 @@ y cron arranca en `$HOME`.
 
 **Mantener la demo con viajes en curso** (cron cada 15 min)
 
-El progreso automático cierra los viajes de la demo en unos 11 minutos de
-simulación: las tres paradas están en el mismo circuito que el camión recorre
-completo. Este comando **reinicia el mismo viaje** (`DEMO-001/002/003`) de cada
+El progreso automático cierra cada viaje al entregar la última parada. El worker
+reabre solo el último viaje terminado de cada camión; este cron cubre el caso en
+que no lo haga (por ejemplo, si está detenido). El comando **reinicia el mismo viaje** (`DEMO-001/002/003`) de cada
 camión que terminó —vuelve a `planned` con las paradas pendientes— y no toca nada
 más del tenant. No crea filas nuevas: con un cron cada 15 minutos, clonar dejaría
 cientos de viajes por día en la lista de Rutas:
@@ -255,6 +255,8 @@ el log y volver a `*/15`.
 docker compose pull && docker compose up -d
 ```
 
+Los workflows del repo sólo publican la imagen en GHCR; ninguno actualiza la VM. Si el gateway está en uso, `gateway` tiene que estar en `COMPOSE_PROFILES` para que estos comandos lo incluyan (sección 7b).
+
 > La VM tiene su **propia copia** de `docker-compose.yml`, no la del repo. Si un cambio toca el comando del `worker` o las variables del compose, hay que volver a copiarlo antes de recrear:
 >
 > ```bash
@@ -273,8 +275,14 @@ docker compose exec -T postgres pg_restore -d itertrack_db -U itertrack --clean 
 
 **Mirar la base desde tu máquina** (sin exponer el puerto)
 
+Postgres no publica puertos en la VM, así que el túnel apunta a la IP interna del contenedor (cambia si se recrea):
+
 ```bash
-ssh -L 5433:localhost:5432 -i <clave_ssh> <usuario>@<IP_VM>
+# En la VM
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q postgres)"
+
+# Desde tu máquina
+ssh -L 5433:<IP_CONTENEDOR>:5432 -i <clave_ssh> <usuario>@<IP_VM>
 # DATABASE_URL=postgresql+psycopg2://itertrack:<pass>@localhost:5433/itertrack_db
 ```
 
@@ -303,17 +311,20 @@ El login se limita por IP + usuario y por IP (`LOGIN_MAX_FAILURES_PER_USER`: 5 f
 
 El gateway (`python -m source.gateway`) recibe por TCP las posiciones de los
 equipos Teltonika FMC125 y las ingresa por la misma lógica que `POST
-/devices/ingest`. Es opcional: sin él, la demo y los ESP32 siguen funcionando
-igual. Diseño y decisiones en `odd/tasks/teltonika-gateway.md`.
+/devices/ingest`. El FMC125 es el equipo previsto para los camiones; la placa
+propia ESP32 queda para más adelante. El gateway es opcional: sin él, la demo
+sigue funcionando igual, porque su simulador emite por HTTP. Diseño y decisiones en `odd/tasks/teltonika-gateway.md`.
 
 **Antes de levantarlo** (acciones del responsable del deploy, no de un agente):
 
-1. Desplegar una imagen que incluya la migración `devices.protocol` (la rama
-   `feat/teltonika-gateway` o lo que se integre de ella en `main`).
+1. Desplegar una imagen actual de `main`: ya incluye el gateway y la migración
+   `devices.protocol`.
 2. Abrir el puerto TCP en el firewall / grupo de seguridad de la VM
    (`GATEWAY_PORT`, por defecto `5027`). Si se puede, restringir el origen al
    rango de IPs del operador de las SIM.
-3. Revisar en el `.env` los límites `GATEWAY_*` (ver `.env.example`).
+3. Revisar en el `.env` los límites `GATEWAY_*` (ver `.env.example`) y sumar
+   `gateway` a `COMPOSE_PROFILES` (en la demo, `COMPOSE_PROFILES=demo,gateway`)
+   para que las actualizaciones también lo recreen.
 
 ```bash
 # En la VM
@@ -325,14 +336,14 @@ docker compose logs -f gateway     # "Gateway Teltonika escuchando en ..."
 (impreso en su etiqueta) y el protocolo `teltonika`:
 
 ```bash
-env/bin/python scripts/provision_device.py --identifier <IMEI> --truck-id <id_camion> --protocol teltonika
+docker compose exec web python scripts/provision_device.py --identifier <IMEI> --truck-id <id_camion> --protocol teltonika
 # o POST /devices con {"identifier": "<IMEI>", "truck_id": N, "protocol": "teltonika"}
 ```
 
 **Configuración del equipo** (Teltonika Configurator, por USB o Bluetooth):
-*System → Records* con el dominio público de la demo (`<DOMINIO>`) y el puerto
-del gateway, protocolo **TCP**, y *Codec* 8 o 8 Extended; el APN de la SIM lo
-da el operador.
+en *GPRS*, el APN de la SIM (lo da el operador) y, en *Server Settings*, el
+dominio público del despliegue (`<DOMINIO>`), el puerto del gateway y protocolo
+**TCP**; en *System*, *Data Protocol* **Codec 8** o **Codec 8 Extended**.
 
 **Verificación:**
 
@@ -421,8 +432,11 @@ Después, cada persona entra con su contraseña, va a **Ajustes → Google → V
 
 ```bash
 docker compose down          # conserva pgdata, caddy_data y caddy_config
-IMAGE=ghcr.io/octa-afk/itertrack:sha-<commit> docker compose up -d
+# En la demo: itertrack-demo. En el producto: itertrack
+IMAGE=ghcr.io/octa-afk/itertrack-demo:sha-<commit corto> docker compose up -d
 ```
+
+Para que el cambio persista, fijá ese tag en `IMAGE` del `.env`. Si la versión nueva agregó una migración, la imagen anterior no arranca: `alembic upgrade head` no reconoce la revisión de la base. En ese caso, antes de volver hay que hacer el `downgrade` con la imagen nueva o restaurar un backup.
 
 `docker compose down -v` **borra los volúmenes**, incluida la base. No usarlo salvo que quieras empezar de cero.
 
@@ -458,3 +472,5 @@ Al vencer los 12 meses: renovar la suscripción de estudiante, o mover el mismo 
 | `PLATFORM_ADMIN_PASSWORD` | ❌ Nunca |
 | `SECRET_KEY` | ❌ Nunca |
 | `POSTGRES_PASSWORD` | ❌ Nunca |
+| `ADMIN_API_PASSWORD` | ❌ Nunca. Es la misma clave que `DEMO_ADMIN_PASSWORD` |
+| `GOOGLE_CLIENT_SECRET` | ❌ Nunca |

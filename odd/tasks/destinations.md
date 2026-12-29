@@ -107,3 +107,7 @@ depósito queda para después). Implementado:
 - Sección Rutas en `/viajes` (`/trips` es la API). `make test` 214 en verde.
 Pendiente: resolver el pin desde la UI, detalle del viaje con destinos en el
 mapa, y el alta de dador de carga desde la pantalla (hoy se crea por API).
+
+L8 (estado al 2026-12-29): hecho lo pendiente de L7 y la detección de llegada
+(`trip-progress.md`). Siguen pendientes el import desde CSV/API del dador y usar
+el radio del depósito para la elegibilidad (S11).

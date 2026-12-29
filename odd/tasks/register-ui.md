@@ -5,6 +5,8 @@ Let a user create an account from the browser: a "Registrate" entry point on the
 page and a `register.html` page that posts to the existing `POST /auth/register`, then
 lands on `/map`.
 
+> **Superseded:** the static pages were replaced by the React app (`react-frontend-migration.md`) and registration now requires an invitation code (`invitation-codes.md`).
+
 ## Problem / Why
 - `POST /auth/register` exists and is public (`source/services/auth.py:62`), but there is
   no UI: registration is curl/docs only. It was explicitly listed as out of scope in

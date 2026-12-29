@@ -40,6 +40,8 @@ S6. `extras/nuevo html(prueba)` **no** se usa como referencia de diseño: es
 material local de otra rama, ignorado por git. Borrarlo queda a decisión del
 usuario porque no está respaldado en ninguna rama.
 
+> **Actualización:** Camiones quedó en `/fleet`, porque `/trucks` es la API (L5; corrige S2 y S4). Rutas (`/viajes`), Reportes (`/reportes`) y Ajustes (`/ajustes`) ya tienen página propia (reemplaza S5).
+
 ## Tasks
 
 | ID | Specs | Ruta | Estado |

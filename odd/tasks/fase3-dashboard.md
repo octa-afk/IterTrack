@@ -8,6 +8,8 @@ Rama `develop`. Frontend React (`frontend/`). Verificación: `npm --prefix front
 - **S2 — Recorrido reciente.** Al seleccionar un camión se pide `GET /trucks/{id}/iter?limit=500` y se dibuja su recorrido como polilínea del color del camión debajo de los marcadores. El panel de detalle muestra km recorridos, duración y cantidad de puntos del recorrido. Cada poll de `/location` extiende la polilínea del camión seleccionado.
 - **S3 — Camión inactivo sin recorrido.** Si el camión no tiene al menos dos puntos, el panel dice `Sin recorrido suficiente todavía.`; si además está inactivo, `Camión inactivo: no recibe nuevas posiciones.` y no se dibuja polilínea.
 
+> **Reemplazado:** la polilínea del recorrido y su resumen (S2, S3) se retiraron. Al elegir un camión, el mapa dibuja sus paradas y la ruta hasta la próxima; `/iter` sólo alimenta el gráfico de velocidad.
+
 ## Tasks
 
 | ID | Specs | Route | Estado |

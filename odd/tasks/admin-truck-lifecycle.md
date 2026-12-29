@@ -12,6 +12,8 @@ ask-on-risk (default)
 ## Runner de tests
 make test
 
+> **Reemplazado:** `admin` y `cliente` pasaron a ser `org_admin` y `member`, y se sumó `platform_admin`, el único que puede reasignar un camión a otra organización (S5). Ver `demo-deployment.md`, L4.
+
 ## Specs
 S1: Agregar campo `role` al modelo `User` (valores "admin" y "cliente", default "cliente").
 S2: Migración de Alembic que agrega la columna `role` a la tabla `users`.

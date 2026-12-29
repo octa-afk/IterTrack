@@ -15,6 +15,8 @@ Objetivo: implementar el diseño de `extras/mobile/itertrack` como interfaz móv
 - **S9** — Sin rutas nuevas en el backend: los screens usan `/map`, `/fleet` y `/viajes`; el detalle del camión se resuelve con el query param `?truck=<id>` porque FastAPI sólo sirve la SPA en las rutas existentes.
 - **S10** — El mapa se monta una sola vez en el layout móvil y se oculta (no se desmonta) al cambiar de sección, igual que en escritorio, para no recrear Leaflet/MapLibre ni volver a pedir el estilo.
 
+> **Reemplazado:** el corte por ancho de 640 px (S2, L4) pasó a detectar un dispositivo táctil: `(hover: none) and (pointer: coarse)`. Reportes y Ajustes ya tienen pantalla móvil (S4), y un `org_admin` puede crear viajes desde el teléfono (L10).
+
 ## Tasks
 
 - [x] T1 — Andamiaje móvil: hook de media query, tokens/estilos `mobile.css` con prefijo `--m-` y clases `m-`, iconos, `MobileLayout` con el mapa persistente. (S1, S2, S10) — commit `feat(movil)`; 640 px → móvil, 641 px → escritorio verificado con Playwright.

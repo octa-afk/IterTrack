@@ -4,6 +4,8 @@ Objetivo: convertir IterTrack en una demo pública utilizable (postulación labo
 Rama de trabajo: `develop` (sin rama feature; cambios pequeños y por unidad de trabajo).
 Runner: `make test` (pytest) + `make check` (ruff + mypy).
 
+> **Reemplazado desde entonces:** el simulador ya no tiene `--mode` ni usa `PUT /trucks/{id}/location` (S4, L7 a L9): emite por dispositivo (ver `telemetry-only-devices.md`). El `worker` arranca sólo con el profile `demo` y la imagen `itertrack-demo`. La operación vigente está en `docs/DEPLOYMENT.md`.
+
 ## Specs
 
 - **S1** — `DATABASE_URL` acepta los formatos que entregan los PaaS (`postgres://user:pass@host/db` y `postgresql://…`) y los normaliza al dialecto `postgresql+psycopg2://` que exige el proyecto. Un valor ya normalizado o un `sqlite://…` se devuelve intacto.
@@ -214,12 +216,12 @@ Antes de abrir el repositorio se auditó **todo el historial**, no el árbol act
 Decisión: **reescribir la historia** para reemplazarlo por el noreply de GitHub. Procedimiento:
 
 1. `git bundle create` de respaldo con las 8 ramas (`/tmp/opencode/pre-rewrite.bundle`, 2,1 MB).
-2. Clon espejo de `origin` y `git filter-repo --email-callback` mapeando `octavio.lautaro.torres@mi.unc.edu.ar` → `208891597+octa-afk@users.noreply.github.com`.
+2. Clon espejo de `origin` y `git filter-repo --email-callback` mapeando `<email institucional>` → `208891597+octa-afk@users.noreply.github.com`.
 3. Verificación: **los árboles de las 8 ramas son idénticos** (mismo `^{tree}` antes y después) y los 188 commits se conservan. El contenido no cambió, solo los SHA.
 4. `git push --mirror` y resincronización de las ramas locales.
 5. `git config user.email` del repo apuntado al noreply; sin eso, el siguiente commit reintroducía la fuga.
 
-Costo aceptado: todos los SHA cambian y el clon de otra máquina queda incompatible (hay que re-clonar o `reset --hard origin/<rama>`). El email ya no aparece en ningún commit, autor, committer ni mensaje.
+Costo aceptado: todos los SHA cambian y el clon de otra máquina queda incompatible (hay que re-clonar o `reset --hard origin/<rama>`). Los hashes cortos citados en `odd/tasks/` son anteriores a la historia actual y ya no existen, y algunos mensajes se tradujeron: buscar los commits por fecha y tema. El email ya no aparece en ningún commit, autor, committer ni mensaje.
 
 Pendiente de decidir: 2 commits conservan el **nombre real** `Octavio Lautaro Torres` (el resto son `octa-afk`). El email ya no está, así que no compromete nada; cambiarlo exige otra reescritura.
 
@@ -370,7 +372,9 @@ Arreglo durable: `_reaprovisionar_dispositivo(truck_id, admin_headers)` re-logue
 
 Verificado durante el incidente, sobre la imagen vieja: `55,4 m en 2,0 s = 99 km/h` con `speed=55` reportado, o sea el bug de cadencia de L18 también estaba presente en producción.
 
-### L20 — Estado al cierre del 2026-10-24 (retomar acá)
+### L20 — Estado al cierre del 2026-10-24
+
+> **Cerrado:** estos commits ya están en `main`; los pasos de abajo quedan como historia.
 
 **La demo está viva**, pero corre la imagen vieja: la flota se recuperó con un `docker compose restart worker` manual. Si no se despliega antes de las próximas 04:00 UTC (01:00 de Argentina), el reset diario la congela exactamente igual que en L19.
 
@@ -395,9 +399,9 @@ Pasos para retomar:
 
 Pendientes abiertos, fuera de este deploy:
 
-- `feat/ingest-alerts` (rama local, no mergeada) tiene el modelo de alertas y la agrupación de rechazos de ingesta; en `develop` solo existe el seam vacío `persist_ingest_alert`.
-- Fase 2: buffer offline de la ESP32 (diseño) y que el firmware informe `recorded_at` desde su GPS.
-- Fases 4 y 5: estadísticas logísticas y motor de alertas.
+- ~~Alertas de ingesta~~: hecho, ver `ingest-alerts.md`.
+- Fase 2: buffer offline de la ESP32 (diseño) y que el firmware informe `recorded_at` desde su GPS. Postergado junto con la placa propia: por ahora el equipo es un Teltonika FMC125 (`teltonika-gateway.md`).
+- Fases 4 y 5: estadísticas logísticas y motor de alertas. La sección Reportes ya existe; el motor de alertas de negocio sigue pendiente.
 - Ramas locales `feat/roles-and-admin`, `feat/device-reassign-revoke` y `feat/human-measurement-hardening` ya están en `develop` por otro camino: se pueden borrar.
 
 ### L21 — El botón de demo entra con la cuenta de solo lectura (2026-10-24)

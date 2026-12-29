@@ -1,5 +1,7 @@
 # GPS device authentication
 
+> **Update (2026-12-29):** for now the truck device is a Teltonika FMC125, which identifies itself by IMEI over TCP (`teltonika-gateway.md`). The in-house ESP32 described here is postponed, not discarded; its token contract (`POST /devices/ingest`) is still in place.
+
 ## Objective
 Each ESP32 authenticates with its own credential, independent of human JWT accounts, and can be manually assigned to a new truck without reflashing. Measurement time is recorded separately from reception time, so offline buffering can be supported later.
 
@@ -27,12 +29,13 @@ Done:
 - Truck activation state: `Truck.active` defaults to true, migration `d4a7c9e2b6f1`, and human location writes reject inactive trucks.
 - Ingestion core (`312b3cc`): `POST /devices/ingest`, device Bearer authentication, batches of 1–100 points, assignment attribution by `recorded_at`, partial acceptance, rejected raw evidence, and retry idempotency.
 
-Pending:
-- Reassignment: manually close the open assignment and create the new truck/history assignment; the device token remains unchanged.
-- Token rotation and revocation.
+Done later:
+- Reassignment, token rotation and revocation (`device-lifecycle.md`).
+- Grouped ingestion alerts (`ingest-alerts.md`).
+- Human `PUT /location` retired, and truck creation no longer writes a first point (`telemetry-only-devices.md`).
+
+Pending (postponed with the ESP32):
 - Device sends its GPS `recorded_at` from firmware; firmware offline buffer and discard policy (needs the expected outage duration).
-- Simulator `registrar_camion` still sends no `recorded_at` for the first point.
-- Restrict the existing human `PUT /location` once devices use their own endpoint, so human accounts cannot forge measurement times.
 
 ## Operational cases carried into slice 2
 - The endpoint must handle empty, one-point, exactly-100-point and over-limit batches clearly.
@@ -54,15 +57,15 @@ Pending:
 - [x] TRUCK-2 Reject human location writes for inactive trucks
 - [x] INGEST-1 Device batch ingest endpoint
 - [x] INGEST-2 Attribution by `recorded_at` and assignment-scoped idempotency (`batch_id` + `sequence`)
-- [ ] INGEST-3 Create grouped client-facing alerts from rejected ingestion evidence
-- [ ] REASSIGN-1 Manually close assignment and create a new truck/history assignment
-- [ ] REVOKE-1 Device deactivation and token rotation
+- [x] INGEST-3 Create grouped client-facing alerts from rejected ingestion evidence
+- [x] REASSIGN-1 Manually close assignment and create a new truck/history assignment
+- [x] REVOKE-1 Device deactivation and token rotation
 
-## Acceptance criteria (ingestion core complete; alert persistence pending)
+## Acceptance criteria
 - A device token is required; human JWT is not accepted on the device endpoint.
 - Points are attributed to the truck valid at their `recorded_at`; a point with no covering assignment is rejected and retained.
 - Replaying a batch creates no duplicates and reports each point's result.
-- A batch with invalid points stores all valid points and retains raw rejected evidence; grouped alert persistence is pending INGEST-3.
+- A batch with invalid points stores all valid points and retains raw rejected evidence, grouped into alerts (INGEST-3).
 - Inactive device or inactive truck is rejected.
 
 ## Checks
@@ -78,5 +81,4 @@ Pending:
 ## Route
 - Slice 1: delegated direct writer, verified by parent (tests, PostgreSQL migration check, diff review).
 - Time split and simulator: direct inline with TDD.
-- Slice 2 ingestion core: delegated direct writer; `tests/test_device_ingest.py` and the full suite pass. Alert persistence and grouping remain the next ingestion task because the repository had no alert schema.
-- Next session: design and implement INGEST-3, then reassignment.
+- Slice 2 ingestion core: delegated direct writer; `tests/test_device_ingest.py` and the full suite pass. Alert persistence and reassignment followed in later tasks.
