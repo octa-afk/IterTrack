@@ -319,7 +319,11 @@ def crear_servidor(
         desde: Desde = None, hasta: Hasta = None, patente: Patente = None, limite: Limite = 50
     ) -> dict[str, Any]:
         """Por camión en un período (máximo 31 días): km, tiempo en movimiento y detenido,
-        velocidad media y máxima, y si superó la velocidad máxima de la organización."""
+        velocidad media y máxima, y si superó la velocidad máxima de la organización.
+
+        `minutos_sin_datos` es el tiempo sin datos: no es detención, el equipo no reportó
+        y no se sabe qué hizo el camión.
+        """
         async with _consulta(abrir) as api:
             filas, consultado = await _reporte(api, "/reports/summary", desde, hasta, patente)
             maxima = (await _ajustes(api))["speed_limit_kmh"]
@@ -329,6 +333,7 @@ def crear_servidor(
                     "distancia_km": km(f["distance_m"]),
                     "minutos_en_movimiento": minutos(f["moving_s"]),
                     "minutos_detenido": minutos(f["stopped_s"]),
+                    "minutos_sin_datos": minutos(f["no_data_s"]),
                     "velocidad_media_kmh": f["avg_speed_kmh"],
                     "velocidad_maxima_kmh": f["max_speed_kmh"],
                     "supero_velocidad_maxima": f["max_speed_kmh"] > maxima,

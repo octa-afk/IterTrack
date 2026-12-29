@@ -60,6 +60,8 @@ class SummaryRow(BaseModel):
     max_speed_kmh: float
     moving_s: int
     stopped_s: int
+    # Sin reportes: no se sabe si el camión andaba o estaba detenido.
+    no_data_s: int
     drives: int
     stops: int
 

@@ -16,7 +16,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
-from itertools import pairwise
+from itertools import chain, pairwise
 from typing import Any, Literal, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -448,6 +448,22 @@ def _load_points(
     return [_Point(_utc(at), lat, long, speed) for at, lat, long, speed in rows]
 
 
+def _no_data(points: list[_Point], period: Period, now: datetime, th: Thresholds) -> timedelta:
+    """Tiempo sin reportes: los huecos mayores al umbral de «sin señal», enteros.
+
+    Cuentan también los bordes del período. Un equipo con el reloj adelantado
+    puede dejar puntos en el futuro: se llevan a `end`, porque el futuro no cuenta.
+    """
+    end = min(period.end, now)
+    if end <= period.start:
+        return timedelta()
+    if not points:
+        return end - period.start
+    moments = chain([period.start], (min(p.at, end) for p in points), [end])
+    gaps = (b - a for a, b in pairwise(moments))
+    return sum((gap for gap in gaps if gap > th.stale_after), timedelta())
+
+
 def _seconds(delta: timedelta) -> int:
     return int(delta.total_seconds())
 
@@ -583,7 +599,9 @@ def stops_report(
     return _respond("detenciones", STOP_COLUMNS, rows, format)
 
 
-def _summary_row(truck: models.Truck, pts: list[_Point], th: Thresholds) -> SummaryRow:
+def _summary_row(
+    truck: models.Truck, pts: list[_Point], th: Thresholds, period: Period, now: datetime
+) -> SummaryRow:
     drives, stops = _segments(pts, th)
     distance = sum(d.distance_m for d in drives)
     moving = sum((d.duration for d in drives), timedelta())
@@ -598,6 +616,7 @@ def _summary_row(truck: models.Truck, pts: list[_Point], th: Thresholds) -> Summ
         max_speed_kmh=max((p.speed for p in pts), default=0.0),
         moving_s=_seconds(moving),
         stopped_s=_seconds(sum((s.duration for s in stops), timedelta())),
+        no_data_s=_seconds(_no_data(pts, period, now, th)),
         drives=len(drives),
         stops=len(stops),
     )
@@ -614,8 +633,11 @@ def summary_report(
     trucks = _scoped_trucks(db, current_user, truck_id)
     _check_point_limits(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
+    now = datetime.now(UTC)
     rows = [
-        _summary_row(truck, _load_points(db, current_user, truck, period), limits[truck.id])
+        _summary_row(
+            truck, _load_points(db, current_user, truck, period), limits[truck.id], period, now
+        )
         for truck in trucks
     ]
     return _respond("resumen", SUMMARY_COLUMNS, rows, format)
