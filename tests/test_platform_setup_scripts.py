@@ -1,5 +1,6 @@
 """Bootstrap de plataforma y seed de demo: separación de tenants y reset seguro."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -14,6 +15,7 @@ from scripts.simulate_trucks import calcular_distancia_metros
 from source.models.alert import Alert, AlertOccurrence
 from source.models.destination import Trip, TripStop
 from source.models.device import Device, DeviceAssignment
+from source.models.geofence import Geofence, GeofenceEvent, GeofenceState, GeofenceTruck
 from source.models.ingestion import RejectedIngestPoint
 from source.models.organization import Organization
 from source.models.truck import Truck
@@ -437,3 +439,29 @@ def test_format_address_falls_back_to_the_place_without_a_street():
         "Country Campo de Vuelo, Jardines del Valle"
     )
     assert formatear({"city": "Córdoba"}) is None
+
+
+def test_reset_clears_the_geofences_of_the_demo(db_session):
+    """Zonas, estados y eventos referencian camiones y organización: van antes que ellos."""
+    first = seed_demo(db_session, demo_config())
+    truck = db_session.query(Truck).filter(Truck.organization_id == first.organization_id).first()
+    zone = Geofence(
+        organization_id=first.organization_id, name="Base", lat=-31.42, lng=-64.18, radius_m=200,
+        all_trucks=False, selected=[GeofenceTruck(truck_id=truck.id)],
+    )
+    db_session.add(zone)
+    db_session.flush()
+    db_session.add(GeofenceState(geofence_id=zone.id, truck_id=truck.id, inside=True))
+    db_session.add(
+        GeofenceEvent(
+            organization_id=first.organization_id, geofence_id=zone.id, truck_id=truck.id,
+            kind="exit", occurred_at=datetime.now(UTC), lat=-31.42, lng=-64.18, is_alert=True,
+            geofence_name="Base", geofence_lat=-31.42, geofence_lng=-64.18, geofence_radius_m=200,
+        )
+    )
+    db_session.commit()
+
+    seed_demo(db_session, demo_config(), reset=True)
+
+    assert db_session.query(Geofence).count() == 0
+    assert db_session.query(GeofenceEvent).count() == 0

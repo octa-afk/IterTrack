@@ -18,6 +18,7 @@ from source.services.auth import router as auth_router
 from source.services.destinations import depots_router, destinations_router, trips_router
 from source.services.destinations import router as chargers_router
 from source.services.devices import router as devices_router
+from source.services.geofences import router as geofences_router
 from source.services.google_login import router as google_router
 from source.services.oauth import resource_url
 from source.services.oauth import router as oauth_router
@@ -134,6 +135,7 @@ app.include_router(depots_router)
 app.include_router(trips_router)
 app.include_router(destinations_router)
 app.include_router(reports_router)
+app.include_router(geofences_router)
 app.include_router(oauth_router)
 for path in McpGate.PATHS:
     app.router.routes.append(Route(path, endpoint=mcp_gate, include_in_schema=False))

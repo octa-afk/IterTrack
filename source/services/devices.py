@@ -25,6 +25,7 @@ from source.schemas.device import (
 )
 from source.schemas.ingestion import MAX_SEQUENCE, DeviceIngestBatch, DeviceIngestPoint
 from source.services.auth import require_org_admin, require_org_admin_or_platform
+from source.services.geofence_detection import track_geofences
 from source.services.trip_progress import advance_trip_progress
 
 router = APIRouter(prefix="/devices", tags=["devices"])
@@ -359,6 +360,13 @@ def ingest_points(
                         lng=point.long,
                         measured_at=point.recorded_at,
                     )
+                track_geofences(
+                    db,
+                    truck=truck,
+                    lat=point.lat,
+                    lng=point.long,
+                    measured_at=point.recorded_at,
+                )
                 results.append({"sequence": point.sequence, "status": "accepted", "replayed": False})
                 continue
             except IntegrityError:

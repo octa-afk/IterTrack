@@ -205,6 +205,9 @@ def reassign_truck_organization(
         models.Trip.status.in_(OPEN_TRIP_STATUSES),
     ):
         trip.status = "cancelled"
+    # Las geocercas también son de la empresa anterior. Los eventos quedan con ella.
+    for table in (models.GeofenceState, models.GeofenceTruck):
+        db.query(table).filter(table.truck_id == truck.id).delete(synchronize_session=False)
     truck.organization_id = org.id
     truck.organization_since = now
     # Devices assigned to the truck move with it. Without this the previous

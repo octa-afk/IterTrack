@@ -168,6 +168,13 @@ El backend en `source/` sigue una separación estricta de responsabilidades:
    * Códigos y tokens son opacos y se guardan como hash SHA-256: un token MCP no sirve en la API ni el JWT de sesión en `/mcp`. Cada pedido verifica que el permiso no esté revocado, que el usuario siga habilitado, que no sea `platform_admin` y que su `token_version` sea la de cuando aceptó.
    * Uso en `docs/MCP.md`; decisiones y riesgos en `odd/tasks/mcp-oauth.md`.
 
+13. **Geocercas (`source/services/geofence_detection.py`, `source/services/geofences.py`, `source/models/geofence.py`):**
+   * Zonas circulares por organización (150 a 5000 m), para toda la flota o para los camiones elegidos. `ingest_points` llama a `track_geofences` con cada punto nuevo aceptado, en un savepoint propio: un error ahí se registra en el log y **nunca** pierde el punto GPS.
+   * El primer punto sólo fija el lado. Un cambio se confirma con dos puntos seguidos y para salir hay que superar el radio más `EXIT_MARGIN_M` (50 m). Un punto con `recorded_at` igual o anterior al último evaluado no mueve el estado.
+   * `geofence_states` se lee con `FOR UPDATE`: sin eso, dos lotes simultáneos duplican el evento. Al editar o borrar una zona, los estados se borran **antes** de tocar `geofences`, para no cruzarse con la ingesta.
+   * `geofence_events` guarda todas las entradas y salidas y copia la zona como era; `is_alert` marca las que caen en el horario (hora local, `REPORT_TIMEZONE`, puede cruzar la medianoche). No son las alertas de ingesta de `/alerts` ni usan `depots`.
+   * Todavía no hay pantalla ni notificación. Detalle en `odd/tasks/geocercas.md`.
+
 ---
 
 ## 5. Reglas Críticas de Seguridad y Secretos
