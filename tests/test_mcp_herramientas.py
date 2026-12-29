@@ -211,6 +211,40 @@ def test_reportes(mcp, datos):
     assert parado["duracion_min"] == 5.0
 
 
+def test_resumen_informa_los_minutos_sin_datos(mcp, datos, sesiones):
+    """Un período pasado y fijo; la organización usa el umbral por defecto, 10 minutos."""
+    inicio = datetime(2026, 3, 5, 12, 0, tzinfo=UTC)
+    with sesiones() as db:
+        # Un corte de 620 s y después reporta hasta el final.
+        for segundo in (0, 300, 920, 1200):
+            momento = inicio + timedelta(seconds=segundo)
+            db.add(
+                TrackingPoint(
+                    truck_id=datos["camion"], lat=-31.4, long=-64.18, speed=0, heading=90,
+                    recorded_at=momento,
+                )
+            )
+        db.commit()
+
+    periodo = {"desde": "2026-03-05T12:00:00Z", "hasta": "2026-03-05T12:20:00Z"}
+    items = {i["patente"]: i for i in salida(mcp, "resumen_flota", periodo)["items"]}
+    assert items["AB 123 CD"]["minutos_sin_datos"] == 10.3
+    assert items["AB 123 CD"]["minutos_detenido"] == 9.7  # 300 + 280 s: el corte no es detención
+    assert items["SIN000"]["minutos_sin_datos"] == 20.0  # nunca reportó
+
+
+def test_la_descripcion_del_resumen_aclara_que_es_sin_datos(mcp):
+    herramientas = rpc(mcp.http, mcp.token, "tools/list")["tools"]
+    descripcion = next(h["description"] for h in herramientas if h["name"] == "resumen_flota")
+    texto = " ".join(descripcion.lower().split())  # sin los saltos de línea del docstring
+
+    assert "sin datos" in texto
+    # Aclara que no es detención, sin atarse a una redacción exacta.
+    aclaracion = texto[texto.index("sin datos") :]
+    assert "no" in aclaracion.split() and "deten" in aclaracion
+    assert "report" in aclaracion and "sabe" in aclaracion
+
+
 def test_alertas(mcp, datos):
     alerta = salida(mcp, "alertas_equipos")["items"][0]
 

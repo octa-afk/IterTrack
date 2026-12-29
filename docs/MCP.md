@@ -38,7 +38,7 @@ Lo que la aplicación consulta **llega al proveedor de la IA que uses**, con las
 |---|---|
 | `flota_en_vivo` | Patente, estado, velocidad, posición y último reporte de cada camión |
 | `listar_viajes`, `detalle_viaje` | Dador de carga, patente, salida, estado y direcciones de las paradas |
-| `resumen_flota` | Km, tiempos y velocidades por camión en un período (hasta 31 días) |
+| `resumen_flota` | Km, tiempos (en movimiento, detenido y sin datos) y velocidades por camión en un período (hasta 31 días) |
 | `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas |
 | `alertas_equipos` | Equipos GPS cuyos datos fueron rechazados |
 
