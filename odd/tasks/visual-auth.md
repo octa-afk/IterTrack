@@ -3,6 +3,8 @@
 ## Objective
 Give IterTrack a visible, usable authentication flow in the browser: a login page backed by the existing OAuth2+JWT API, and a guard on the live map. Vanilla stack (no build tooling) by explicit decision; SPA migration is deferred with written criteria.
 
+> **Superseded:** `login.html` and `map.html` were replaced by the React app (`react-frontend-migration.md`). The branch is already in `main`; the open items and next steps below are historical.
+
 ## Problem / Why
 - The backend has full JWT auth (`/auth/register`, `/auth/login`, `/auth/me`) but nothing visual: `source/static/map.html` (515 lines vanilla JS) only calls public GET endpoints and ignores auth entirely.
 - The user (junior maintainer) wants to SEE and UNDERSTAND the auth flow. Vanilla keeps the JWT mechanics visible (login → token → header → 401 handling).
@@ -53,7 +55,7 @@ Give IterTrack a visible, usable authentication flow in the browser: a login pag
 - [ ] User browser click-through (login form → land on `/map`) — only unobserved acceptance item; server-side flow fully verified.
 - [x] Commit `01d1b16 feat(auth): add vanilla login page and client-side map guard` (user requested; 7 files, +303/−11).
 - [ ] Native review for the committed slice: `gentle-ai review assess --base-ref 39e6387 --committed-only` returned risk=high, review_due=true (reason high_risk). NOT retried: the lens transport is known-blocked on OpenCode free tier (issue gentle-ai#5413, see Engram topic `gentle-ai/review-transport-defect`). Reattempt only after #5413 ships a fix or the runtime leaves free tier.
-- [ ] Push pending for the branch (39e6387 + 01d1b16) — push only on explicit user request.
+- [x] Branch pushed and integrated into `main`.
 
 ## Next steps for the resuming session
 1. Ask whether the browser click-through worked; if yes, ask to commit (conventional commit, no AI attribution, e.g. `feat(auth): add vanilla login page and client-side map guard`).

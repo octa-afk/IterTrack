@@ -2,6 +2,8 @@
 
 Rama `develop`. Backend FastAPI + simulador + frontend. Verificación: `make check`, `make test`, `npm --prefix frontend run lint && npm --prefix frontend run build`.
 
+> **Ampliado después:** los equipos Teltonika entran por TCP (`source/gateway`), con IMEI en lugar de token y la misma lógica de ingesta. «Sólo la ESP32» (L1) ya no describe el hardware: por ahora es un FMC125 y la ESP32 quedó postergada. En el alta de camión, `id` pasó a ser opcional.
+
 ## Specs
 
 - **S1 — Sin escritura humana de ubicaciones.** `PUT /trucks/{id}/location` deja de existir. Ningún endpoint autenticado con JWT de usuario agrega puntos de tracking: el único camino de escritura de telemetría es `POST /devices/ingest`, con token de dispositivo, asignación abierta y camión activo.

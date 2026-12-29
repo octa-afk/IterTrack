@@ -37,6 +37,8 @@ The MVP scope explicitly requires location, speed, and direction so the tracking
 - Use `env/bin/...` for Python/Alembic commands.
 - Do not add dependencies.
 
+> **Superseded:** `PUT /trucks/{id}/location` was retired and `POST /trucks` no longer accepts telemetry; it now enters only through devices (`telemetry-only-devices.md`).
+
 ## Tasks
 
 - [x] T1: Add schema/model fields and Alembic migration.

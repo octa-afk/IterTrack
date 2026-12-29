@@ -7,7 +7,11 @@ hardware es evitar homologar un equipo propio ante ENACOM: el FMC125 llega
 certificado, y apuntarlo a nuestro servidor es configuración, no modificación.
 
 Estado: **implementado (T1 a T6); T7 parcial, falta la prueba con el equipo real.**
-Rama: `feat/teltonika-gateway`.
+Rama: `feat/teltonika-gateway`, ya integrada en `develop` y `main`.
+
+**Decisión del usuario (29/12/2026):** por ahora el equipo del camión es el FMC125; la placa propia ESP32 queda
+postergada para más adelante, no descartada. `POST /devices/ingest` sigue vigente y es el transporte por defecto
+del simulador.
 Test runner: `make test` (pytest, SQLite en memoria).
 
 ## Contexto

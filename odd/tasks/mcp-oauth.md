@@ -6,7 +6,7 @@ Que cualquier aplicación compatible con MCP (Claude, Codex, Antigravity…) con
 persona, con su permiso explícito y sin que nadie le entregue una contraseña. La persona agrega la
 dirección `https://<dominio>/mcp`, inicia sesión en IterTrack y acepta.
 
-Fuera de alcance: escritura desde el chat, «Continuar con Google» (viene después) y los
+Fuera de alcance: escritura desde el chat, «Continuar con Google» (hecho después, ver `google-login.md`) y los
 *Client ID Metadata Documents*: obligan al servidor a descargar una URL elegida por un tercero y
 requieren protección contra SSRF. Por ahora se usa el registro dinámico (RFC 7591).
 

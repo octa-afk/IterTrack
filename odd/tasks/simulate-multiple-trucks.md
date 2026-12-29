@@ -35,10 +35,10 @@ The map needs multiple simultaneous vehicles to exercise stable truck identity c
 - Existing checks and new tests pass.
 
 ## Progress
-- Implementation and verification complete; work-unit commit pending.
+- Complete and committed. The simulator now emits with device credentials, not with a shared user session (`telemetry-only-devices.md`).
 
 ## Next Steps
-- Create the authorized work-unit commit; later run the simulator against the API with a valid local account.
+- None.
 
 ## Relevant Files
 - scripts/simulate_trucks.py — simulator CLI and API worker logic.

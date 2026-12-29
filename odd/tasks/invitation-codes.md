@@ -3,6 +3,8 @@
 Objective: only internal administrators create organizations; client users join an existing organization with an invitation code that admins can issue, inspect, rotate and revoke.
 Branch: `develop` | Delivery: one work unit per task, commits only with explicit user authorization | Test runner: `env/bin/python -m pytest tests/ -v`
 
+> **Superseded:** the single `admin` role was split. Only `platform_admin` creates organizations and sees all of them; an `org_admin` reads, rotates and revokes only its own invitation (`404` for others). See `demo-deployment.md`, L4.
+
 ## Specs
 
 - **S1.** New organizations are created only by administrators through `POST /organizations`. Body: `{"name": string, "expires_in_days": integer|null}`. Response `201` with the new organization and its generated invitation code. Duplicate name → `400` `"Ya existe una organización con ese nombre"`. Non-admin → `403`.
@@ -40,4 +42,4 @@ Assumptions (recorded, not user-confirmed):
 - `npm --prefix frontend run lint` + `npm --prefix frontend run build` → OK.
 - End-to-end against the dev server: admin login 200; `POST /organizations` 201; list 200; rotate 200 with a new code; register with the rotated code 201; revoke 200 (`invitation_active: false`); register with the revoked code 400 `"Código de invitación inválido"`; non-admin `GET /organizations` 403. Test organization and its user deleted afterwards.
 - Migration applied to the dev database (`alembic upgrade head`).
-- No commits made: the user has not authorized them for this feature.
+- No commits made at that point; the work was committed later and is in `main`.
