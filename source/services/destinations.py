@@ -183,6 +183,32 @@ def _lock_open_trip(db: Session, trip: models.Trip) -> None:
     _ensure_open(trip)
 
 
+def _lock_truck(db: Session, truck_id: int) -> None:
+    """Bloquea el camión hasta el commit: de a una apertura de viaje por vez.
+
+    Sin esto, dos pedidos simultáneos ven el camión libre y le dejan dos viajes
+    abiertos. Es `FOR NO KEY UPDATE`: no frena la ingesta, que sólo referencia al
+    camión por clave foránea. Se toma siempre antes que la fila del viaje.
+    """
+    db.query(models.Truck.id).filter(models.Truck.id == truck_id).with_for_update(
+        key_share=True
+    ).first()
+
+
+def _open_trips_of_truck(
+    db: Session, organization_id: int, truck_id: int
+) -> list[models.Trip]:
+    return (
+        db.query(models.Trip)
+        .filter(
+            models.Trip.organization_id == organization_id,
+            models.Trip.truck_id == truck_id,
+            models.Trip.status.in_(OPEN_TRIP_STATUSES),
+        )
+        .all()
+    )
+
+
 def _current_stops(db: Session, trip_id: int) -> list[models.TripStop]:
     """Las paradas tal como están en la base, en orden de recorrido."""
     return (
@@ -473,15 +499,8 @@ def create_trip(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Camión no encontrado"
             )
-        abiertos = (
-            db.query(models.Trip)
-            .filter(
-                models.Trip.organization_id == organization_id,
-                models.Trip.truck_id == truck.id,
-                models.Trip.status.in_(OPEN_TRIP_STATUSES),
-            )
-            .all()
-        )
+        _lock_truck(db, truck.id)
+        abiertos = _open_trips_of_truck(db, organization_id, truck.id)
         if abiertos and not payload.replace_open_trip:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -576,10 +595,26 @@ def reset_trip(
     Lo usan la demo y la operación cuando el camión arranca un recorrido nuevo:
     las entregas de la corrida anterior no cuentan para la nueva. No borra el
     viaje ni sus destinos, sólo su progreso.
+
+    Un viaje cerrado se reabre sólo si el camión no tiene otro abierto; si lo
+    tiene responde 409 y no cambia nada.
     """
-    trip = _get_trip(db, current_user.organization_id, trip_id)
+    organization_id = current_user.organization_id
+    trip = _get_trip(db, organization_id, trip_id)
+    if trip.truck_id is not None:
+        _lock_truck(db, trip.truck_id)
+    _lock_trip(db, trip)
+    if (
+        trip.status not in OPEN_TRIP_STATUSES
+        and trip.truck_id is not None
+        and _open_trips_of_truck(db, organization_id, trip.truck_id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El camión ya tiene otro viaje abierto",
+        )
     trip.status = "planned"
-    for stop in trip.stops:
+    for stop in _current_stops(db, trip.id):
         stop.status = "pending"
         stop.arrived_at = None
         stop.departed_at = None

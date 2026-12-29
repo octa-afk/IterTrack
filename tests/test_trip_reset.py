@@ -2,13 +2,15 @@
 
 from datetime import UTC, datetime
 
+import pytest
+
 from source.main import app
 from source.models.destination import Charger, Trip, TripStop
 from source.services.auth import get_current_user
 
 
-def _trip(db_session, org, *, truck=None, status="in_progress"):
-    charger = Charger(organization_id=org.id, name="Colchones Sur")
+def _trip(db_session, org, *, truck=None, status="in_progress", dador="Colchones Sur"):
+    charger = Charger(organization_id=org.id, name=dador)
     db_session.add(charger)
     db_session.flush()
     ahora = datetime.now(UTC)
@@ -83,3 +85,46 @@ def test_reset_de_un_viaje_ajeno_responde_404(admin_client, db_session, test_org
     ajeno = _trip(db_session, test_org2)
 
     assert admin_client.post(f"/trips/{ajeno.id}/reset").status_code == 404
+
+
+def _estados(db_session, trip_id):
+    db_session.expire_all()
+    trip = db_session.get(Trip, trip_id)
+    return trip.status, [stop.status for stop in trip.stops]
+
+
+@pytest.mark.parametrize("cerrado", ["done", "cancelled"])
+@pytest.mark.parametrize("abierto", ["planned", "in_progress"])
+def test_reset_no_reabre_un_viaje_si_el_camion_tiene_otro_abierto(
+    admin_client, db_session, test_org, test_truck, cerrado, abierto
+):
+    viejo = _trip(db_session, test_org, truck=test_truck, status=cerrado)
+    actual = _trip(
+        db_session, test_org, truck=test_truck, status=abierto, dador="Muebles Norte"
+    )
+    antes = _estados(db_session, viejo.id), _estados(db_session, actual.id)
+
+    response = admin_client.post(f"/trips/{viejo.id}/reset")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "El camión ya tiene otro viaje abierto"
+    assert (_estados(db_session, viejo.id), _estados(db_session, actual.id)) == antes
+
+
+def test_reset_reabre_un_viaje_terminado_si_el_camion_esta_libre(
+    admin_client, db_session, test_org, test_truck
+):
+    """El simulador depende de esto para que la demo siga teniendo ruta."""
+    trip = _trip(db_session, test_org, truck=test_truck, status="done")
+
+    assert admin_client.post(f"/trips/{trip.id}/reset").status_code == 200
+    assert _estados(db_session, trip.id) == ("planned", ["pending", "pending"])
+
+
+def test_reset_de_un_viaje_sin_camion_no_mira_otros_viajes(
+    admin_client, db_session, test_org, test_truck
+):
+    _trip(db_session, test_org, truck=test_truck)
+    sin_camion = _trip(db_session, test_org, status="done", dador="Muebles Norte")
+
+    assert admin_client.post(f"/trips/{sin_camion.id}/reset").status_code == 200
