@@ -8,6 +8,8 @@ IterTrack es una plataforma de rastreo y telemetría satelital GPS para camiones
 
 - **Escala objetivo:** flotas de **menos de 10 camiones**.
 - **Equipo del camión:** por ahora un **Teltonika FMC125** (TCP, Codec 8/8E), para no tener que homologar un equipo propio. La placa propia con **ESP32** queda para más adelante.
+- **Comunicación:** HTTP(S), con el gateway TCP como única excepción para el FMC125. Por ahora no se usa MQTT.
+- **Panel web:** ya iniciado y en uso (React, `frontend/`); el detalle está en la Fase 3.
 - **Datos a registrar (por ahora):** únicamente **ubicación** (latitud/longitud), **velocidad** y **dirección** (rumbo).
 - **Qué queremos probar (QI):** poder **ubicar al camión en el mapa**, con un **sistema de autenticación simple**.
 - El dashboard avanzado, las estadísticas, las alertas y los permisos por rol quedaron **fuera del MVP** original. Desde entonces se implementaron las organizaciones, los permisos por rol, el panel web y los reportes básicos; las alertas de negocio siguen pendientes (Fase 5).

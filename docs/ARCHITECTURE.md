@@ -32,6 +32,8 @@ flowchart LR
 
 El equipo previsto para los camiones es, por ahora, un **Teltonika FMC125**; la placa propia con **ESP32** queda para más adelante y usaría el camino HTTP. El simulador también usa HTTP por defecto.
 
+**Sin MQTT, por ahora.** No hay broker ni colas: todo pasa por HTTP(S), salvo el FMC125, que habla TCP con el gateway porque su protocolo no es HTTP.
+
 ## 2. Componentes
 
 | Componente | Responsabilidad |

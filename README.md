@@ -47,6 +47,8 @@ flowchart LR
     UI["SPA React (frontend/)"] -->|"polling + Bearer JWT"| API
 ```
 
+**Protocolos:** por ahora no se usa MQTT ni hay un broker. La API, el panel web y el simulador trabajan por **HTTP(S)**; la única excepción es el FMC125, que no habla HTTP y entra por **TCP** al gateway.
+
 El flujo completo, las decisiones y el detalle de cada capa están en [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 
 ---
