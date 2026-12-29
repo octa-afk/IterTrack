@@ -14,7 +14,7 @@ Cinco rasgos, todos necesarios para que no parezca un simple fondo translúcido:
 
 ## Tokens
 
-Se definen en el contenedor que activa el material (en la prueba, `.m-screen--map[data-cristal]`). `--cg-bg-hoja` es el tinte de las piezas grandes: más cargado, porque bajo texto largo el tinte bajo deja pasar las etiquetas del mapa.
+Se definen en el contenedor que activa el material (en la prueba, `.m-screen--map[data-cristal]`). `--cg-bg-hoja` es el tinte de las piezas grandes: más cargado, porque bajo texto largo el tinte bajo deja pasar las etiquetas del mapa. En el mapa lo usa también el buscador, para que las dos piezas se vean iguales.
 
 ### Claro
 
