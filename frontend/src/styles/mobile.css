@@ -1863,7 +1863,7 @@ body:has(.m-app) {
 }
 
 .m-screen--map[data-cristal] :is(.m-searchbar, .m-sheet) {
-  background: var(--cg-bg);
+  background: var(--cg-bg-hoja);
   border: 1px solid transparent;
   -webkit-backdrop-filter: var(--cg-blur);
   backdrop-filter: var(--cg-blur);
@@ -1872,7 +1872,6 @@ body:has(.m-app) {
 
 .m-screen--map[data-cristal] .m-sheet {
   position: relative;
-  background: var(--cg-bg-hoja);
 }
 
 /* Canto especular: un degradé recortado a un anillo de 1,2 px con máscara. */
