@@ -630,3 +630,51 @@ def test_csv_de_registros_truncado(platform_client, db_session, test_truck, test
 
 def test_formato_desconocido_es_422(admin_client, test_truck):
     assert _get(admin_client, "positions", format="xml").status_code == 422
+
+
+# --- fechas extremas --------------------------------------------------------
+
+REPORTES = ["positions", "drives", "stops", "speeding", "summary", "logs"]
+
+
+@pytest.mark.parametrize("path", REPORTES)
+@pytest.mark.parametrize(
+    "params",
+    [
+        # No se pueden llevar a UTC.
+        {"from": "0001-01-01T00:00:00+14:00"},
+        {"to": "0001-01-01T00:00:00+14:00"},
+        {"from": "9999-12-31T23:59:59-14:00"},
+        {"to": "9999-12-31T23:59:59-14:00"},
+        {"from": "0001-01-01T00:00:00+14:00", "to": "9999-12-31T23:59:59-14:00"},
+        # Entran en UTC, pero 24 h antes ya no existe.
+        {"to": "0001-01-01T00:00:00"},
+        {"to": "0001-01-01T12:00:00Z"},
+    ],
+    ids=lambda p: "&".join(f"{k}={v}" for k, v in p.items()),
+)
+def test_una_fecha_fuera_de_rango_es_422(admin_client, test_truck, path, params):
+    respuesta = _get(admin_client, path, **params)
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["detail"] == "Fecha fuera de rango"
+
+
+@pytest.mark.parametrize("path", REPORTES)
+@pytest.mark.parametrize("zona", ["", "Z"])
+def test_los_demas_errores_de_rango_no_cambian(admin_client, test_truck, path, zona):
+    """Fechas extremas que sí entran en UTC: siguen los mensajes de siempre."""
+    largo = _get(admin_client, path, **{"from": f"0001-01-01T00:00:00{zona}"})
+    futuro = _get(admin_client, path, **{"from": f"9999-12-31T23:59:59{zona}"})
+
+    assert (largo.status_code, futuro.status_code) == (422, 422)
+    assert largo.json()["detail"] == "El rango no puede superar 31 días"
+    assert futuro.json()["detail"] == "`from` debe ser anterior a `to`"
+
+
+def test_el_csv_con_una_fecha_fuera_de_rango_tambien_es_422(admin_client, test_truck):
+    respuesta = _get(
+        admin_client, "positions", format="csv", to="9999-12-31T23:59:59-14:00"
+    )
+    assert respuesta.status_code == 422
+    assert respuesta.json()["detail"] == "Fecha fuera de rango"
