@@ -40,6 +40,7 @@ export default defineConfig({
       '/trips': 'http://localhost:8000',
       '/reports': 'http://localhost:8000',
       '/chargers': 'http://localhost:8000',
+      '/geofences': 'http://localhost:8000',
       '/depots': 'http://localhost:8000',
       '/organizations': 'http://localhost:8000',
       '/manifest.webmanifest': 'http://localhost:8000',

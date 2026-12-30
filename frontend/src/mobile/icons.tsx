@@ -36,6 +36,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M8 18h6a3 3 0 000-6h-4a3 3 0 010-6h6" />
     </>
   ),
+  geofence: (
+    <>
+      <circle cx="12" cy="12" r="9" strokeDasharray="3.5 3" />
+      <circle cx="12" cy="12" r="2.4" />
+    </>
+  ),
   report: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   // El mismo engranaje que el lateral de escritorio (Lucide `settings`).
   settings: (

@@ -34,7 +34,7 @@ def test_las_secciones_usan_el_comienzo_de_su_fondo():
         css = (FRONTEND / "src" / "styles" / hoja).read_text(encoding="utf-8")
         fondo = re.search(r"--m-wash: linear-gradient\(180deg, (#[0-9a-f]{6})", css)
         assert fondo is not None
-        for ruta in ("/fleet", "/viajes", "/reportes", "/ajustes"):
+        for ruta in ("/fleet", "/viajes", "/geocercas", "/reportes", "/ajustes"):
             assert _color(ruta, tema) == fondo.group(1)
 
 

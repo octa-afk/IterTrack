@@ -40,6 +40,16 @@ const NAV_ITEMS: {
       </>
     ),
   },
+  {
+    label: 'Geocercas',
+    to: '/geocercas',
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="9" strokeDasharray="3.5 3" />
+        <circle cx="12" cy="12" r="2.4" />
+      </>
+    ),
+  },
   { label: 'Reportes', to: '/reportes', icon: <path d="M3 12h4l3-8 4 16 3-8h4" /> },
   {
     label: 'Ajustes',

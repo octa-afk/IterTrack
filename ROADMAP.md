@@ -57,7 +57,7 @@ Implementado: estado activo/inactivo del vehículo, alta y cambio de estado rest
 
 ### Fase 3 — Dashboard web (SPA entregada) ✅
 - Frontend web para seguir la flota en tiempo real.
-- **SPA React entregada:** React 19 + TypeScript + Vite (`frontend/`), compilada a `frontend/dist` y servida por FastAPI. Rutas `/` (login), `/register` (registro), `/map` (panel con guard de token), `/fleet` (Camiones), `/viajes` (Rutas), `/reportes`, `/ajustes` y `/autorizar` (permiso para una aplicación de IA), más vistas propias para móvil. Es instalable como PWA y tiene tema claro y oscuro.
+- **SPA React entregada:** React 19 + TypeScript + Vite (`frontend/`), compilada a `frontend/dist` y servida por FastAPI. Rutas `/` (login), `/register` (registro), `/map` (panel con guard de token), `/fleet` (Camiones), `/viajes` (Rutas), `/geocercas`, `/reportes`, `/ajustes` y `/autorizar` (permiso para una aplicación de IA), más vistas propias para móvil. Es instalable como PWA y tiene tema claro y oscuro.
 - **Estrategia revisada:** el plan original era vanilla primero y SPA solo al cumplirse ciertos criterios. Se cumplieron (a) rutas propias con varias vistas y (b) estado compartido entre vistas, así que la migración se ejecutó completa y la UI vanilla se retiró. Detalle en `odd/tasks/react-frontend-migration.md`.
 - **Estado de los camiones:** el listado y el detalle muestran el estado activo/inactivo del camión (`Inactivo`, punto gris y marcador atenuado) y la información del camión seleccionado: el mapa dibuja sus paradas y la ruta hasta la próxima, y el panel de flota muestra velocidad, chofer, rumbo y gráfico. El campo de combustible existe pero queda vacío: la telemetría todavía no lo informa. La traza del recorrido sobre el mapa se reemplazó por esa ruta. Detalle en `odd/tasks/fase3-dashboard.md`.
 
@@ -77,7 +77,7 @@ Motor de alertas con reglas configurables por cliente. Ojo con el nombre: las
 operativas —ver `GET /alerts`—; lo que falta es este motor de reglas de negocio.
 - **Desvío de ruta**: vehículo fuera de corredor planificado (distancia > umbral).
 - **Caída de combustible**: descenso anómalo del nivel reportado por el hardware. Con el FMC125 hace falta un accesorio que lea el nivel, y guardar ese dato en la ingesta.
-- **Salida/entrada de geocerca**: backend hecho (zonas circulares, eventos y marca de alerta por horario, `/geofences`); faltan la pantalla y la notificación. Detalle en `odd/tasks/geocercas.md`.
+- **Salida/entrada de geocerca**: backend hecho (zonas circulares, eventos y marca de alerta por horario, `/geofences`) y pantalla en `/geocercas`; falta la notificación. Detalle en `odd/tasks/geocercas.md`.
 - **Parada prolongada** en zona no autorizada.
 - **Exceso de velocidad**: el umbral por organización existe (`speed_limit_kmh`) y el mapa marca en alerta al camión que lo supera; `GET /reports/speeding` los calcula al pedirlos; faltan el evento guardado y la notificación.
 - Notificaciones: email / webhook / push (a definir).
