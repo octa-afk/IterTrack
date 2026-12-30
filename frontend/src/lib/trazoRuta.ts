@@ -47,3 +47,34 @@ const TrazoRuta = L.SVG.extend({
 export function crearTrazoRuta(margen: number): L.SVG {
   return new TrazoRuta({ padding: margen });
 }
+
+/** Lo que se usa de `L.Polyline` y sus tipos no declaran (Leaflet 1.9). */
+interface Linea {
+  _map: L.Map;
+}
+
+/*
+ * Leaflet redondea cada punto al píxel entero. OSRM devuelve las curvas con puntos
+ * a menos de un píxel entre sí: redondeados avanzan en escalera y, con el grosor de
+ * la ruta, cada escalón se ve como un grumo. Esta línea conserva los decimales.
+ */
+const LineaRuta = L.Polyline.extend({
+  _projectLatlngs(this: Linea, puntos: L.LatLng[], partes: L.Point[][], limites: L.Bounds) {
+    const origen = this._map.getPixelOrigin();
+    partes.push(
+      puntos.map((latlng) => {
+        const punto = this._map.project(latlng).subtract(origen);
+        limites.extend(punto);
+        return punto;
+      }),
+    );
+  },
+}) as unknown as new (puntos: L.LatLngExpression[], opciones?: L.PolylineOptions) => L.Polyline;
+
+/** Una sola línea: no admite el arreglo de arreglos de `L.polyline`. */
+export function crearLineaRuta(
+  puntos: L.LatLngExpression[],
+  opciones?: L.PolylineOptions,
+): L.Polyline {
+  return new LineaRuta(puntos, opciones);
+}

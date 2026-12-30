@@ -10,7 +10,7 @@ import { createTruckPin, updateTruckPin, type TruckPin } from '../lib/truckIcon'
 import { createMovementController, type ActiveMove } from '../lib/movement';
 import { POLL_MS, haversineM, type TruckState } from '../lib/trucks';
 import { recortarRuta } from '../lib/route';
-import { crearTrazoRuta } from '../lib/trazoRuta';
+import { crearLineaRuta, crearTrazoRuta } from '../lib/trazoRuta';
 import { registrarBase, registrarMapa } from '../lib/mapHandle';
 import { estiloCargado, quitarParadasDeColectivo } from '../lib/capasMapa';
 import { aplicarPaletaOscura } from '../lib/paletaOscura';
@@ -474,12 +474,12 @@ export default function MapView({
         smoothFactor: 0,
       } as const;
       const oscuro = temaActual() === 'dark';
-      L.polyline(puntos, {
+      crearLineaRuta(puntos, {
         ...base,
         color: oscuro ? ROUTE_EDGE_COLOR_DARK : ROUTE_EDGE_COLOR,
         weight: ROUTE_EDGE_WEIGHT,
       }).addTo(capaRuta);
-      L.polyline(puntos, {
+      crearLineaRuta(puntos, {
         ...base,
         color: oscuro ? ROUTE_COLOR_DARK : ROUTE_COLOR,
         weight: ROUTE_WEIGHT,
