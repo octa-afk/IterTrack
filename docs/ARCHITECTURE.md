@@ -187,7 +187,7 @@ Cada vehículo, dispositivo, alerta, viaje y dador de carga pertenece a una orga
 - Las operaciones sobre un recurso existente verifican pertenencia **antes** de actuar; un ID válido de otra organización se responde `404`, no `403`, para no revelar que existe.
 - Un camión nuevo se asigna a la organización del usuario que lo crea. El alta en nombre de otra empresa es una ruta distinta (`POST /organizations/{id}/trucks`), exclusiva de `platform_admin`.
 - `Device.organization_id` se toma del camión al aprovisionar, para no recorrer asignaciones en cada lectura. Cuando un camión cambia de organización, sus dispositivos con asignación abierta se mueven con él: sin eso, el tenant anterior conservaba un equipo que ya no le pertenecía.
-- Las alertas copian la organización del dispositivo. Una alerta generada por un equipo sin asignación sigue acotada en vez de volverse global.
+- Las alertas copian la organización del dispositivo. Una alerta generada por un equipo sin asignación sigue acotada en vez de volverse global. La patente que muestran es la del camión donde el equipo está hoy, y sólo si es de esa misma organización.
 - El `platform_admin` es el único rol que puede leer datos de todas las organizaciones: organizaciones, dispositivos, alertas y reportes. `GET /trucks`, `/trucks/live` y los viajes le muestran sólo su propia organización.
 
 La regla es simple: *el cliente nunca elige qué organización consulta; el token ya lo determina, y el rol determina hasta dónde llega.*
@@ -298,7 +298,7 @@ La **elegibilidad** de un camión no usa el radio del depósito: está disponibl
 
 ### 7.4 Reportes
 
-`GET /reports/positions`, `/drives`, `/stops`, `/speeding`, `/summary` y `/logs` se calculan al pedirlos sobre lo que guardó la ingesta, sin tablas propias. Aceptan un período de hasta 31 días y `format=csv`, pensado para Excel en español. Los recorridos y detenciones salen de la velocidad informada y de los umbrales de la organización; un corte de señal parte el tramo. Un exceso de velocidad son al menos 3 puntos y 20 segundos seguidos sobre el límite actual de la organización, para no contar un salto aislado del GPS. Si hay demasiados puntos responden `422` en lugar de truncar, porque un cálculo parcial deformaría los totales. El mensaje crudo de `/logs` sólo lo recibe `platform_admin`.
+`GET /reports/positions`, `/drives`, `/stops`, `/speeding`, `/summary` y `/logs` se calculan al pedirlos sobre lo que guardó la ingesta, sin tablas propias. Aceptan un período de hasta 31 días y `format=csv`, pensado para Excel en español. Los recorridos y detenciones salen de la velocidad informada y de los umbrales de la organización; un corte de señal parte el tramo. Un exceso de velocidad son al menos 3 puntos y 20 segundos seguidos sobre el límite actual de la organización, para no contar un salto aislado del GPS. Una detención o un exceso que llega hasta un último reporte reciente, en un período que llega hasta ahora, se marca como en curso (`ongoing`, sólo en el JSON). Si hay demasiados puntos responden `422` en lugar de truncar, porque un cálculo parcial deformaría los totales. El mensaje crudo de `/logs` sólo lo recibe `platform_admin`.
 
 ## 8. Decisiones y tradeoffs
 

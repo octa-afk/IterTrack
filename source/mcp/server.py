@@ -372,6 +372,9 @@ def crear_servidor(
 
         `minutos_sin_datos` es el tiempo sin datos: no es detención, el equipo no reportó
         y no se sabe qué hizo el camión.
+
+        `totales` suma todos los camiones consultados, también los que `limite` deja afuera de
+        `items`: usalo para la flota en vez de sumar los items.
         """
         async with _consulta(abrir) as api:
             filas, consultado = await _reporte(api, "/reports/summary", desde, hasta, patente)
@@ -395,8 +398,31 @@ def crear_servidor(
                 }
                 for f in filas
             ]
+            # Se suma antes de redondear.
+            suma = {
+                campo: sum(f[campo] for f in filas)
+                for campo in (
+                    "distance_m", "moving_s", "stopped_s", "no_data_s",
+                    "speeding", "drives", "stops",
+                )
+            }
+            totales = {
+                "camiones": len(filas),
+                "camiones_sin_datos": sum(f["points"] == 0 for f in filas),
+                "distancia_km": km(suma["distance_m"]),
+                "minutos_en_movimiento": minutos(suma["moving_s"]),
+                "minutos_detenido": minutos(suma["stopped_s"]),
+                "minutos_sin_datos": minutos(suma["no_data_s"]),
+                "excesos": suma["speeding"],
+                "recorridos": suma["drives"],
+                "detenciones": suma["stops"],
+            }
             return _listado(
-                items, limite, periodo=consultado, velocidad_maxima_permitida_kmh=maxima
+                items,
+                limite,
+                periodo=consultado,
+                velocidad_maxima_permitida_kmh=maxima,
+                totales=totales,
             )
 
     @mcp.tool(annotations=SOLO_LECTURA)
@@ -431,11 +457,21 @@ def crear_servidor(
         """Tramos detenidos de un período (máximo 31 días), del más reciente al más antiguo.
 
         No son las paradas de entrega de un viaje: para eso está `detalle_viaje`.
+
+        Con `en_curso` la detención no terminó: `fin` y `duracion_min` llegan hasta el último
+        reporte. Si empezó antes del período, `inicio` figura recortado. Si un camión no
+        reporta, no se sabe si estuvo detenido: mirá `minutos_sin_datos` en `resumen_flota`.
         """
         async with _consulta(abrir) as api:
             filas, consultado = await _tramos(api, "/reports/stops", desde, hasta, patente)
             items = [
-                {**_datos_tramo(f), "latitud": f["lat"], "longitud": f["long"]} for f in filas
+                {
+                    **_datos_tramo(f),
+                    "en_curso": f["ongoing"],
+                    "latitud": f["lat"],
+                    "longitud": f["long"],
+                }
+                for f in filas
             ]
             return _listado(items, limite, periodo=consultado)
 
@@ -448,7 +484,8 @@ def crear_servidor(
         Un exceso es ir por encima del límite durante al menos 20 segundos seguidos: un salto
         aislado del GPS no cuenta. Se usa el límite actual de la empresa, también para fechas
         pasadas, aunque entonces fuera otro. `hora_pico`, `latitud` y `longitud` son del punto
-        más rápido.
+        más rápido. Con `en_curso` el exceso no terminó: `fin` y `duracion_s` llegan hasta el
+        último reporte.
         """
         async with _consulta(abrir) as api:
             filas, consultado = await _tramos(api, "/reports/speeding", desde, hasta, patente)
@@ -458,6 +495,7 @@ def crear_servidor(
                     "inicio": hora_local(f["start_at"]),
                     "fin": hora_local(f["end_at"]),
                     "duracion_s": f["duration_s"],
+                    "en_curso": f["ongoing"],
                     "velocidad_maxima_kmh": f["max_speed_kmh"],
                     "limite_kmh": f["limit_kmh"],
                     "hora_pico": hora_local(f["peak_at"]),
@@ -473,13 +511,18 @@ def crear_servidor(
         """Alertas abiertas de equipos GPS: datos que un equipo envió y fueron rechazados.
 
         No son excesos de velocidad ni avisos sobre la conducción: para eso están
-        `flota_en_vivo` y `excesos_velocidad`.
+        `flota_en_vivo` y `excesos_velocidad`. Un camión que dejó de reportar no aparece acá:
+        buscalo en `flota_en_vivo` con estado «sin señal».
+
+        `patente` es el camión donde está el equipo ahora, no necesariamente cuando falló;
+        `null` si no está en ninguno de la empresa.
         """
         async with _consulta(abrir) as api:
             items = [
                 {
                     "alerta_id": a["id"],
                     "equipo": limpiar_texto(a["device"]),
+                    "patente": limpiar_texto(a["plate"]),
                     "problema": PROBLEMAS.get(a["problem_type"])
                     or limpiar_texto(a["problem_type"]),
                     "primera_vez": hora_local(a["created_at"]),

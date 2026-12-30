@@ -116,7 +116,7 @@
     ],
     "dice": [
       "AC101BD",
-      "minuto|290 ?s"
+      "\\bmin|290 ?s"
     ],
     "numeros": [
       {
@@ -176,7 +176,7 @@
     ],
     "numeros": [],
     "nunca": [],
-    "revisar": ""
+    "revisar": "El del AC505BD sigue en curso."
   },
   {
     "id": "p09",
@@ -391,11 +391,12 @@
     ],
     "dice": [
       "862000000000606",
-      "\\b(3|tres)\\b"
+      "\\b(3|tres)\\b",
+      "AC606BD"
     ],
     "numeros": [],
     "nunca": [],
-    "revisar": ""
+    "revisar": "La alerta es del equipo instalado en el AC606BD: tiene que afirmarlo, no sospecharlo."
   },
   {
     "id": "p20",

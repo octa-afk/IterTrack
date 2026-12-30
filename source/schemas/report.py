@@ -47,6 +47,8 @@ class StopRow(BaseModel):
     duration_s: int
     lat: float
     long: float
+    # No terminó: `end_at` y `duration_s` llegan hasta el último reporte.
+    ongoing: bool
 
 
 class SpeedingRow(BaseModel):
@@ -63,6 +65,8 @@ class SpeedingRow(BaseModel):
     lat: float
     long: float
     peak_at: datetime
+    # Igual que en `StopRow`.
+    ongoing: bool
 
 
 class SummaryRow(BaseModel):

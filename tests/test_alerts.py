@@ -1,17 +1,21 @@
 """Alertas de ingesta: agrupación por equipo y problema, y sus endpoints."""
 
+import re
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from source.database.database import get_db
 from source.main import app
 from source.models.alert import Alert, AlertOccurrence
 from source.models.device import Device, DeviceAssignment
+from source.models.truck import Truck
 from source.services.auth import get_current_user
-from source.services.devices import provision_device
+from source.services.devices import provision_device, reassign_device, revoke_device
 
 
 def _ingest(client, token, points):
@@ -191,3 +195,216 @@ def test_a_member_can_read_but_not_close(member_client, db_session, test_org):
 
     assert member_client.get("/alerts").status_code == 200
     assert member_client.post(f"/alerts/{alert.id}/close").status_code == 403
+
+
+# --- patente del camión donde está el equipo --------------------------------
+
+
+def _camion(db, organizacion, camion_id, patente, **datos):
+    db.add(Truck(id=camion_id, plate=patente, organization_id=organizacion.id, **datos))
+    db.commit()
+
+
+def _instalar(db, alerta, camion_id, *, hasta=None):
+    """Asigna el equipo de la alerta a un camión; con `hasta`, la asignación ya se cerró."""
+    db.add(
+        DeviceAssignment(
+            device_id=alerta.device_id,
+            truck_id=camion_id,
+            valid_from=datetime.now(UTC) - timedelta(days=2),
+            valid_to=hasta,
+        )
+    )
+    db.commit()
+
+
+def _patentes(client):
+    """`plate` de cada alerta, por equipo."""
+    respuesta = client.get("/alerts")
+    assert respuesta.status_code == 200, respuesta.text
+    return {a["device"]: a["plate"] for a in respuesta.json()}
+
+
+def _equipo_con_alerta(db, identificador, camion_id):
+    """Un equipo dado de alta como en la app, con una alerta de su organización."""
+    provision_device(db, identificador, camion_id)
+    equipo = db.query(Device).filter_by(identifier=identificador).one()
+    db.add(
+        Alert(
+            organization_id=equipo.organization_id,
+            device_id=equipo.id,
+            problem_type="invalid_point",
+        )
+    )
+    db.commit()
+    return equipo
+
+
+def test_la_alerta_trae_la_patente_y_conserva_lo_demas(
+    admin_client, db_session, test_org, test_truck
+):
+    alerta = _add_open_alert(db_session, test_org.id, "EQ-1", "invalid_point")
+    _instalar(db_session, alerta, test_truck.id)
+
+    (fila,) = admin_client.get("/alerts").json()
+    assert fila["plate"] == "TEST123"
+    assert set(fila) == {
+        "id",
+        "device",
+        "problem_type",
+        "organization_id",
+        "created_at",
+        "latest_occurrence_at",
+        "occurrences",
+        "plate",
+    }
+    assert (fila["id"], fila["device"], fila["occurrences"]) == (alerta.id, "EQ-1", 0)
+
+
+def test_un_integrante_tambien_ve_la_patente(member_client, db_session, test_org, test_truck):
+    alerta = _add_open_alert(db_session, test_org.id, "EQ-1", "invalid_point")
+    _instalar(db_session, alerta, test_truck.id)
+    assert _patentes(member_client) == {"EQ-1": "TEST123"}
+
+
+def test_sin_asignacion_abierta_no_hay_patente(admin_client, db_session, test_org, test_truck):
+    _add_open_alert(db_session, test_org.id, "EQ-NUNCA", "invalid_point")
+    cerrada = _add_open_alert(db_session, test_org.id, "EQ-CERRADA", "invalid_point")
+    _instalar(db_session, cerrada, test_truck.id, hasta=datetime.now(UTC) - timedelta(days=1))
+
+    assert _patentes(admin_client) == {"EQ-NUNCA": None, "EQ-CERRADA": None}
+
+
+def test_un_equipo_revocado_no_tiene_patente(admin_client, db_session, test_truck):
+    equipo = _equipo_con_alerta(db_session, "EQ-1", test_truck.id)
+    assert _patentes(admin_client) == {"EQ-1": "TEST123"}
+    revoke_device(db_session, equipo.id)
+    assert _patentes(admin_client) == {"EQ-1": None}
+
+
+def test_un_camion_inactivo_conserva_la_patente(admin_client, db_session, test_org):
+    """Es justo el caso de las alertas por camión inactivo: el equipo sigue instalado."""
+    _camion(db_session, test_org, 2, "INACT1", active=False)
+    alerta = _add_open_alert(db_session, test_org.id, "EQ-1", "inactive_truck")
+    _instalar(db_session, alerta, 2)
+    assert _patentes(admin_client) == {"EQ-1": "INACT1"}
+
+
+def test_equipo_reasignado_dentro_de_la_empresa(admin_client, db_session, test_org, test_truck):
+    """Vale el camión de hoy, también para una alerta anterior al cambio."""
+    _camion(db_session, test_org, 2, "NUEVO22")
+    equipo = _equipo_con_alerta(db_session, "EQ-1", test_truck.id)
+    assert _patentes(admin_client) == {"EQ-1": "TEST123"}
+
+    reassign_device(db_session, equipo.id, 2)
+    assert _patentes(admin_client) == {"EQ-1": "NUEVO22"}
+
+
+def test_cada_alerta_con_la_patente_de_su_equipo(admin_client, db_session, test_org, test_truck):
+    """Dos alertas del mismo equipo, otra de otro y una sin camión, sin cruzarse."""
+    _camion(db_session, test_org, 2, "BBB222")
+    uno = _equipo_con_alerta(db_session, "EQ-1", test_truck.id)
+    _equipo_con_alerta(db_session, "EQ-2", 2)
+    db_session.add(
+        Alert(organization_id=test_org.id, device_id=uno.id, problem_type="no_gps_fix")
+    )
+    db_session.commit()
+    _add_open_alert(db_session, test_org.id, "EQ-3", "invalid_point")
+
+    filas = admin_client.get("/alerts").json()
+    assert sorted((f["device"], f["problem_type"], f["plate"] or "-") for f in filas) == [
+        ("EQ-1", "invalid_point", "TEST123"),
+        ("EQ-1", "no_gps_fix", "TEST123"),
+        ("EQ-2", "invalid_point", "BBB222"),
+        ("EQ-3", "invalid_point", "-"),
+    ]
+
+
+@pytest.fixture()
+def transferida(admin_client, db_session, admin_user, platform_user, test_org, test_org2):
+    """Una alerta de la empresa A y otra de la B, del mismo equipo: su camión pasó de A a B."""
+    _camion(db_session, test_org, 7, "AJENA77")
+    equipo = _equipo_con_alerta(db_session, "EQ-1", 7)
+    app.dependency_overrides[get_current_user] = lambda: platform_user
+    respuesta = admin_client.patch(
+        "/trucks/7/organization", json={"organization_id": test_org2.id}
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    db_session.add(
+        Alert(organization_id=test_org2.id, device_id=equipo.id, problem_type="no_gps_fix")
+    )
+    db_session.commit()
+    app.dependency_overrides[get_current_user] = lambda: admin_user
+
+
+def test_la_empresa_anterior_no_ve_la_patente_del_camion_transferido(admin_client, transferida):
+    respuesta = admin_client.get("/alerts")
+    (fila,) = respuesta.json()
+    assert (fila["device"], fila["plate"]) == ("EQ-1", None)
+    assert "AJENA77" not in respuesta.text
+
+
+def test_la_empresa_nueva_ve_la_patente(
+    admin_client, db_session, test_user, test_org2, transferida
+):
+    test_user.organization_id = test_org2.id
+    db_session.commit()
+    app.dependency_overrides[get_current_user] = lambda: test_user
+    (fila,) = admin_client.get("/alerts").json()
+    assert (fila["problem_type"], fila["plate"]) == ("no_gps_fix", "AJENA77")
+
+
+def test_plataforma_tiene_la_misma_regla(
+    admin_client, platform_user, transferida, test_org, test_org2
+):
+    app.dependency_overrides[get_current_user] = lambda: platform_user
+    filas = admin_client.get("/alerts").json()
+    assert {f["organization_id"]: f["plate"] for f in filas} == {
+        test_org.id: None,
+        test_org2.id: "AJENA77",
+    }
+
+
+def test_un_equipo_propio_en_un_camion_ajeno_no_da_la_patente(
+    admin_client, db_session, test_org, test_org2
+):
+    """El equipo sigue figurando como propio: igual manda de quién es el camión."""
+    _camion(db_session, test_org2, 7, "AJENA77")
+    alerta = _add_open_alert(db_session, test_org.id, "EQ-1", "invalid_point")
+    _instalar(db_session, alerta, 7)
+
+    respuesta = admin_client.get("/alerts")
+    assert [f["plate"] for f in respuesta.json()] == [None]
+    assert "AJENA77" not in respuesta.text
+
+
+@contextmanager
+def _consultas_de_patentes(db):
+    """Las consultas que leen camiones o asignaciones."""
+    halladas = []
+
+    def consulta(_conn, _cursor, sentencia, *_resto):
+        if re.search(r"\b(trucks|device_assignments)\b", sentencia.lower()):
+            halladas.append(sentencia)
+
+    motor = db.get_bind()
+    event.listen(motor, "before_cursor_execute", consulta)
+    try:
+        yield halladas
+    finally:
+        event.remove(motor, "before_cursor_execute", consulta)
+
+
+def test_las_patentes_no_se_consultan_por_alerta(admin_client, db_session, test_org):
+    cuentas = []
+    for total in (1, 12):
+        for i in range(db_session.query(Truck).count() + 1, total + 1):
+            _camion(db_session, test_org, i, f"TR{i}")
+            _equipo_con_alerta(db_session, f"EQ-{i}", i)
+        db_session.expire_all()  # que nada salga de lo ya leído por la sesión
+        with _consultas_de_patentes(db_session) as halladas:
+            patentes = _patentes(admin_client)
+        assert patentes == {f"EQ-{i}": f"TR{i}" for i in range(1, total + 1)}
+        cuentas.append(len(halladas))
+    assert cuentas[0] >= 1  # el espía ve la consulta: el test no pasa en falso
+    assert cuentas[0] == cuentas[1]

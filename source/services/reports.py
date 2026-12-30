@@ -64,6 +64,8 @@ MIN_DRIVE_M = 100.0
 MIN_SPEEDING = timedelta(seconds=20)
 MIN_SPEEDING_POINTS = 3
 MAX_SPEEDING_GAP = timedelta(seconds=60)
+# Un período que terminó hace más que esto no dice nada de lo que pasa ahora.
+ONGOING_MARGIN = timedelta(seconds=60)
 MAX_DATA_CHARS = 2000
 
 Format = Literal["json", "csv"]
@@ -497,6 +499,17 @@ def _no_data(points: list[_Point], period: Period, now: datetime, th: Thresholds
     return sum((gap for gap in gaps if gap > th.stale_after), timedelta())
 
 
+def _ongoing(
+    run: list[_Point], points: list[_Point], period: Period, now: datetime, max_age: timedelta
+) -> bool:
+    """El tramo llega al último punto del camión, que es reciente, y el período, hasta ahora."""
+    return (
+        run[-1] is points[-1]
+        and now - run[-1].at <= max_age
+        and period.end >= now - ONGOING_MARGIN
+    )
+
+
 def _seconds(delta: timedelta) -> int:
     return int(delta.total_seconds())
 
@@ -524,20 +537,46 @@ def _drive_row(truck: models.Truck, run: _Run) -> DriveRow:
     )
 
 
-def _speeding_row(truck: models.Truck, run: list[_Point], limit_kmh: int) -> SpeedingRow:
-    peak = max(run, key=lambda p: p.speed)  # si empatan, el primero
-    return SpeedingRow(
-        truck_id=truck.id,
-        plate=truck.plate,
-        start_at=run[0].at,
-        end_at=run[-1].at,
-        duration_s=_seconds(run[-1].at - run[0].at),
-        max_speed_kmh=peak.speed,
-        limit_kmh=limit_kmh,
-        lat=peak.lat,
-        long=peak.long,
-        peak_at=peak.at,
-    )
+def _stop_rows(
+    truck: models.Truck, points: list[_Point], th: Thresholds, period: Period, now: datetime
+) -> list[StopRow]:
+    return [
+        StopRow(
+            truck_id=truck.id,
+            plate=truck.plate,
+            start_at=run.points[0].at,
+            end_at=run.points[-1].at,
+            duration_s=_seconds(run.duration),
+            lat=run.points[0].lat,
+            long=run.points[0].long,
+            ongoing=_ongoing(run.points, points, period, now, th.stale_after),
+        )
+        for run in _segments(points, th)[1]
+    ]
+
+
+def _speeding_rows(
+    truck: models.Truck, points: list[_Point], limit_kmh: int, period: Period, now: datetime
+) -> list[SpeedingRow]:
+    rows: list[SpeedingRow] = []
+    for run in _speeding(points, limit_kmh):
+        peak = max(run, key=lambda p: p.speed)  # si empatan, el primero
+        rows.append(
+            SpeedingRow(
+                truck_id=truck.id,
+                plate=truck.plate,
+                start_at=run[0].at,
+                end_at=run[-1].at,
+                duration_s=_seconds(run[-1].at - run[0].at),
+                max_speed_kmh=peak.speed,
+                limit_kmh=limit_kmh,
+                lat=peak.lat,
+                long=peak.long,
+                peak_at=peak.at,
+                ongoing=_ongoing(run, points, period, now, MAX_SPEEDING_GAP),
+            )
+        )
+    return rows
 
 
 DRIVE_COLUMNS: list[Column] = [
@@ -637,25 +676,15 @@ def stops_report(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
+    now = datetime.now(UTC)
     trucks = _scoped_trucks(db, current_user, truck_id)
     _check_point_limits(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
     rows: list[StopRow] = []
     for truck in trucks:
-        rows += [
-            StopRow(
-                truck_id=truck.id,
-                plate=truck.plate,
-                start_at=run.points[0].at,
-                end_at=run.points[-1].at,
-                duration_s=_seconds(run.duration),
-                lat=run.points[0].lat,
-                long=run.points[0].long,
-            )
-            for run in _segments(
-                _load_points(db, current_user, truck, period), limits[truck.id]
-            )[1]
-        ]
+        rows += _stop_rows(
+            truck, _load_points(db, current_user, truck, period), limits[truck.id], period, now
+        )
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("detenciones", STOP_COLUMNS, rows, format)
 
@@ -668,16 +697,19 @@ def speeding_report(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
+    now = datetime.now(UTC)
     trucks = _scoped_trucks(db, current_user, truck_id)
     _check_point_limits(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
     rows: list[SpeedingRow] = []
     for truck in trucks:
-        limit_kmh = limits[truck.id].speed_limit_kmh
-        rows += [
-            _speeding_row(truck, run, limit_kmh)
-            for run in _speeding(_load_points(db, current_user, truck, period), limit_kmh)
-        ]
+        rows += _speeding_rows(
+            truck,
+            _load_points(db, current_user, truck, period),
+            limits[truck.id].speed_limit_kmh,
+            period,
+            now,
+        )
     rows.sort(key=lambda r: r.start_at, reverse=True)
     return _respond("excesos", SPEEDING_COLUMNS, rows, format)
 
