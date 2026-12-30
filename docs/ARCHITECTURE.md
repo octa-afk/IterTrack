@@ -254,6 +254,8 @@ erDiagram
         string status
         string geo_source
         bool needs_review
+        datetime arrived_at
+        datetime departed_at
     }
 ```
 
@@ -263,7 +265,7 @@ Cada punto guarda dos marcas de tiempo: cuándo se midió y cuándo se recibió.
 
 Un **dador de carga** (`charger`) es la empresa que terceriza el envío. Es una dimensión de la organización, no un inquilino: no tiene login ni invitaciones.
 
-Un **viaje** (`trip`) une dador, fecha de salida, camión y chofer. El chofer va en el viaje y no en el camión porque en tercerización el mismo vehículo rota de conductor según el envío. `departure_at` es una fecha con hora y zona: "salir a las 07:30" no entra en un `date`, y sin zona la salida se corre tres horas. `external_ref` es idempotente por organización: un envío reenviado responde `409` en lugar de duplicarse.
+Un **viaje** (`trip`) une dador, fecha de salida, camión y chofer. El chofer va en el viaje y no en el camión porque en tercerización el mismo vehículo rota de conductor según el envío. `departure_at` es una fecha con hora y zona: "salir a las 07:30" no entra en un `date`, y sin zona la salida se corre tres horas. Se guarda en UTC, y `GET /trips` puede filtrar por ella con `from` y `to`. `external_ref` es idempotente por organización: un envío reenviado responde `409` en lugar de duplicarse.
 
 ### 7.1 Direcciones y coordenadas
 
@@ -286,8 +288,8 @@ Cada punto aceptado por la ingesta mueve el viaje abierto del camión, **siempre
 | Evento | Efecto |
 |---|---|
 | Entra al radio del depósito (`depots.radius_m`) | Viaje `planned` → `in_progress` |
-| Entra a 120 m de la parada | Parada `pending` → `arrived`; si el viaje seguía `planned`, pasa a `in_progress` |
-| Sale de esos 120 m | Parada `arrived` → `delivered` |
+| Entra a 120 m de la parada | Parada `pending` → `arrived`, con la hora en `arrived_at`; si el viaje seguía `planned`, pasa a `in_progress` |
+| Sale de esos 120 m | Parada `arrived` → `delivered`, con la hora en `departed_at` |
 | Todas las paradas `delivered` | Viaje `in_progress` → `done` |
 
 Los 120 m no son arbitrarios: un destino es una dirección, no un punto, y ese radio cubre la vereda de enfrente, el error del GPS y que el camión estacione en la esquina. Una parada sin coordenada se saltea y mantiene el viaje abierto: darla por entregada sería inventar la entrega. La transacción es del llamador; el módulo de progreso no hace `commit`.

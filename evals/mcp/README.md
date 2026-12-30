@@ -22,5 +22,8 @@ Quien contesta sólo tiene que ver las preguntas, la fecha y lo que devuelve `co
 | Fecha | Versión | Bien | Qué se encontró |
 |---|---|---|---|
 | 29/12/2026 | `11a16ec` | 20 de 20 | Faltan las horas de llegada (p16) y filtrar viajes por fecha (p15); las alertas no dicen la patente y no hay total de la flota |
+| 29/12/2026 | viajes por fecha y horarios | 20 de 20 | p15 filtra por fecha y p16 contesta la hora (antes, que no había dato). Falta la patente en las alertas, el total de la flota y saber si una detención o un exceso siguen en curso |
+
+Entre las dos corridas cambió lo que se espera de p15 y p16.
 
 Es una sola corrida, con diez preguntas por sesión: sirve para encontrar problemas, no como medida estadística.

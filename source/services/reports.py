@@ -83,8 +83,12 @@ def get_period(
     from_: datetime | None = Query(None, alias="from", description="Inicio (ISO 8601)"),
     to: datetime | None = Query(None, description="Fin (ISO 8601)"),
 ) -> Period:
-    end = _utc(to) if to else datetime.now(UTC)
-    start = _utc(from_) if from_ else end - DEFAULT_RANGE
+    try:
+        end = _utc(to) if to else datetime.now(UTC)
+        start = _utc(from_) if from_ else end - DEFAULT_RANGE
+    except OverflowError:
+        # Cerca del año 1 o del 9999, pasar a UTC o restar 24 h se sale del calendario.
+        raise HTTPException(status_code=422, detail="Fecha fuera de rango") from None
     if start >= end:
         raise HTTPException(
             status_code=422,

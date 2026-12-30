@@ -1,9 +1,13 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # Tope de paradas por viaje: vale para el alta y para las que se suman después.
 MAX_TRIP_STOPS = 200
+# Fuera de estos años es un error de carga, y cerca del año 1 o del 9999 la salida ni
+# siquiera se puede mostrar en hora local.
+MIN_DEPARTURE_YEAR = 2000
+MAX_DEPARTURE_YEAR = 2100
 
 
 class DepotCreate(BaseModel):
@@ -102,10 +106,15 @@ class TripCreate(BaseModel):
     @field_validator("departure_at")
     @classmethod
     def require_timezone(cls, value: datetime) -> datetime:
-        """Sin zona, "07:30" puede ser Córdoba o UTC y la salida se corre 3 h."""
+        """Sin zona, "07:30" puede ser Córdoba o UTC y la salida se corre 3 h.
+
+        Se guarda en UTC: SQLite descarta la zona y, sin convertir, cambiaría el instante.
+        """
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("departure_at must include timezone")
-        return value
+        if not MIN_DEPARTURE_YEAR <= value.year <= MAX_DEPARTURE_YEAR:
+            raise ValueError("Fecha fuera de rango")
+        return value.astimezone(UTC)
 
 
 class StopOrder(BaseModel):
@@ -147,6 +156,8 @@ class StopResponse(BaseModel):
     needs_review: bool
     receiver: str | None
     status: str
+    arrived_at: datetime | None
+    departed_at: datetime | None
 
 
 class TripResponse(BaseModel):

@@ -20,9 +20,11 @@ from source.mcp.formato import (
     km,
     limpiar_texto,
     minutos,
+    minutos_entre,
     momento_api,
     normalizar_patente,
     periodo,
+    periodo_abierto,
 )
 
 INSTRUCCIONES = (
@@ -80,6 +82,20 @@ Hasta = Annotated[
     str | None,
     Field(description="Igual que `desde`; un día sin hora se incluye completo. Por defecto, ahora"),
 ]
+SalidaDesde = Annotated[
+    str | None,
+    Field(
+        description="YYYY-MM-DD o YYYY-MM-DDTHH:MM, hora de Córdoba, según la salida del viaje. "
+        "Vacío: sin límite inferior"
+    ),
+]
+SalidaHasta = Annotated[
+    str | None,
+    Field(
+        description="Igual que `desde`; un día sin hora se incluye completo. "
+        "Vacío: sin límite superior (incluye viajes futuros)"
+    ),
+]
 
 
 AbrirCliente = Callable[[], AbstractAsyncContextManager[ClienteApi]]
@@ -93,6 +109,8 @@ async def _consulta(abrir: AbrirCliente) -> AsyncIterator[ClienteApi]:
             yield api
     except (ErrorApi, ErrorFecha) as error:
         raise ToolError(str(error)) from None
+    except OverflowError:
+        raise ToolError("Fecha fuera de rango.") from None
     except (KeyError, TypeError, ValueError):
         raise ToolError("La API devolvió una respuesta inesperada.") from None
 
@@ -251,15 +269,33 @@ def crear_servidor(
 
     @mcp.tool(annotations=SOLO_LECTURA)
     async def listar_viajes(
-        estado: EstadoViaje | None = None, patente: Patente = None, limite: Limite = 50
+        desde: SalidaDesde = None,
+        hasta: SalidaHasta = None,
+        estado: EstadoViaje | None = None,
+        patente: Patente = None,
+        limite: Limite = 50,
     ) -> dict[str, Any]:
         """Viajes (envíos), del más nuevo al más antiguo por fecha de salida.
+
+        `desde` y `hasta` filtran por la salida del viaje; sin fechas trae todos.
 
         Incluye dador de carga, camión, paradas entregadas sobre el total y la próxima
         parada de los viajes abiertos.
         """
         async with _consulta(abrir) as api:
-            params = {"truck_id": await _buscar_camion(api, patente)} if patente else None
+            inicio, fin = periodo_abierto(desde, hasta)
+            params: dict[str, str | int] = {}
+            if inicio:
+                params["from"] = inicio.isoformat()
+            if fin:
+                params["to"] = fin.isoformat()
+            aclaraciones = (
+                {"periodo": {"desde": hora_local(inicio), "hasta": hora_local(fin)}}
+                if params
+                else {}
+            )
+            if patente:
+                params["truck_id"] = await _buscar_camion(api, patente)
             viajes = await api.get("/trips", params)
             camiones = await _patentes(api)
             dadores = await _dadores(api)
@@ -284,13 +320,17 @@ def crear_servidor(
                         },
                     }
                 )
-            return _listado(items, limite)
+            return _listado(items, limite, **aclaraciones)
 
     @mcp.tool(annotations=SOLO_LECTURA)
     async def detalle_viaje(
         viaje_id: Annotated[int, Field(ge=1, le=2**31 - 1, description="`viaje_id` de `listar_viajes`")],
     ) -> dict[str, Any]:
-        """Un viaje con todas sus paradas en orden, con dirección y estado."""
+        """Un viaje con todas sus paradas en orden, con dirección, estado y horarios.
+
+        `llegada`, `salida` y `minutos_en_parada` de cada parada los detecta el GPS cuando el
+        camión entra y sale de unos 120 metros de la parada: no son un comprobante de entrega.
+        """
         async with _consulta(abrir) as api:
             try:
                 viaje = await api.get(f"/trips/{viaje_id}")
@@ -305,6 +345,11 @@ def crear_servidor(
                     "direccion": limpiar_texto(parada["address"]),
                     "estado": ESTADOS_PARADA[parada["status"]],
                     "necesita_ubicacion": parada["needs_review"] or parada["lat"] is None,
+                    "llegada": hora_local(parada["arrived_at"]),
+                    "salida": hora_local(parada["departed_at"]),
+                    "minutos_en_parada": minutos_entre(
+                        parada["arrived_at"], parada["departed_at"]
+                    ),
                 }
                 if nombres:
                     datos["destinatario"] = limpiar_texto(parada["receiver"])
