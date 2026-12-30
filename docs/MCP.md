@@ -40,7 +40,7 @@ Lo que la aplicación consulta **llega al proveedor de la IA que uses**, con las
 | `listar_viajes` | Dador de carga, patente, salida, estado, avance y dirección de la próxima parada; se puede filtrar por fecha de salida |
 | `detalle_viaje` | Lo mismo de un viaje, con la dirección, el estado, la llegada, la salida y los minutos en cada parada |
 | `resumen_flota` | Km, tiempos (en movimiento, detenido y sin datos), velocidades y cantidad de excesos por camión en un período (hasta 31 días), y los totales de la flota |
-| `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas; las detenciones dicen si siguen en curso |
+| `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas; las detenciones dicen si siguen en curso y los recorridos, si terminaron por falta de datos |
 | `excesos_velocidad` | Excesos con hora, duración en segundos, velocidad máxima, límite, lugar del pico y si sigue en curso |
 | `alertas_equipos` | Equipos GPS con datos o conexiones rechazados, con su identificador (en los Teltonika, el IMEI) y la patente del camión donde están instalados hoy |
 
@@ -49,6 +49,8 @@ La llegada y la salida de una parada las detecta el GPS cuando el camión entra 
 Un exceso son al menos 20 segundos seguidos (y 3 puntos) por encima del límite; un salto aislado del GPS no cuenta. Se compara con el límite **actual** de la empresa, también para fechas pasadas. Un equipo que reporta cada más de 60 segundos no llega a registrar excesos.
 
 Si una detención o un exceso sigue **en curso**, el fin y la duración llegan hasta el último reporte. Una detención que empezó antes del período consultado figura con el inicio recortado. Mientras un camión no reporta no se sabe si estuvo detenido: ese tiempo aparece como `minutos_sin_datos` en `resumen_flota`.
+
+Un recorrido con `fin_por_falta_de_datos` terminó porque el equipo dejó de reportar: el fin es el último reporte y no se sabe si el camión paró o siguió.
 
 Un camión que dejó de reportar no aparece en `alertas_equipos`, que sólo muestra datos rechazados: está en `flota_en_vivo` como «sin señal».
 

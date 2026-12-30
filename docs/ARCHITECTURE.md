@@ -83,9 +83,9 @@ sequenceDiagram
             V->>AL: Abre o reutiliza la alerta abierta (dispositivo, problema)
         else Punto válido
             V->>DB: Inserta el punto de tracking
-            DB->>DB: Avanza el viaje abierto del camión
         end
     end
+    A->>DB: Avanza el viaje abierto con los puntos nuevos, por recorded_at
     A-->>D: 200 con el resultado de cada punto
 ```
 
@@ -283,22 +283,27 @@ Un viaje abierto se puede editar (`org_admin`): agregar una parada al final, reo
 
 ### 7.3 Progreso automático
 
-Cada punto aceptado por la ingesta mueve el viaje abierto del camión, **siempre en orden**. Sólo se evalúa una parada, la que ya está `arrived` o, si no hay, la primera `pending` con coordenada; así pasar cerca de la tercera antes de llegar a la primera no marca nada.
+Cada punto nuevo aceptado por la ingesta mueve el viaje abierto del camión, **siempre en orden**. Sólo se evalúa una parada, la que ya está `arrived` o, si no hay, la primera `pending` con coordenada; así pasar cerca de la tercera antes de llegar a la primera no marca nada.
 
 | Evento | Efecto |
 |---|---|
 | Entra al radio del depósito (`depots.radius_m`) | Viaje `planned` → `in_progress` |
-| Entra a 120 m de la parada | Parada `pending` → `arrived`, con la hora en `arrived_at`; si el viaje seguía `planned`, pasa a `in_progress` |
-| Sale de esos 120 m | Parada `arrived` → `delivered`, con la hora en `departed_at` |
+| Entra a 120 m de la parada, no antes de la última salida del viaje | Parada `pending` → `arrived`, con la hora en `arrived_at`; si el viaje seguía `planned`, pasa a `in_progress` |
+| Un punto atrasado dentro de esos 120 m, anterior a `arrived_at` | `arrived_at` se adelanta a esa hora |
+| Sale de esos 120 m, después de `arrived_at` | Parada `arrived` → `delivered`, con la hora en `departed_at` |
 | Todas las paradas `delivered` | Viaje `in_progress` → `done` |
 
 Los 120 m no son arbitrarios: un destino es una dirección, no un punto, y ese radio cubre la vereda de enfrente, el error del GPS y que el camión estacione en la esquina. Una parada sin coordenada se saltea y mantiene el viaje abierto: darla por entregada sería inventar la entrega. La transacción es del llamador; el módulo de progreso no hace `commit`.
+
+**Los puntos pueden llegar tarde.** Un equipo que recupera la señal manda lo que guardó, a veces después de su posición actual. Por eso decide la hora de medición y no la de llegada: los puntos de un mismo envío se aplican del más viejo al más nuevo, y uno medido antes de que se creara el viaje no lo toca.
+
+**Límite aceptado.** Si los puntos vienen en envíos separados del más nuevo al más viejo, la hora de salida puede quedar más tarde que la real, y una segunda parada visitada en el mismo corte puede no marcarse. Corregirlo exigiría recalcular el viaje desde el historial. Se evita configurando el equipo para que mande primero lo más viejo ([`DEPLOYMENT.md`](./DEPLOYMENT.md), sección 7b).
 
 La **elegibilidad** de un camión no usa el radio del depósito: está disponible si está activo y no tiene viaje en `planned` o `in_progress`.
 
 ### 7.4 Reportes
 
-`GET /reports/positions`, `/drives`, `/stops`, `/speeding`, `/summary` y `/logs` se calculan al pedirlos sobre lo que guardó la ingesta, sin tablas propias. Aceptan un período de hasta 31 días y `format=csv`, pensado para Excel en español. Los recorridos y detenciones salen de la velocidad informada y de los umbrales de la organización; un corte de señal parte el tramo. Un exceso de velocidad son al menos 3 puntos y 20 segundos seguidos sobre el límite actual de la organización, para no contar un salto aislado del GPS. Una detención o un exceso que llega hasta un último reporte reciente, en un período que llega hasta ahora, se marca como en curso (`ongoing`, sólo en el JSON). Si hay demasiados puntos responden `422` en lugar de truncar, porque un cálculo parcial deformaría los totales. El mensaje crudo de `/logs` sólo lo recibe `platform_admin`.
+`GET /reports/positions`, `/drives`, `/stops`, `/speeding`, `/summary` y `/logs` se calculan al pedirlos sobre lo que guardó la ingesta, sin tablas propias. Aceptan un período de hasta 31 días y `format=csv`, pensado para Excel en español. Los recorridos y detenciones salen de la velocidad informada y de los umbrales de la organización; un corte de señal parte el tramo. Un exceso de velocidad son al menos 3 puntos y 20 segundos seguidos sobre el límite actual de la organización, para no contar un salto aislado del GPS. Una detención o un exceso que llega hasta un último reporte reciente, en un período que llega hasta ahora, se marca como en curso (`ongoing`, sólo en el JSON). Un recorrido que termina porque el equipo dejó de reportar lleva `ended_no_data` (sólo en el JSON): no se sabe si el camión paró o siguió. Si hay demasiados puntos responden `422` en lugar de truncar, porque un cálculo parcial deformaría los totales. El mensaje crudo de `/logs` sólo lo recibe `platform_admin`.
 
 ## 8. Decisiones y tradeoffs
 

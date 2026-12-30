@@ -310,6 +310,8 @@ class _Run:
     points: list[_Point]
     # Hubo un corte de señal entre este tramo y el anterior: no se unen.
     gap_before: bool = False
+    # Lo mismo con el tramo siguiente; `None` si no hay otro.
+    gap_after: bool | None = None
     distance_m: float = field(default=0.0)
 
     @property
@@ -391,6 +393,8 @@ def _segments(
     points: list[_Point], th: Thresholds = Thresholds()
 ) -> tuple[list[_Run], list[_Run]]:
     runs = _absorb_short_stops(_split_runs(points, th))
+    for run, following in pairwise(runs):
+        run.gap_after = following.gap_before
     drives: list[_Run] = []
     stops: list[_Run] = []
     for run in runs:
@@ -519,8 +523,13 @@ def _kmh(distance_m: float, duration: timedelta) -> float:
     return round(distance_m / seconds * 3.6, 1) if seconds > 0 else 0.0
 
 
-def _drive_row(truck: models.Truck, run: _Run) -> DriveRow:
+def _drive_row(
+    truck: models.Truck, run: _Run, th: Thresholds, period: Period, now: datetime
+) -> DriveRow:
     first, last = run.points[0], run.points[-1]
+    ended_no_data = run.gap_after
+    if ended_no_data is None:
+        ended_no_data = min(period.end, now) - last.at > th.stale_after
     return DriveRow(
         truck_id=truck.id,
         plate=truck.plate,
@@ -534,6 +543,7 @@ def _drive_row(truck: models.Truck, run: _Run) -> DriveRow:
         start_long=first.long,
         end_lat=last.lat,
         end_long=last.long,
+        ended_no_data=ended_no_data,
     )
 
 
@@ -653,13 +663,14 @@ def drives_report(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> Any:
+    now = datetime.now(UTC)
     trucks = _scoped_trucks(db, current_user, truck_id)
     _check_point_limits(db, current_user, trucks, period)
     limits = _thresholds(db, trucks)
     rows: list[DriveRow] = []
     for truck in trucks:
         rows += [
-            _drive_row(truck, run)
+            _drive_row(truck, run, limits[truck.id], period, now)
             for run in _segments(
                 _load_points(db, current_user, truck, period), limits[truck.id]
             )[0]

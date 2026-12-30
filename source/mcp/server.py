@@ -432,12 +432,16 @@ def crear_servidor(
         """Tramos en movimiento de un período (máximo 31 días), del más reciente al más antiguo.
 
         No son los envíos: para eso está `listar_viajes`.
+
+        Con `fin_por_falta_de_datos` el equipo dejó de reportar: `fin` es el último reporte y no
+        se sabe si el camión paró o siguió.
         """
         async with _consulta(abrir) as api:
             filas, consultado = await _tramos(api, "/reports/drives", desde, hasta, patente)
             items = [
                 {
                     **_datos_tramo(f),
+                    "fin_por_falta_de_datos": f["ended_no_data"],
                     "distancia_km": km(f["distance_m"]),
                     "velocidad_media_kmh": f["avg_speed_kmh"],
                     "velocidad_maxima_kmh": f["max_speed_kmh"],

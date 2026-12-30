@@ -35,6 +35,8 @@ class DriveRow(BaseModel):
     start_long: float
     end_lat: float
     end_long: float
+    # Después el equipo dejó de reportar: no se sabe si el camión paró o siguió.
+    ended_no_data: bool
 
 
 class StopRow(BaseModel):

@@ -5,7 +5,7 @@ ignora `FOR UPDATE`: acá se verifica que el bloqueo se pida y que el estado se
 lea después de pedirlo; la concurrencia real sólo se ve contra PostgreSQL.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -916,9 +916,13 @@ def test_una_parada_sin_ubicar_no_frena_a_las_siguientes(
     trip = _trip(db_session, test_org, truck=test_truck, stops=(A, (None, None), C))
     ahora = datetime.now(UTC)
 
-    for lat, lng in (A, LEJOS, C, LEJOS):
+    for minuto, (lat, lng) in enumerate((A, LEJOS, C, LEJOS)):
         advance_trip_progress(
-            db_session, truck_id=test_truck.id, lat=lat, lng=lng, measured_at=ahora
+            db_session,
+            truck_id=test_truck.id,
+            lat=lat,
+            lng=lng,
+            measured_at=ahora + timedelta(minutes=minuto),
         )
     db_session.commit()
 

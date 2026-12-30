@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import secrets
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -30,6 +31,7 @@ from source.services.trip_progress import advance_trip_progress
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 device_bearer = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 
 
 class DeviceError(ValueError):
@@ -292,6 +294,28 @@ def persist_ingest_alert(
     )
 
 
+def _advance_trips(db: Session, accepted: list[tuple[int, DeviceIngestPoint]]) -> None:
+    """Mueve los viajes con los puntos nuevos de un envío, del más viejo al más nuevo.
+
+    Un equipo que recupera la señal puede mandar primero lo último que midió. Cada
+    punto va en su propio savepoint: un choque de claves no deshace a los demás.
+    Cualquier otro error sigue de largo y aborta el envío: el equipo lo reintenta. Si
+    se confirmara, los puntos volverían como repetidos y la llegada se perdería.
+    """
+    for truck_id, point in sorted(accepted, key=lambda item: item[1].recorded_at):
+        try:
+            with db.begin_nested():
+                advance_trip_progress(
+                    db,
+                    truck_id=truck_id,
+                    lat=point.lat,
+                    lng=point.long,
+                    measured_at=point.recorded_at,
+                )
+        except IntegrityError:
+            logger.exception("No se pudo avanzar el viaje con un punto")
+
+
 def ingest_points(
     db: Session, device: Device, batch_id: object, raw_points: list[Any]
 ) -> list[dict]:
@@ -301,6 +325,7 @@ def ingest_points(
     """
     batch_key = str(batch_id)
     results: list[dict] = []
+    accepted: list[tuple[int, DeviceIngestPoint]] = []  # (camión, punto nuevo)
     for raw_point in raw_points:
         sequence = _raw_sequence(raw_point)
         try:
@@ -351,15 +376,7 @@ def ingest_points(
                         heading=point.heading, recorded_at=point.recorded_at,
                     ))
                     db.flush()
-                    # El viaje lo mueve el camión: cada punto aceptado puede
-                    # marcar salida, llegada o entrega.
-                    advance_trip_progress(
-                        db,
-                        truck_id=truck.id,
-                        lat=point.lat,
-                        lng=point.long,
-                        measured_at=point.recorded_at,
-                    )
+                accepted.append((truck.id, point))
                 track_geofences(
                     db,
                     truck=truck,
@@ -390,6 +407,9 @@ def ingest_points(
         persist_ingest_alert(db=db, device=device, reason=reason, rejected_point=rejected)
         results.append({"sequence": sequence, "status": "rejected", "reason": reason, "replayed": False})
 
+    # El viaje lo mueve el camión: cada punto nuevo puede marcar salida, llegada o
+    # entrega.
+    _advance_trips(db, accepted)
     return results
 
 

@@ -343,7 +343,10 @@ docker compose exec web python scripts/provision_device.py --identifier <IMEI> -
 **Configuración del equipo** (Teltonika Configurator, por USB o Bluetooth):
 en *GPRS*, el APN de la SIM (lo da el operador) y, en *Server Settings*, el
 dominio público del despliegue (`<DOMINIO>`), el puerto del gateway y protocolo
-**TCP**; en *System*, *Data Protocol* **Codec 8** o **Codec 8 Extended**.
+**TCP**; en *System*, *Data Protocol* **Codec 8** o **Codec 8 Extended**. En
+*Records Settings*, *Sort by* **Oldest**: tras un corte de señal el equipo manda
+primero lo más viejo. Con *Newest*, la salida de una parada puede quedar más tarde
+que la real y otra visitada durante el corte puede no marcarse.
 
 **Verificación:**
 
