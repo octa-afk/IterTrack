@@ -11,6 +11,7 @@ const TITULOS: Record<string, string> = {
   '/map': 'Panel',
   '/fleet': 'Camiones',
   '/viajes': 'Rutas',
+  '/geocercas': 'Geocercas',
   '/reportes': 'Reportes',
   '/ajustes': 'Ajustes',
 };
@@ -26,10 +27,12 @@ const TITULOS: Record<string, string> = {
  */
 export function MobileLayout() {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const mapRef = useRef<LeafletMap | null>(null);
-  const enPanel = pathname === '/map';
+  /* Al editar una geocerca (`?zona=`) también se ve el mapa. */
+  const conMapa =
+    pathname === '/map' || (pathname === '/geocercas' && new URLSearchParams(search).has('zona'));
 
   /* Cada pantalla se anuncia con su nombre (lector de pantalla e historial). */
   useEffect(() => {
@@ -57,7 +60,7 @@ export function MobileLayout() {
   return (
     <DashboardProvider>
       <div className="m-app">
-        <div className={enPanel ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!enPanel} inert={drawerOpen}>
+        <div className={conMapa ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!conMapa} inert={drawerOpen}>
           <MapView onReady={handleReady} showZoomControl={false} fitSelection />
         </div>
 

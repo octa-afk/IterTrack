@@ -12,7 +12,7 @@ const COLORES: Record<'light' | 'dark', Record<Pantalla, string>> = {
   dark: { mapa: '#131b26', seccion: '#0b1120', acceso: '#070d1b' },
 };
 
-const SECCIONES = ['/fleet', '/viajes', '/reportes', '/ajustes'];
+const SECCIONES = ['/fleet', '/viajes', '/geocercas', '/reportes', '/ajustes'];
 
 export function colorDeBarra(ruta: string, tema: 'light' | 'dark'): string {
   const pantalla = ruta === '/map' ? 'mapa' : SECCIONES.includes(ruta) ? 'seccion' : 'acceso';

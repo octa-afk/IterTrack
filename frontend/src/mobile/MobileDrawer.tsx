@@ -15,6 +15,7 @@ const NAV = [
   { to: '/map', icon: 'home', label: 'Panel' },
   { to: '/fleet', icon: 'truck', label: 'Camiones' },
   { to: '/viajes', icon: 'route', label: 'Rutas' },
+  { to: '/geocercas', icon: 'geofence', label: 'Geocercas' },
   { to: '/reportes', icon: 'report', label: 'Reportes' },
   { to: '/ajustes', icon: 'settings', label: 'Ajustes' },
 ] as const;

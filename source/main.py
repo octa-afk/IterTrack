@@ -212,6 +212,12 @@ def view_trips():
     return _index()
 
 
+@app.get("/geocercas")
+def view_geofences():
+    """Sección Geocercas. `/geofences` es la API, por eso la página usa /geocercas."""
+    return _index()
+
+
 @app.get("/reportes")
 def view_reports():
     """Sección Reportes. `/reports` es la API de reportes, por eso la página usa /reportes."""

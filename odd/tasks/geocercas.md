@@ -2,8 +2,8 @@
 
 Avisar cuando un camión sale de una zona fuera del horario permitido, por ejemplo
 de la base entre las 22 y las 6. Cada entrada y salida queda guardada, haya aviso
-o no. Estado: **backend implementado**; faltan el escenario del simulador, la
-pantalla y el envío al celular.
+o no. Estado: **backend y pantalla implementados**; faltan el escenario
+del simulador y el envío al celular.
 
 Test runner: `make test` (pytest, SQLite en memoria).
 
@@ -91,7 +91,7 @@ salvo que se indique otra cosa.
 - T3 ✅ — S15, S16: API y permisos (`geofences.py`).
 - T4 ✅ — C1 a C23 en `tests/test_geofences.py`. C24 se probó a mano en PostgreSQL y no está en el repo, porque el CI usa SQLite: cuando dos lotes traían a la vez el punto que confirma la salida, sin el bloqueo el evento se duplicaba casi siempre; con él, nunca.
 - T5 — Escenario en el simulador: camión que sale de la base de madrugada.
-- T6 — S17, S18: pantalla.
+- T6 ✅ — S17, S18: sección `/geocercas` en escritorio y móvil. En la interfaz dice «Marcar como alerta» y no «Avisar»: hasta que exista la notificación, nadie recibe un aviso.
 
 ## Decisiones
 

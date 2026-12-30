@@ -325,3 +325,45 @@ export interface LogsReport {
   items: LogRow[];
   truncated: boolean;
 }
+
+// ---- Geocercas (source/schemas/geofence.py) ----
+
+export interface Geofence {
+  id: number;
+  name: string;
+  lat: number;
+  lng: number;
+  radius_m: number;
+  alert_on_exit: boolean;
+  alert_on_enter: boolean;
+  /** Hora local `HH:MM:SS`; las dos en null = todo el día. */
+  alert_from: string | null;
+  alert_to: string | null;
+  /** Camiones vigilados; null = toda la flota. */
+  truck_ids: number[] | null;
+  enabled: boolean;
+}
+
+/** POST /geofences; PATCH /geofences/{id} acepta los mismos campos. */
+export type GeofencePayload = Omit<Geofence, 'id' | 'enabled'>;
+
+/** Una entrada o salida, con los datos que tenía la zona en ese momento. */
+export interface GeofenceEvent {
+  id: number;
+  geofence_id: number | null;
+  geofence_name: string;
+  geofence_alert_from: string | null;
+  geofence_alert_to: string | null;
+  truck_id: number;
+  plate: string;
+  kind: 'enter' | 'exit';
+  is_alert: boolean;
+  /** Cuándo pasó según el equipo, y cuándo lo supo el servidor. */
+  occurred_at: string;
+  detected_at: string;
+}
+
+export interface GeofenceEventPage {
+  total: number;
+  items: GeofenceEvent[];
+}

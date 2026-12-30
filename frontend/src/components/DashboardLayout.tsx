@@ -26,14 +26,15 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(() => localStorage.getItem(NAV_KEY) !== '0');
-  const enPanel = pathname === '/map';
+  /* Panel y Geocercas trabajan sobre el mapa; las demás secciones lo tapan. */
+  const conMapa = pathname === '/map' || pathname === '/geocercas';
 
-  /* Al salir del panel se toma la captura que se desenfoca de fondo. */
-  const veniaDelPanel = useRef(enPanel);
+  /* Al dejar el mapa se toma la captura que se desenfoca de fondo. */
+  const veniaDelMapa = useRef(conMapa);
   useEffect(() => {
-    if (veniaDelPanel.current && !enPanel) void capturarFondoMapa();
-    veniaDelPanel.current = enPanel;
-  }, [enPanel]);
+    if (veniaDelMapa.current && !conMapa) void capturarFondoMapa();
+    veniaDelMapa.current = conMapa;
+  }, [conMapa]);
 
   const toggleNav = () => {
     setNavOpen((open) => {
@@ -54,7 +55,7 @@ export function DashboardLayout() {
 
   return (
     <DashboardProvider>
-      <div className={`app${navOpen ? '' : ' nav-off'}${enPanel ? '' : ' app-section'}`}>
+      <div className={`app${navOpen ? '' : ' nav-off'}${conMapa ? '' : ' app-section'}`}>
         <Sidebar navOpen={navOpen} onToggleNav={toggleNav} onLogout={handleLogout} />
         {/*
          * Con el lateral plegado no queda ningún botón visible para volver a
@@ -76,10 +77,10 @@ export function DashboardLayout() {
           </svg>
         </button>
         <div className="content">
-          <div className={enPanel ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!enPanel}>
+          <div className={conMapa ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!conMapa}>
             <MapView />
           </div>
-          {!enPanel && <FondoMapa />}
+          {!conMapa && <FondoMapa />}
           <Outlet />
         </div>
       </div>
