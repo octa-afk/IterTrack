@@ -1031,3 +1031,44 @@ def test_la_descripcion_de_las_alertas_explica_la_patente(mcp):
     # Un camión que dejó de reportar se busca en otra herramienta.
     assert re.search(r"\breport", texto) and "sin señal" in texto
     assert "flota_en_vivo" in texto
+
+
+# --- recorridos que terminan por falta de datos ------------------------------
+
+
+def test_recorridos_que_terminan_por_falta_de_datos(mcp, datos, sesiones):
+    """Umbral por defecto, 10 minutos: un corte justo no cuenta y uno de un segundo más, sí."""
+    # Se calla 600 s y vuelve detenido; anda y se calla 601 s; anda hasta el final.
+    primero = [(s, 40) for s in range(0, 121, 30)] + [(s, 0) for s in range(720, 871, 30)]
+    segundo = [(s, 40) for s in range(900, 1021, 30)]
+    tercero = [(s, 40) for s in range(1621, 3600, 60)]
+    sembrar(sesiones, datos["camion"], [*primero, *segundo, *tercero])
+
+    recorridos = salida(mcp, "recorridos", PERIODO)["items"]
+    assert [(r["inicio"][11:19], r["fin_por_falta_de_datos"]) for r in recorridos] == [
+        ("09:27:01", False),
+        ("09:15:00", True),
+        ("09:00:00", False),
+    ]
+    assert all(type(r["fin_por_falta_de_datos"]) is bool for r in recorridos)
+    assert set(recorridos[0]) == {
+        "patente", "inicio", "fin", "duracion_min", "distancia_km", "velocidad_media_kmh",
+        "velocidad_maxima_kmh", "desde_latitud", "desde_longitud", "hasta_latitud",
+        "hasta_longitud", "fin_por_falta_de_datos",
+    }  # fmt: skip
+
+
+def test_solo_los_recorridos_informan_el_fin_por_falta_de_datos(mcp, datos):
+    for nombre, resultado in todas(mcp, datos["viaje"]).items():
+        assert ("fin_por_falta_de_datos" in serializar(resultado)) is (nombre == "recorridos")
+
+
+def test_la_descripcion_de_recorridos_aclara_la_falta_de_datos(mcp):
+    """Lo que el modelo tiene que saber, sin atarse a una redacción exacta."""
+    texto = descripciones(mcp)["recorridos"]
+    assert "fin_por_falta_de_datos" in texto
+    assert "listar_viajes" in texto  # lo que ya aclaraba
+    assert re.search(r"\b(dej\w+ de|sin|no) report", texto)
+    assert re.search(r"\bno\b[^.]*\bsab", texto)
+    assert re.search(r"\b(par[óo]|detuvo|fren[óo])\b", texto)
+    assert re.search(r"\b(sigui|continu)", texto)
