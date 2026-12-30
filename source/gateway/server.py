@@ -119,7 +119,8 @@ def process_packet(db: Session, device: Device, records: list[AvlRecord]) -> Non
 
     Los registros sin fix GPS se rechazan como `no_gps_fix`: dibujarlos pondría el
     camión en 0,0. Los demás van por `ingest_points`, agrupados por día porque el
-    lote de Teltonika se deriva de la fecha del registro.
+    lote de Teltonika se deriva de la fecha del registro. Va primero el día más
+    viejo: un paquete que cruza la medianoche también mueve el viaje en orden.
     """
     by_batch: dict[str, list[AvlRecord]] = {}
     for record in records:
@@ -139,7 +140,7 @@ def process_packet(db: Session, device: Device, records: list[AvlRecord]) -> Non
             )
             continue
         by_batch.setdefault(record_batch_id(record), []).append(record)
-    for batch_id, batch in by_batch.items():
+    for batch_id, batch in sorted(by_batch.items(), key=lambda item: item[1][0].timestamp_ms):
         ingest_points(db, device, batch_id, [record_to_ingest_point(r) for r in batch])
     db.commit()
 
