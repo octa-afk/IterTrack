@@ -23,7 +23,8 @@ Quien contesta sólo tiene que ver las preguntas, la fecha y lo que devuelve `co
 |---|---|---|---|
 | 29/12/2026 | `11a16ec` | 20 de 20 | Faltan las horas de llegada (p16) y filtrar viajes por fecha (p15); las alertas no dicen la patente y no hay total de la flota |
 | 29/12/2026 | viajes por fecha y horarios | 20 de 20 | p15 filtra por fecha y p16 contesta la hora (antes, que no había dato). Falta la patente en las alertas, el total de la flota y saber si una detención o un exceso siguen en curso |
+| 29/12/2026 | en curso, totales y patente en alertas | 20 de 20 | p04 recibe el total ya sumado, p08 y p10 saben que sigue en curso y p19 afirma en qué camión está el equipo. `recorridos` no avisa si un tramo terminó porque el equipo dejó de reportar (p12) |
 
-Entre las dos corridas cambió lo que se espera de p15 y p16.
+Entre las corridas cambió lo que se espera: p15 y p16 en la segunda, y p19 en la tercera, con el equipo ya instalado en un camión. En la tercera, el corrector marcó mal p06 porque no aceptaba «4 min 50 s»; se corrigió el patrón y se volvieron a corregir las mismas respuestas.
 
 Es una sola corrida, con diez preguntas por sesión: sirve para encontrar problemas, no como medida estadística.

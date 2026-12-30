@@ -39,14 +39,18 @@ Lo que la aplicación consulta **llega al proveedor de la IA que uses**, con las
 | `flota_en_vivo` | Patente, estado, velocidad, posición y último reporte de cada camión |
 | `listar_viajes` | Dador de carga, patente, salida, estado, avance y dirección de la próxima parada; se puede filtrar por fecha de salida |
 | `detalle_viaje` | Lo mismo de un viaje, con la dirección, el estado, la llegada, la salida y los minutos en cada parada |
-| `resumen_flota` | Km, tiempos (en movimiento, detenido y sin datos), velocidades y cantidad de excesos por camión en un período (hasta 31 días) |
-| `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas |
-| `excesos_velocidad` | Excesos con hora, duración en segundos, velocidad máxima, límite y lugar del pico |
-| `alertas_equipos` | Equipos GPS con datos o conexiones rechazados, con su identificador (en los Teltonika, el IMEI) |
+| `resumen_flota` | Km, tiempos (en movimiento, detenido y sin datos), velocidades y cantidad de excesos por camión en un período (hasta 31 días), y los totales de la flota |
+| `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas; las detenciones dicen si siguen en curso |
+| `excesos_velocidad` | Excesos con hora, duración en segundos, velocidad máxima, límite, lugar del pico y si sigue en curso |
+| `alertas_equipos` | Equipos GPS con datos o conexiones rechazados, con su identificador (en los Teltonika, el IMEI) y la patente del camión donde están instalados hoy |
 
 La llegada y la salida de una parada las detecta el GPS cuando el camión entra y sale de unos 120 metros: **no son un comprobante de entrega**. En `listar_viajes` las fechas son opcionales: sin ellas trae todos los viajes, y con una sola el otro lado queda abierto.
 
 Un exceso son al menos 20 segundos seguidos (y 3 puntos) por encima del límite; un salto aislado del GPS no cuenta. Se compara con el límite **actual** de la empresa, también para fechas pasadas. Un equipo que reporta cada más de 60 segundos no llega a registrar excesos.
+
+Si una detención o un exceso sigue **en curso**, el fin y la duración llegan hasta el último reporte. Una detención que empezó antes del período consultado figura con el inicio recortado. Mientras un camión no reporta no se sabe si estuvo detenido: ese tiempo aparece como `minutos_sin_datos` en `resumen_flota`.
+
+Un camión que dejó de reportar no aparece en `alertas_equipos`, que sólo muestra datos rechazados: está en `flota_en_vivo` como «sin señal».
 
 Sólo se ve la propia empresa. **Nunca salen** las notas de los viajes, las referencias externas, el contacto de los dadores, los emails ni las contraseñas. El chofer y el destinatario salen únicamente si el servidor tiene `MCP_INCLUDE_NAMES=true`.
 

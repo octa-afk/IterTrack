@@ -9,6 +9,7 @@ tener que leer la tabla de evidencia.
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import and_
 from sqlalchemy.orm import Session
 
 from source import models
@@ -19,10 +20,11 @@ from source.services.auth import get_current_user, require_org_admin
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
-def _summary(alert: models.Alert) -> dict:
+def _summary(alert: models.Alert, plate: str | None) -> dict:
     return {
         "id": alert.id,
         "device": alert.device.identifier if alert.device is not None else None,
+        "plate": plate,
         "problem_type": alert.problem_type,
         "organization_id": alert.organization_id,
         "created_at": alert.created_at,
@@ -37,11 +39,30 @@ def list_alerts(
     current_user: models.User = Depends(get_current_user),
 ):
     """Alertas abiertas, la ocurrencia más reciente primero."""
-    query = db.query(models.Alert).filter(models.Alert.status == "open")
+    # La patente es la del camión donde el equipo está hoy, y sólo si es de la misma
+    # organización que la alerta: un equipo transferido no delata al camión de otra empresa.
+    query = (
+        db.query(models.Alert, models.Truck.plate)
+        .outerjoin(
+            models.DeviceAssignment,
+            and_(
+                models.DeviceAssignment.device_id == models.Alert.device_id,
+                models.DeviceAssignment.valid_to.is_(None),
+            ),
+        )
+        .outerjoin(
+            models.Truck,
+            and_(
+                models.Truck.id == models.DeviceAssignment.truck_id,
+                models.Truck.organization_id == models.Alert.organization_id,
+            ),
+        )
+        .filter(models.Alert.status == "open")
+    )
     if current_user.role != ROLE_PLATFORM_ADMIN:
         query = query.filter(models.Alert.organization_id == current_user.organization_id)
     alerts = query.order_by(models.Alert.latest_occurrence_at.desc()).all()
-    return [_summary(alert) for alert in alerts]
+    return [_summary(alert, plate) for alert, plate in alerts]
 
 
 @router.post("/{alert_id}/close")

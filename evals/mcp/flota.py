@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from source.models.alert import Alert, AlertOccurrence
 from source.models.destination import Charger, Trip, TripStop
-from source.models.device import Device
+from source.models.device import Device, DeviceAssignment
 from source.models.ingestion import RejectedIngestPoint
 from source.models.organization import Organization
 from source.models.truck import TrackingPoint, Truck
@@ -199,6 +199,12 @@ def sembrar(db: Session) -> None:
     )
     db.add(equipo)
     db.flush()
+    db.add(
+        DeviceAssignment(
+            device_id=equipo.id, truck_id=camiones["AC606BD"].id,
+            valid_from=_momento(MIERCOLES, "08:30").astimezone(UTC),
+        )
+    )
     primera, segunda, ultima = (
         _momento(MIERCOLES, h).astimezone(UTC) for h in ("09:00", "09:10", "09:20")
     )

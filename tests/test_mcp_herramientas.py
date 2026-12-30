@@ -9,7 +9,7 @@ import pytest
 from source.database.config import settings
 from source.models.alert import Alert
 from source.models.destination import Charger, Trip, TripStop
-from source.models.device import Device
+from source.models.device import Device, DeviceAssignment
 from source.models.organization import Organization
 from source.models.truck import TrackingPoint, Truck
 from tests.mcp_apoyo import conectar, crear_usuario, llamar, rpc
@@ -294,6 +294,7 @@ def test_excesos_velocidad(mcp, datos, sesiones):
         "hora_pico": "2026-03-05T09:00:15-03:00",
         "latitud": pytest.approx(-31.501),
         "longitud": pytest.approx(-64.201),
+        "en_curso": False,
     }
     assert type(viejo["duracion_s"]) is int
 
@@ -737,3 +738,296 @@ def test_la_descripcion_del_detalle_aclara_de_donde_salen_las_horas(mcp):
     assert re.search(r"\b120 ?m(etros)?\b", texto)
     assert re.search(r"\b(no|ni|tampoco)\b[^.]*(comprobante|constancia|prueba)", texto)
     assert "entrega" in texto
+
+
+# --- en curso ----------------------------------------------------------------
+
+
+def agregar_camion(sesiones, base_id, patente):
+    """Un camión nuevo en la organización de `base_id`."""
+    with sesiones() as db:
+        camion = Truck(plate=patente, organization_id=db.get(Truck, base_id).organization_id)
+        db.add(camion)
+        db.commit()
+        return camion.id
+
+
+def reportar_hace(sesiones, camion_id, speed, *segundos):
+    """Un punto por cada antigüedad, contada desde ahora."""
+    ahora = datetime.now(UTC)
+    with sesiones() as db:
+        for s in segundos:
+            db.add(
+                TrackingPoint(
+                    truck_id=camion_id, lat=-31.6, long=-64.3, speed=speed, heading=90,
+                    recorded_at=ahora - timedelta(seconds=s),
+                )
+            )
+        db.commit()
+    return ahora - timedelta(seconds=min(segundos))
+
+
+def descripciones(mcp):
+    return {
+        h["name"]: " ".join(h["description"].lower().split())
+        for h in rpc(mcp.http, mcp.token, "tools/list")["tools"]
+    }
+
+
+def test_detenciones_en_curso(mcp, datos, sesiones):
+    """Umbral de 10 min y último reporte hace 2: sobra margen para un equipo lento."""
+    camion = agregar_camion(sesiones, datos["camion"], "QUIETO1")
+    ultimo = reportar_hace(sesiones, camion, 0, 420, 300, 120)
+
+    items = {i["patente"]: i for i in salida(mcp, "detenciones")["items"]}
+    parado = items["QUIETO1"]
+    assert set(parado) == {
+        "patente", "inicio", "fin", "duracion_min", "latitud", "longitud", "en_curso",
+    }  # fmt: skip
+    assert parado["en_curso"] is True
+    # El fin y la duración llegan hasta el último reporte, no hasta ahora.
+    assert datetime.fromisoformat(parado["fin"]) == ultimo.replace(microsecond=0)
+    assert parado["duracion_min"] == 5.0
+    assert items["AB 123 CD"]["en_curso"] is False  # después siguió andando
+
+
+def test_detenciones_en_curso_sigue_al_periodo(mcp, datos, sesiones):
+    camion = agregar_camion(sesiones, datos["camion"], "QUIETO1")
+    reportar_hace(sesiones, camion, 0, *range(60, 1200, 60))
+
+    ahora = datetime.now(UTC)
+    for hasta, esperado in (
+        (ahora - timedelta(minutes=5), False),
+        (ahora + timedelta(minutes=5), True),
+    ):
+        args = {
+            "patente": "QUIETO1",
+            "desde": (ahora - timedelta(hours=2)).isoformat(),
+            "hasta": hasta.isoformat(),
+        }
+        (parado,) = salida(mcp, "detenciones", args)["items"]
+        assert parado["en_curso"] is esperado
+
+
+def test_excesos_en_curso(mcp, datos, sesiones):
+    """El último punto es de hace 5 s y el tope son 60: quedan 55 de margen."""
+    for patente, atras in (("RAPIDO1", 5), ("RAPIDO2", 600)):
+        camion = agregar_camion(sesiones, datos["camion"], patente)
+        reportar_hace(sesiones, camion, 110, atras + 30, atras + 15, atras)
+
+    items = {i["patente"]: i for i in salida(mcp, "excesos_velocidad")["items"]}
+    assert items["RAPIDO1"]["en_curso"] is True
+    assert items["RAPIDO1"]["duracion_s"] == 30
+    assert items["RAPIDO2"]["en_curso"] is False
+
+
+def test_las_descripciones_explican_en_curso(mcp):
+    """Lo que el modelo tiene que saber, sin atarse a una redacción exacta."""
+    textos = descripciones(mcp)
+    for nombre in ("detenciones", "excesos_velocidad"):
+        texto = textos[nombre]
+        assert "en_curso" in texto, nombre
+        assert re.search(r"\bfin\b", texto) and "duraci" in texto, nombre
+        assert re.search(r"últim\w+ (report|dato|punto)", texto), nombre
+
+    detenciones = textos["detenciones"]
+    assert "inicio" in detenciones and "recort" in detenciones
+    assert re.search(r"\bantes\b|\banterior", detenciones) and "período" in detenciones
+    assert "minutos_sin_datos" in detenciones and "resumen_flota" in detenciones
+    assert re.search(r"\bno\b[^.]*\bsab", detenciones)
+
+
+# --- totales de la flota -----------------------------------------------------
+
+CAMPOS_TOTALES = {
+    "camiones", "camiones_sin_datos", "distancia_km", "minutos_en_movimiento",
+    "minutos_detenido", "minutos_sin_datos", "excesos", "recorridos", "detenciones",
+}  # fmt: skip
+SUMABLES = CAMPOS_TOTALES - {"camiones", "camiones_sin_datos"}
+PERIODO_FLOTA = {"desde": "2026-03-05T12:00:00Z", "hasta": "2026-03-05T12:23:36Z"}
+
+
+@pytest.fixture()
+def flota(datos, sesiones):
+    """Tres camiones iguales y dos sin datos, en un período pasado de 1416 s.
+
+    Cada uno anda 62 s y 104 m, queda detenido 122 s y no reporta en los últimos
+    1202 s: ninguna de esas cifras es redonda en las unidades del MCP. Dos de los
+    tres van en exceso. `AJENO` de otra empresa hace lo mismo y no se cuenta.
+    """
+    with sesiones() as db:
+        ajena = db.query(Truck).filter_by(plate="ZZZ999").one().id
+    ids = [
+        datos["camion"],
+        agregar_camion(sesiones, datos["camion"], "FLOTA2"),
+        agregar_camion(sesiones, datos["camion"], "FLOTA3"),
+        ajena,
+    ]
+    metros = 1 / 111_194.93  # un metro en grados de latitud
+    with sesiones() as db:
+        for camion_id, speed in zip(ids, (40, 100, 100, 100), strict=True):
+            for segundo, velocidad, avance in (
+                (0, speed, 0), (30, speed, 52), (62, speed, 104),
+                (92, 0, 104), (150, 0, 104), (214, 0, 104),
+            ):  # fmt: skip
+                db.add(
+                    TrackingPoint(
+                        truck_id=camion_id, lat=-31.5 + avance * metros, long=-64.2,
+                        speed=velocidad, heading=90,
+                        recorded_at=INICIO + timedelta(seconds=segundo),
+                    )
+                )
+        # Reportó, pero fuera del período: en la consulta es un camión sin datos.
+        sin_datos = db.query(Truck).filter_by(plate="SIN000").one()
+        db.add(
+            TrackingPoint(
+                truck_id=sin_datos.id, lat=-31.5, long=-64.2, speed=0, heading=90,
+                recorded_at=INICIO - timedelta(hours=1),
+            )
+        )
+        db.commit()
+    agregar_camion(sesiones, datos["camion"], "NUNCA0")
+
+
+TOTALES_FLOTA = {
+    "camiones": 5,
+    "camiones_sin_datos": 2,
+    "distancia_km": 0.31,  # 312 m; sumar los items daría 0,30
+    "minutos_en_movimiento": 3.1,  # 186 s; los items, 3,0
+    "minutos_detenido": 6.1,  # 366 s; los items, 6,0
+    "minutos_sin_datos": 107.3,  # 3 x 1202 + 2 x 1416 s; los items, 107,2
+    "excesos": 2,
+    "recorridos": 3,
+    "detenciones": 3,
+}
+
+
+def test_totales_de_la_flota_sobre_los_valores_crudos(mcp, flota):
+    resumen = salida(mcp, "resumen_flota", PERIODO_FLOTA)
+
+    totales = resumen["totales"]
+    assert totales == TOTALES_FLOTA
+    enteros = CAMPOS_TOTALES - {
+        "distancia_km", "minutos_en_movimiento", "minutos_detenido", "minutos_sin_datos",
+    }  # fmt: skip
+    assert all(type(totales[campo]) is int for campo in enteros)
+    # Control: con estos datos, sumar lo ya redondeado daría otra cosa.
+    for campo in ("distancia_km", "minutos_en_movimiento", "minutos_detenido", "minutos_sin_datos"):
+        redondeados = round(sum(i[campo] for i in resumen["items"]), 2)
+        assert redondeados != totales[campo], campo
+
+
+@pytest.mark.parametrize("limite", [1, 3])
+def test_el_limite_no_recorta_los_totales(mcp, flota, limite):
+    resumen = salida(mcp, "resumen_flota", {**PERIODO_FLOTA, "limite": limite})
+    assert (resumen["total"], resumen["mostrados"], resumen["recortado"]) == (5, limite, True)
+    assert len(resumen["items"]) == limite
+    assert resumen["totales"] == TOTALES_FLOTA
+
+
+def test_el_limite_por_defecto_tampoco(mcp, datos, flota, sesiones):
+    for i in range(50):
+        agregar_camion(sesiones, datos["camion"], f"AAA{i:03}")
+    resumen = salida(mcp, "resumen_flota", PERIODO_FLOTA)
+    assert (resumen["total"], resumen["mostrados"]) == (55, 50)
+    totales = resumen["totales"]
+    assert (totales["camiones"], totales["camiones_sin_datos"]) == (55, 52)
+    assert (totales["recorridos"], totales["distancia_km"]) == (3, 0.31)
+
+
+def test_totales_de_una_sola_patente(mcp, flota):
+    resumen = salida(mcp, "resumen_flota", {**PERIODO_FLOTA, "patente": "flota-2"})
+    (fila,) = resumen["items"]
+    totales = resumen["totales"]
+    assert set(totales) == CAMPOS_TOTALES
+    assert (totales["camiones"], totales["camiones_sin_datos"]) == (1, 0)
+    assert {c: totales[c] for c in SUMABLES} == {c: fila[c] for c in SUMABLES}
+    assert (totales["excesos"], totales["distancia_km"]) == (1, 0.1)
+
+
+def test_totales_de_una_patente_sin_datos(mcp, flota):
+    totales = salida(mcp, "resumen_flota", {**PERIODO_FLOTA, "patente": "SIN000"})["totales"]
+    assert totales == {
+        **dict.fromkeys(CAMPOS_TOTALES, 0),
+        "camiones": 1,
+        "camiones_sin_datos": 1,
+        "minutos_sin_datos": 23.6,
+    }
+
+
+def test_totales_sin_camiones(mcp_api, sesiones):
+    with sesiones() as db:
+        vacia = Organization(name="Vacía", invitation_code="CODIGO-3")
+        db.add(vacia)
+        db.commit()
+        crear_usuario(db, vacia, "nueva")
+    resumen = salida(Mcp(mcp_api, "nueva"), "resumen_flota")
+    assert resumen["totales"] == dict.fromkeys(CAMPOS_TOTALES, 0)
+
+
+def test_la_descripcion_del_resumen_menciona_los_totales(mcp):
+    texto = descripciones(mcp)["resumen_flota"]
+    assert re.search(r"\btotales\b", texto)
+    assert re.search(r"limite|límite|recort|tod[ao]s?\b", texto)
+
+
+# --- patente en las alertas ---------------------------------------------------
+
+
+def instalar(sesiones, equipo, patente, *, cerrada=False):
+    """El equipo queda (o estuvo, si `cerrada`) en el camión de esa patente."""
+    ahora = datetime.now(UTC)
+    with sesiones() as db:
+        db.add(
+            DeviceAssignment(
+                device_id=db.query(Device).filter_by(identifier=equipo).one().id,
+                truck_id=db.query(Truck).filter_by(plate=patente).one().id,
+                valid_from=ahora - timedelta(days=2),
+                valid_to=ahora - timedelta(days=1) if cerrada else None,
+            )
+        )
+        db.commit()
+
+
+def test_alertas_con_la_patente_del_camion(mcp, datos, sesiones):
+    instalar(sesiones, "EQUIPO-1", "SIN000", cerrada=True)
+    instalar(sesiones, "EQUIPO-1", "AB 123 CD")
+
+    (alerta,) = salida(mcp, "alertas_equipos")["items"]
+    assert alerta["patente"] == "AB 123 CD"
+    assert set(alerta) == {
+        "alerta_id", "equipo", "patente", "problema", "primera_vez", "ultima_vez",
+        "datos_rechazados",
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize("cerrada", [False, True])
+def test_alertas_sin_camion_traen_la_patente_vacia(mcp, datos, sesiones, cerrada):
+    if cerrada:
+        instalar(sesiones, "EQUIPO-1", "AB 123 CD", cerrada=True)
+    (alerta,) = salida(mcp, "alertas_equipos")["items"]
+    assert alerta["patente"] is None
+
+
+def test_la_patente_de_la_alerta_sale_limpia(mcp, datos, sesiones):
+    sucia = "AB\u202e  9\u200b9"
+    agregar_camion(sesiones, datos["camion"], sucia)
+    instalar(sesiones, "EQUIPO-1", sucia)
+    (alerta,) = salida(mcp, "alertas_equipos")["items"]
+    assert alerta["patente"] == "AB 99"
+
+
+def test_la_alerta_no_muestra_la_patente_de_otra_empresa(mcp, datos, sesiones):
+    instalar(sesiones, "EQUIPO-1", "ZZZ999")
+    alertas = salida(mcp, "alertas_equipos")
+    assert [a["patente"] for a in alertas["items"]] == [None]
+    assert "ZZZ999" not in serializar(alertas)
+
+
+def test_la_descripcion_de_las_alertas_explica_la_patente(mcp):
+    texto = descripciones(mcp)["alertas_equipos"]
+    assert "patente" in texto
+    assert re.search(r"\b(ahora|hoy|actual\w*)\b", texto)
+    # Un camión que dejó de reportar se busca en otra herramienta.
+    assert re.search(r"\breport", texto) and "sin señal" in texto
+    assert "flota_en_vivo" in texto

@@ -32,6 +32,7 @@ CAMPOS = {
     "lat",
     "long",
     "peak_at",
+    "ongoing",
 }
 
 
