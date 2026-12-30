@@ -417,13 +417,32 @@ def list_available_trucks(
     return [{"id": truck.id, "plate": truck.plate} for truck in trucks]
 
 
+def _query_utc(moment: datetime | None) -> datetime | None:
+    """Una fecha de la consulta, en UTC. Sin zona ya es UTC, como en `/reports`."""
+    if moment is None:
+        return None
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=UTC)
+    try:
+        return moment.astimezone(UTC)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Fecha fuera de rango") from None
+
+
 @trips_router.get("", response_model=list[schemas.TripResponse])
 def list_trips(
     charger_id: int | None = Query(default=None),
     truck_id: int | None = Query(default=None),
+    from_: datetime | None = Query(None, alias="from", description="Salida desde (ISO 8601)"),
+    to: datetime | None = Query(None, description="Salida hasta, inclusive (ISO 8601)"),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    start, end = _query_utc(from_), _query_utc(to)
+    if start is not None and end is not None and start > end:
+        raise HTTPException(
+            status_code=422, detail="`from` no puede ser posterior a `to`"
+        )
     query = db.query(models.Trip).filter(
         models.Trip.organization_id == current_user.organization_id
     )
@@ -431,6 +450,10 @@ def list_trips(
         query = query.filter(models.Trip.charger_id == charger_id)
     if truck_id is not None:
         query = query.filter(models.Trip.truck_id == truck_id)
+    if start is not None:
+        query = query.filter(models.Trip.departure_at >= start)
+    if end is not None:
+        query = query.filter(models.Trip.departure_at <= end)
     return query.order_by(
         models.Trip.departure_at.desc(), models.Trip.id.desc()
     ).all()

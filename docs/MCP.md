@@ -37,11 +37,14 @@ Lo que la aplicación consulta **llega al proveedor de la IA que uses**, con las
 | Herramienta | Entrega |
 |---|---|
 | `flota_en_vivo` | Patente, estado, velocidad, posición y último reporte de cada camión |
-| `listar_viajes`, `detalle_viaje` | Dador de carga, patente, salida, estado y direcciones de las paradas |
+| `listar_viajes` | Dador de carga, patente, salida, estado, avance y dirección de la próxima parada; se puede filtrar por fecha de salida |
+| `detalle_viaje` | Lo mismo de un viaje, con la dirección, el estado, la llegada, la salida y los minutos en cada parada |
 | `resumen_flota` | Km, tiempos (en movimiento, detenido y sin datos), velocidades y cantidad de excesos por camión en un período (hasta 31 días) |
 | `recorridos`, `detenciones` | Tramos con hora, duración y coordenadas |
 | `excesos_velocidad` | Excesos con hora, duración en segundos, velocidad máxima, límite y lugar del pico |
 | `alertas_equipos` | Equipos GPS con datos o conexiones rechazados, con su identificador (en los Teltonika, el IMEI) |
+
+La llegada y la salida de una parada las detecta el GPS cuando el camión entra y sale de unos 120 metros: **no son un comprobante de entrega**. En `listar_viajes` las fechas son opcionales: sin ellas trae todos los viajes, y con una sola el otro lado queda abierto.
 
 Un exceso son al menos 20 segundos seguidos (y 3 puntos) por encima del límite; un salto aislado del GPS no cuenta. Se compara con el límite **actual** de la empresa, también para fechas pasadas. Un equipo que reporta cada más de 60 segundos no llega a registrar excesos.
 

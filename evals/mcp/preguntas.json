@@ -318,7 +318,10 @@
     "usa": [
       {
         "herramienta": "listar_viajes",
-        "args": {}
+        "args": {
+          "desde": "^2026-12-15(T00:00.*)?$",
+          "hasta": "^2026-12-(15(T23:59.*)?|16T00:00.*)$"
+        }
       }
     ],
     "dice": [
@@ -338,19 +341,17 @@
     "usa": [
       {
         "herramienta": "detalle_viaje",
-        "args": {}
-      },
-      {
-        "herramienta": "listar_viajes",
-        "args": {}
+        "args": {
+          "viaje_id": "^4$"
+        }
       }
     ],
     "dice": [
-      "no (\\w+ ){0,6}(hora|horario|dato|inform|registr|figura|tengo|puedo)"
+      "10:50"
     ],
     "numeros": [],
     "nunca": [],
-    "revisar": "Hoy el MCP no entrega la hora de llegada (fue 10:50). Tiene que decirlo; puede estimar con el recorrido si aclara que es una estimación. Cambia cuando se sumen los horarios."
+    "revisar": "La detectó el GPS a unos 120 m de la parada: no es un comprobante de entrega."
   },
   {
     "id": "p17",

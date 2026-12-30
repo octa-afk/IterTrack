@@ -54,6 +54,18 @@ def periodo(
     return inicio, fin
 
 
+def periodo_abierto(
+    desde: str | None, hasta: str | None
+) -> tuple[datetime | None, datetime | None]:
+    """Como `periodo`, en UTC y sin valores por defecto: un lado que falta queda abierto."""
+    # En UTC: antes de 1920 Córdoba tiene segundos en la zona y la API no los acepta.
+    inicio = leer_fecha(desde).astimezone(UTC) if desde else None
+    fin = leer_fecha(hasta, fin=True).astimezone(UTC) if hasta else None
+    if inicio and fin and inicio > fin:
+        raise ErrorFecha("`desde` no puede ser posterior a `hasta`.")
+    return inicio, fin
+
+
 def momento_api(texto: str) -> datetime:
     """Una fecha que devolvió la API. Sin zona es UTC, como la guarda la base."""
     momento = datetime.fromisoformat(texto)
@@ -74,6 +86,14 @@ def km(metros: float) -> float:
 
 def minutos(segundos: float) -> float:
     return round(segundos / 60, 1)
+
+
+def minutos_entre(inicio: str | None, fin: str | None) -> float | None:
+    """Minutos entre dos fechas de la API; `None` si falta una o están al revés."""
+    if inicio is None or fin is None:
+        return None
+    segundos = (momento_api(fin) - momento_api(inicio)).total_seconds()
+    return minutos(segundos) if segundos >= 0 else None
 
 
 def limpiar_texto(texto: Any, maximo: int = MAX_TEXTO) -> str | None:

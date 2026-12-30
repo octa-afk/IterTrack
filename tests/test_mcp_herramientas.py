@@ -462,3 +462,278 @@ def test_un_error_interno_no_muestra_trazas(mcp, monkeypatch):
     monkeypatch.setattr("httpx.ASGITransport.handle_async_request", romper)
     mensaje = error(mcp, "flota_en_vivo")
     assert "error interno" in mensaje and "detalle-interno" not in mensaje
+
+
+# --- viajes por fecha y horarios de cada parada -----------------------------
+
+MINIMO = timedelta(microseconds=1)
+# El 5 de marzo de 2026 completo en hora de Córdoba (UTC-3).
+DIA = "2026-03-05"
+DIA_DESDE = datetime(2026, 3, 5, 3, 0, tzinfo=UTC)
+DIA_HASTA = datetime(2026, 3, 6, 3, 0, tzinfo=UTC) - MINIMO
+SOBRE = {"total", "mostrados", "recortado", "items"}
+CAMPOS_VIAJE = {"viaje_id", "estado", "dador", "patente", "salida"}
+CAMPOS_LISTADO = CAMPOS_VIAJE | {"paradas_entregadas", "paradas_total", "proxima_parada"}
+CAMPOS_PARADA = {
+    "orden", "direccion", "estado", "necesita_ubicacion", "llegada", "salida", "minutos_en_parada",
+}  # fmt: skip
+
+
+def agregar_viaje(sesiones, base_id, salida_utc, *, estado="planned", camion_id=None, paradas=()):
+    """Otro viaje de la misma empresa y el mismo dador que `base_id`. Devuelve su id."""
+    with sesiones() as db:
+        base = db.get(Trip, base_id)
+        viaje = Trip(
+            organization_id=base.organization_id,
+            charger_id=base.charger_id,
+            truck_id=camion_id,
+            departure_at=salida_utc,
+            status=estado,
+            stops=list(paradas),
+        )
+        db.add(viaje)
+        db.commit()
+        return viaje.id
+
+
+def listar(mcp, **args):
+    return [v["viaje_id"] for v in salida(mcp, "listar_viajes", args)["items"]]
+
+
+def sin_trazas(mensaje):
+    for rastro in ("Traceback", "OverflowError", "ValueError", "error interno", "inesperada"):
+        assert rastro not in mensaje, mensaje
+
+
+@pytest.fixture()
+def dia(datos, sesiones):
+    """Un viaje a cada lado de los dos bordes del día en Córdoba."""
+    momentos = {
+        "antes": DIA_DESDE - MINIMO,
+        "primero": DIA_DESDE,
+        "ultimo": DIA_HASTA,
+        "despues": DIA_HASTA + MINIMO,
+        "futuro": datetime(2099, 1, 1, 12, tzinfo=UTC),
+    }
+    ids = {n: agregar_viaje(sesiones, datos["viaje"], m) for n, m in momentos.items()}
+    return {**ids, "base": datos["viaje"]}
+
+
+def test_viajes_de_un_dia_completo_en_hora_de_cordoba(mcp, dia):
+    assert listar(mcp, desde=DIA, hasta=DIA) == [dia["ultimo"], dia["primero"]]
+    assert salida(mcp, "listar_viajes", {"desde": DIA, "hasta": DIA})["periodo"] == {
+        "desde": "2026-03-05T00:00:00-03:00",
+        "hasta": "2026-03-05T23:59:59-03:00",
+    }
+
+
+def test_viajes_con_una_sola_fecha_dejan_el_otro_lado_abierto(mcp, dia):
+    """Ni «24 h antes» ni «ahora»: entran los muy viejos y los que todavía no salieron."""
+    desde = salida(mcp, "listar_viajes", {"desde": DIA})
+    assert [v["viaje_id"] for v in desde["items"]] == [
+        dia["futuro"], dia["base"], dia["despues"], dia["ultimo"], dia["primero"],
+    ]  # fmt: skip
+    assert desde["periodo"] == {"desde": "2026-03-05T00:00:00-03:00", "hasta": None}
+
+    hasta = salida(mcp, "listar_viajes", {"hasta": "2026-12-31"})
+    assert [v["viaje_id"] for v in hasta["items"]] == [
+        dia["base"], dia["despues"], dia["ultimo"], dia["primero"], dia["antes"],
+    ]  # fmt: skip
+    assert hasta["periodo"] == {"desde": None, "hasta": "2026-12-31T23:59:59-03:00"}
+
+
+def test_viajes_con_hora_incluyen_los_dos_bordes(mcp, datos, sesiones):
+    agregar_viaje(sesiones, datos["viaje"], INICIO - MINIMO)
+    primero = agregar_viaje(sesiones, datos["viaje"], INICIO)
+    ultimo = agregar_viaje(sesiones, datos["viaje"], INICIO + timedelta(hours=1))
+    agregar_viaje(sesiones, datos["viaje"], INICIO + timedelta(hours=1) + MINIMO)
+
+    listado = salida(mcp, "listar_viajes", PERIODO)
+    assert [v["viaje_id"] for v in listado["items"]] == [ultimo, primero]
+    assert listado["periodo"] == {
+        "desde": "2026-03-05T09:00:00-03:00",
+        "hasta": "2026-03-05T10:00:00-03:00",
+    }
+    # Iguales es válido: lo que sale en ese instante.
+    assert listar(mcp, desde=PERIODO["desde"], hasta=PERIODO["desde"]) == [primero]
+
+
+def test_viajes_sin_fechas_no_cambian(mcp, dia):
+    listado = salida(mcp, "listar_viajes")
+
+    assert set(listado) == SOBRE  # sin `periodo`
+    assert [v["viaje_id"] for v in listado["items"]] == [
+        dia["futuro"], dia["base"], dia["despues"], dia["ultimo"], dia["primero"], dia["antes"],
+    ]  # fmt: skip
+    assert all(set(v) == CAMPOS_LISTADO for v in listado["items"])
+
+
+def test_filtrar_por_fecha_no_cambia_lo_que_trae_cada_viaje(mcp, dia):
+    todos = {v["viaje_id"]: v for v in salida(mcp, "listar_viajes")["items"]}
+    filtrado = salida(mcp, "listar_viajes", {"desde": "2026-12-20", "hasta": "2026-12-20"})
+
+    assert set(filtrado) == SOBRE | {"periodo"}
+    assert filtrado["items"] == [todos[dia["base"]]]
+
+
+def test_las_fechas_se_combinan_con_estado_patente_y_limite(mcp, datos, sesiones):
+    base, camion = datos["viaje"], datos["camion"]
+    propio = agregar_viaje(sesiones, base, INICIO, estado="done", camion_id=camion)
+    sin_camion = agregar_viaje(sesiones, base, INICIO + timedelta(hours=1), estado="done")
+    planificado = agregar_viaje(sesiones, base, INICIO + timedelta(hours=2), camion_id=camion)
+    agregar_viaje(sesiones, base, INICIO - timedelta(days=1), estado="done", camion_id=camion)
+    dia_pedido = {"desde": DIA, "hasta": DIA}
+
+    assert listar(mcp, **dia_pedido, estado="terminado") == [sin_camion, propio]
+    assert listar(mcp, **dia_pedido, patente="ab-123-cd") == [planificado, propio]
+    assert listar(mcp, **dia_pedido, patente="AB123CD", estado="terminado") == [propio]
+    recorte = salida(mcp, "listar_viajes", {**dia_pedido, "limite": 1})
+    assert (recorte["total"], recorte["mostrados"], recorte["recortado"]) == (3, 1, True)
+    assert recorte["items"][0]["viaje_id"] == planificado
+
+
+def test_viajes_sin_resultados_en_el_periodo(mcp, datos):
+    listado = salida(mcp, "listar_viajes", PERIODO)
+    assert (listado["total"], listado["items"], listado["recortado"]) == (0, [], False)
+    assert set(listado["periodo"]) == {"desde", "hasta"}
+
+
+@pytest.mark.parametrize("lado", ["desde", "hasta"])
+@pytest.mark.parametrize("fecha", ["ayer", "05/12/2026", "2026-13-01"])
+def test_viajes_con_fecha_invalida_dan_el_mensaje_de_recorridos(mcp, datos, lado, fecha):
+    mensaje = error(mcp, "listar_viajes", {lado: fecha})
+
+    assert "Fecha inválida" in mensaje
+    # Desde ahí: el SDK podría anteponer el nombre de la herramienta.
+    de_recorridos = error(mcp, "recorridos", {lado: fecha})
+    assert mensaje[mensaje.index("Fecha") :] == de_recorridos[de_recorridos.index("Fecha") :]
+
+
+@pytest.mark.parametrize(
+    ("desde", "hasta"),
+    [("2026-03-06", "2026-03-05"), (PERIODO["hasta"], PERIODO["desde"])],
+)
+def test_viajes_con_el_periodo_invertido_dan_un_error_claro(mcp, datos, desde, hasta):
+    mensaje = error(mcp, "listar_viajes", {"desde": desde, "hasta": hasta})
+
+    assert re.search(r"posterior|anterior", mensaje), mensaje
+    sin_trazas(mensaje)
+
+
+def test_viajes_con_una_fecha_extrema_no_muestran_trazas(mcp, datos):
+    """El fin del 31/12/9999 en Córdoba ya no entra en UTC."""
+    sin_trazas(error(mcp, "listar_viajes", {"hasta": "9999-12-31"}))
+
+
+def viaje_con_horarios(sesiones, base_id):
+    """Una parada por cada combinación de llegada y salida; `INICIO` son las 9 en Córdoba."""
+
+    def parada(seq, llegada, partida):
+        return TripStop(
+            seq=seq, address=f"Parada {seq}", lat=-31.4, lng=-64.1,
+            receiver="Receptor Propio",
+            arrived_at=None if llegada is None else INICIO + timedelta(seconds=llegada),
+            departed_at=None if partida is None else INICIO + timedelta(seconds=partida),
+        )  # fmt: skip
+
+    return agregar_viaje(
+        sesiones, base_id, INICIO,
+        paradas=[
+            parada(1, 0, 740),  # 12 min 20 s
+            parada(2, 1800, 1800),
+            parada(3, 3600, None),
+            parada(4, None, 3600),
+            parada(5, None, None),
+            parada(6, 3600, 1800),  # la salida es anterior a la llegada
+        ],
+    )  # fmt: skip
+
+
+def test_detalle_con_los_horarios_de_cada_parada(mcp, datos, sesiones):
+    viaje_id = viaje_con_horarios(sesiones, datos["viaje"])
+
+    paradas = salida(mcp, "detalle_viaje", {"viaje_id": viaje_id})["paradas"]
+    hora = "2026-03-05T{}-03:00".format
+    assert [(p["llegada"], p["salida"], p["minutos_en_parada"]) for p in paradas] == [
+        (hora("09:00:00"), hora("09:12:20"), 12.3),
+        (hora("09:30:00"), hora("09:30:00"), 0.0),
+        (hora("10:00:00"), None, None),
+        (None, hora("10:00:00"), None),
+        (None, None, None),
+        (hora("10:00:00"), hora("09:30:00"), None),
+    ]
+
+
+def _revisar_campos(mcp, datos, sesiones, *, nombres):
+    """Lista cerrada de campos: un dato nuevo que nadie decidió mostrar hace fallar el test."""
+    extra_viaje = {"chofer"} if nombres else set()
+    extra_parada = {"destinatario"} if nombres else set()
+    ids = [datos["viaje"], viaje_con_horarios(sesiones, datos["viaje"])]
+    detalles = [salida(mcp, "detalle_viaje", {"viaje_id": i}) for i in ids]
+    listado = salida(mcp, "listar_viajes", {"desde": DIA})
+
+    assert listado["total"] == 2
+    for viaje in listado["items"]:
+        assert set(viaje) == CAMPOS_LISTADO | extra_viaje
+    for detalle in detalles:
+        assert set(detalle) == CAMPOS_VIAJE | {"paradas"} | extra_viaje
+        for parada in detalle["paradas"]:
+            assert set(parada) == CAMPOS_PARADA | extra_parada
+    texto = serializar([listado, detalles])
+    for marcador in RESERVADOS:
+        assert marcador not in texto, marcador
+    for marcador in ("Chofer Propio", "Receptor Propio"):
+        assert (marcador in texto) is nombres, marcador
+
+
+def test_viajes_por_fecha_y_horarios_no_suman_datos_reservados(mcp, datos, sesiones):
+    _revisar_campos(mcp, datos, sesiones, nombres=False)
+
+
+def test_viajes_por_fecha_y_horarios_con_nombres(con_nombres, mcp_api, datos, sesiones):
+    _revisar_campos(Mcp(mcp_api, "jefa"), datos, sesiones, nombres=True)
+
+
+def test_viajes_por_fecha_no_muestran_los_de_otra_empresa(con_nombres, mcp_api, datos):
+    """Las dos empresas tienen un viaje que sale en el mismo instante."""
+    mismo_dia = {"desde": "2026-12-20", "hasta": "2026-12-20"}
+    propios = salida(Mcp(mcp_api, "lector"), "listar_viajes", mismo_dia)
+    ajenos = salida(Mcp(mcp_api, "lector2"), "listar_viajes", mismo_dia)
+
+    assert [v["viaje_id"] for v in propios["items"]] == [datos["viaje"]]
+    assert [v["viaje_id"] for v in ajenos["items"]] == [datos["viaje_ajeno"]]
+    assert "periodo" in propios
+    for marcador in AJENOS:
+        assert marcador not in serializar(propios), marcador
+
+
+def test_la_descripcion_de_las_fechas_de_viajes(mcp):
+    """Lo que el modelo tiene que saber, sin atarse a una redacción exacta."""
+    herramientas = {h["name"]: h for h in rpc(mcp.http, mcp.token, "tools/list")["tools"]}
+    esquema = herramientas["listar_viajes"]["inputSchema"]
+    assert list(esquema["properties"]) == ["desde", "hasta", "estado", "patente", "limite"]
+    assert not esquema.get("required")
+
+    de_reportes = herramientas["recorridos"]["inputSchema"]["properties"]
+    textos = {}
+    for lado in ("desde", "hasta"):
+        descripcion = esquema["properties"][lado]["description"]
+        assert descripcion != de_reportes[lado]["description"], lado
+        textos[lado] = " ".join(descripcion.lower().split())
+        # El valor por defecto de los reportes acá no corre.
+        assert not re.search(r"por defecto,? (son |es )?(las )?(24|ahora)", textos[lado]), lado
+        assert re.search(r"abiert|sin (límite|tope|fecha)|todos|vac[ií]|omit|no se", textos[lado])
+    juntos = " ".join(textos.values())
+    assert "yyyy-mm-dd" in juntos and "córdoba" in juntos
+    assert re.search(r"\bsalidas?\b|\bsalen?\b", juntos)
+    assert re.search(r"complet|enter[oa]|23:59|fin(al)? del día", textos["hasta"])
+
+
+def test_la_descripcion_del_detalle_aclara_de_donde_salen_las_horas(mcp):
+    herramientas = {h["name"]: h for h in rpc(mcp.http, mcp.token, "tools/list")["tools"]}
+    texto = " ".join(herramientas["detalle_viaje"]["description"].lower().split())
+
+    assert "gps" in texto
+    assert re.search(r"\b120 ?m(etros)?\b", texto)
+    assert re.search(r"\b(no|ni|tampoco)\b[^.]*(comprobante|constancia|prueba)", texto)
+    assert "entrega" in texto
