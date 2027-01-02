@@ -41,7 +41,7 @@ export default function ReportsPage() {
           {tabla && <span className="tag">{tabla.filas.length} filas</span>}
         </div>
 
-        <div className="seg rep-tipos" role="tablist" aria-label="Tipo de reporte">
+        <div className="pildoras rep-tipos" role="tablist" aria-label="Tipo de reporte">
           {REPORTES.map((r) => (
             <button
               key={r.kind}
@@ -73,11 +73,11 @@ export default function ReportsPage() {
           </div>
           <div className="field">
             <span>Período</span>
-            <div className="chips rep-periodos">
+            <div className="pildoras rep-periodos">
               {PERIODOS.map((p) => (
                 <button
                   key={p.value}
-                  className="chip"
+                  type="button"
                   aria-pressed={periodo === p.value}
                   onClick={() => setPeriodo(p.value)}
                 >

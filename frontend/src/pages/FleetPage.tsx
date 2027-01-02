@@ -50,12 +50,11 @@ export default function FleetPage() {
 
         <div className="fleet-bar">
           <FleetSearch />
-          <div className="chips" role="group" aria-label="Filtrar por estado">
+          <div className="pildoras" role="group" aria-label="Filtrar por estado">
             {CHIP_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
-                className="chip"
                 aria-pressed={filters.status === opt.value}
                 onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
               >
