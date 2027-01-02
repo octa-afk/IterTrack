@@ -18,13 +18,25 @@
 .marco{display:flex;min-width:0;min-height:0}
 .app .marco-hoja:has(> :nth-child(2)){grid-template-columns:minmax(0,1fr) var(--rp)}
 
-/* Contador, buscador y filtros como botones blancos. */
+/* Contador y buscador como botones blancos. */
 .app .marco-hoja .card-h .tag{background:var(--fl-card);border:1px solid var(--fl-edge);border-radius:10px;box-shadow:var(--fl-lift)}
 .marco-hoja .fleet-search{background:var(--fl-card);border:1px solid var(--fl-edge);border-radius:10px;box-shadow:var(--fl-lift)}
 .marco-hoja .fleet-search:focus-within{border-color:#2a52c4;box-shadow:0 0 0 1px #2a52c4}
-.marco-hoja .fleet-bar .seg{border-radius:11px;background:var(--fl-well)}
-.marco-hoja .fleet-bar .seg button{border-radius:9px}
-.marco-hoja .fleet-bar .seg button[aria-pressed='true']{background:var(--fl-card);box-shadow:var(--fl-lift)}
+
+/* Píldoras de selección: las mismas del panel de flota del mapa (`.listcard .chip` y `.listcard .seg`). */
+.app .marco-hoja .chips{gap:8px}
+.app .marco-hoja .chip{
+  padding:7px 13px;border:1px solid transparent;border-radius:1149px;font-size:12.5px;
+  background:var(--glass-thin);box-shadow:inset 0 0 0 1px var(--surface-line);color:var(--ink);
+}
+.app .marco-hoja .chip[aria-pressed='true']{background:var(--g-fill2);font-weight:600}
+.app .marco-hoja .seg{background:var(--g-fill);border-radius:1149px;padding:4px}
+.app .marco-hoja .seg button{border:0;border-radius:1149px;padding:9px 18px;background:transparent;color:var(--ink);font:500 13px Poppins,system-ui,sans-serif;cursor:pointer}
+.app .marco-hoja .seg button[aria-pressed='true']{background:#fff;font-weight:600;box-shadow:0 2px 6px rgba(25,45,95,.10)}
+:root[data-theme='dark'] .app .marco-hoja .seg button[aria-pressed='true']{background:rgba(147,175,255,.18);box-shadow:none}
+.app .marco-hoja .fleet-bar{flex-wrap:wrap}
+.app .marco-hoja .fleet-bar .chips{flex:none;margin:0}
+.app .marco-hoja .rep-tipos{display:inline-flex;flex-wrap:wrap;align-self:flex-start;gap:2px;margin-bottom:12px}
 
 /* La tabla, como hoja blanca dentro de una bandeja. */
 .marco-hoja :is(.fleet-wrap,.trips-wrap){padding:0 5px 5px;border-radius:14px;background:var(--fl-well)}
@@ -68,17 +80,12 @@
 .marco-hoja .trip-detail .unit-f{padding:0;border:0}
 .marco-hoja .trip-detail .unit-mapa{height:44px;border-radius:10px}
 
-/* ----- Reportes: filtros como botones blancos ----- */
+/* ----- Reportes: selectores como botones blancos ----- */
 .app .reports-page .marco-hoja .fleetcard{padding:18px 12px 12px 18px}
-.reports-page .marco-hoja .chip{
-  border:1px solid var(--fl-edge);border-radius:10px;background:var(--fl-card);box-shadow:var(--fl-lift);
-}
-.reports-page .marco-hoja .chip[aria-pressed='true']{background:#dfe8fd;border-color:transparent;color:#2a52c4;font-weight:600}
 .app .reports-page .marco-hoja :is(.sel-campo,.dtp-trigger){
   border:1px solid var(--fl-edge);border-radius:10px;background:var(--fl-card);box-shadow:var(--fl-lift);
 }
 .reports-page .marco-hoja .rep-acciones .btn-icono{border-radius:10px}
-:root[data-theme='dark'] .reports-page .marco-hoja .chip[aria-pressed='true']{background:rgba(147,175,255,.2);color:var(--ink)}
 
 :root[data-theme='dark'] .app .card.marco{
   background:rgba(28,42,82,.45);border-color:rgba(205,220,255,.16);
@@ -91,7 +98,6 @@
 :root[data-theme='dark'] .marco-hoja :is(.fleet-table,.trips-table) th{background:#17213d}
 :root[data-theme='dark'] .marco-hoja :is(.fleet-table,.trips-table) tbody tr:hover td{background:#1c2d55}
 :root[data-theme='dark'] .marco-hoja :is(.fleet-table,.trips-table) tbody tr.sel td{background:#22356a}
-:root[data-theme='dark'] .marco-hoja .fleet-bar .seg button[aria-pressed='true']{background:rgba(147,175,255,.18)}
 :root[data-theme='dark'] .marco-hoja .fleet-search:focus-within{border-color:#93afff;box-shadow:0 0 0 1px #93afff}
 
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){

@@ -41,12 +41,12 @@ export default function ReportsPage() {
           {tabla && <span className="tag">{tabla.filas.length} filas</span>}
         </div>
 
-        <div className="chips" role="tablist" aria-label="Tipo de reporte">
+        <div className="seg rep-tipos" role="tablist" aria-label="Tipo de reporte">
           {REPORTES.map((r) => (
             <button
               key={r.kind}
               role="tab"
-              className="chip"
+              type="button"
               aria-pressed={kind === r.kind}
               aria-selected={kind === r.kind}
               onClick={() => setKind(r.kind)}

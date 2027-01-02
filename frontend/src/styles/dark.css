@@ -40,8 +40,7 @@
 :root[data-theme='dark'] .side nav a:hover { background: rgba(205, 220, 255, 0.08); }
 :root[data-theme='dark'] .side nav a.on,
 :root[data-theme='dark'] .listcard .seg button[aria-pressed='true'],
-:root[data-theme='dark'] .listcard li.sel,
-:root[data-theme='dark'] .fleet-bar .seg button[aria-pressed='true'] {
+:root[data-theme='dark'] .listcard li.sel {
   background: rgba(147, 175, 255, 0.18);
   color: var(--ink);
   box-shadow: none;
