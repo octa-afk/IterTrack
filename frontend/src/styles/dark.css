@@ -256,7 +256,7 @@
 }
 
 /* Cristal de Rutas (ver `dashboard.css`), en oscuro. */
-:root[data-theme='dark'] .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger,.fleetcard .card-h .tag,.fleetcard .fleet-search,.fleet-bar .seg button[aria-pressed='true']) {
+:root[data-theme='dark'] .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger) {
   background: rgba(28, 42, 82, 0.6);
   border-color: rgba(205, 220, 255, 0.16);
   box-shadow: inset 0 1px 0 rgba(205, 220, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -266,5 +266,5 @@
   box-shadow: 0 0 0 1px #93afff;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root[data-theme='dark'] .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger,.fleetcard .card-h .tag,.fleetcard .fleet-search,.fleet-bar .seg button[aria-pressed='true']) { background: #0b1226; }
+  :root[data-theme='dark'] .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger) { background: #0b1226; }
 }

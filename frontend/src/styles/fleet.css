@@ -67,3 +67,74 @@
 .fleet-table th,
 .fleet-table td { text-align: center; }
 .fleet-table th button { justify-content: center; }
+
+/* ===== Camiones (escritorio): marco de cristal con tarjetas anidadas =====
+   De afuera hacia adentro: marco translúcido sobre el fondo de mapa, superficie
+   casi opaca y tarjetas anidadas. El cristal es sólo el marco. */
+.app .card.fleet-split{
+  display:flex;padding:8px;border-radius:24px;
+  background:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.85);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 18px 44px rgba(40,60,130,.2);
+}
+.fleet-surface{
+  --fl-surface:rgba(251,251,254,.94);--fl-well:#f1f3f8;--fl-card:#fff;
+  --fl-edge:rgba(11,23,51,.09);--fl-lift:0 2px 6px rgba(25,45,95,.10);
+  flex:1;display:grid;grid-template-columns:minmax(0,1fr) var(--rp);grid-template-rows:minmax(0,1fr);
+  min-width:0;min-height:0;overflow:hidden;border-radius:17px;background:var(--fl-surface);
+}
+.fleet-split .fleetcard{padding:18px 12px 12px 18px}
+
+/* Contador, buscador y filtros como botones blancos. */
+.fleet-split .card-h .tag{background:var(--fl-card);border:1px solid var(--fl-edge);border-radius:10px;box-shadow:var(--fl-lift)}
+.fleet-split .fleet-search{background:var(--fl-card);border:1px solid var(--fl-edge);border-radius:10px;box-shadow:var(--fl-lift)}
+.fleet-split .fleet-search:focus-within{border-color:#2a52c4;box-shadow:0 0 0 1px #2a52c4}
+.fleet-split .fleet-bar .seg{border-radius:11px;background:var(--fl-well)}
+.fleet-split .fleet-bar .seg button{border-radius:9px}
+.fleet-split .fleet-bar .seg button[aria-pressed='true']{background:var(--fl-card);box-shadow:var(--fl-lift)}
+
+/* La tabla, como hoja blanca dentro de una bandeja. */
+.fleet-split .fleet-wrap{padding:0 5px 5px;border-radius:14px;background:var(--fl-well)}
+.fleet-split .fleet-table{border-collapse:separate;border-spacing:0}
+.fleet-split .fleet-table th{background:var(--fl-well);padding:11px 10px 9px}
+.fleet-split .fleet-table td{background:var(--fl-card)}
+.fleet-split .fleet-table tbody tr:hover td{background:#f8f9fd}
+.fleet-split .fleet-table tbody tr.sel td{background:#eef3fe}
+.fleet-split .fleet-table tbody tr:first-child td:first-child{border-top-left-radius:10px}
+.fleet-split .fleet-table tbody tr:first-child td:last-child{border-top-right-radius:10px}
+.fleet-split .fleet-table tbody tr:last-child td:first-child{border-bottom-left-radius:10px}
+.fleet-split .fleet-table tbody tr:last-child td:last-child{border-bottom-right-radius:10px}
+.fleet-split .fleet-table tbody tr:last-child td{border-bottom:0}
+
+/* Detalle de unidad: bandeja con tarjetas blancas. */
+.fleet-split .unit{margin:12px 12px 12px 0;padding:5px;gap:5px;border:0;border-radius:14px;background:var(--fl-well)}
+.fleet-split .unit-empty{margin:0;padding:28px 20px;border-radius:10px;background:var(--fl-card)}
+.fleet-split .unit-h{padding:14px 14px 10px;border:0}
+.fleet-split .unit-body{gap:5px}
+.fleet-split .unit-datos{gap:5px;padding:0;border:0}
+.fleet-split .unit-datos div{padding:11px 13px;border-radius:10px;background:var(--fl-card)}
+.fleet-split .unit-stops{padding:14px;border-radius:10px;background:var(--fl-card)}
+.fleet-split .unit-stops:empty{display:none}
+.fleet-split .unit-f{padding:4px 0 0;border:0}
+.fleet-split .unit-mapa{height:44px;border-radius:10px}
+
+:root[data-theme='dark'] .app .card.fleet-split{
+  background:rgba(28,42,82,.45);border-color:rgba(205,220,255,.16);
+  box-shadow:inset 0 1px 0 rgba(205,220,255,.12),0 18px 44px rgba(0,0,0,.4);
+}
+:root[data-theme='dark'] .fleet-surface{
+  --fl-surface:rgba(16,30,62,.94);--fl-well:rgba(205,220,255,.07);--fl-card:#17264a;
+  --fl-edge:rgba(205,220,255,.14);--fl-lift:none;
+}
+:root[data-theme='dark'] .fleet-split .fleet-table th{background:#17213d}
+:root[data-theme='dark'] .fleet-split .fleet-table tbody tr:hover td{background:#1c2d55}
+:root[data-theme='dark'] .fleet-split .fleet-table tbody tr.sel td{background:#22356a}
+:root[data-theme='dark'] .fleet-split .fleet-bar .seg button[aria-pressed='true']{background:rgba(147,175,255,.18)}
+:root[data-theme='dark'] .fleet-split .fleet-search:focus-within{border-color:#93afff;box-shadow:0 0 0 1px #93afff}
+
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .app .card.fleet-split{background:#e6ebf6;-webkit-backdrop-filter:none;backdrop-filter:none}
+  :root[data-theme='dark'] .app .card.fleet-split{background:#0b1226}
+  .fleet-surface{--fl-surface:#fbfbfe}
+  :root[data-theme='dark'] .fleet-surface{--fl-surface:#101e3e}
+}

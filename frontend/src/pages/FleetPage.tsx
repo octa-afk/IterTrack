@@ -39,6 +39,7 @@ export default function FleetPage() {
   return (
     <div className="section-page solo">
       <div className="card fleet-split">
+      <div className="fleet-surface">
       <div className="fleetcard">
         <div className="card-h">
           <h3>Camiones</h3>
@@ -133,6 +134,7 @@ export default function FleetPage() {
       </div>
 
       <UnitPanel />
+      </div>
       </div>
     </div>
   );
