@@ -7,7 +7,7 @@ from typing import Any, TypedDict
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -140,11 +140,21 @@ app.include_router(oauth_router)
 for path in McpGate.PATHS:
     app.router.routes.append(Route(path, endpoint=mcp_gate, include_in_schema=False))
 
+class HashedAssets(StaticFiles):
+    """Archivos con el hash en el nombre: nunca cambian, el navegador no los vuelve a pedir."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 # Only the hashed build assets are exposed as files; every route is answered
 # with index.html so React Router owns the client-side routing.
 app.mount(
     "/assets",
-    StaticFiles(directory=FRONTEND_DIST / "assets", check_dir=False),
+    HashedAssets(directory=FRONTEND_DIST / "assets", check_dir=False),
     name="assets",
 )
 
@@ -156,7 +166,8 @@ def _index() -> FileResponse:
             status_code=503,
             detail="Frontend build not found. Run: npm --prefix frontend run build",
         )
-    return FileResponse(target)
+    # El index nombra los archivos de la versión actual: se revalida siempre.
+    return FileResponse(target, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")

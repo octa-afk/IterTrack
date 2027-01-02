@@ -50,7 +50,8 @@ function copiar(origen: HTMLCanvasElement): string | null {
  */
 export function capturarFondoMapa(): Promise<void> {
   const mapa = baseActual();
-  if (!mapa) return Promise.resolve();
+  /* Un mapa a medio cargar se copia en negro: mejor la captura anterior o la de respaldo. */
+  if (!mapa?.isStyleLoaded()) return Promise.resolve();
   return new Promise((resolver) => {
     const terminar = () => {
       window.clearTimeout(espera);

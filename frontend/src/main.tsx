@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { iniciarModalidad } from './lib/modalidad';
 import { iniciarTema } from './lib/tema';
+import { recargarSiCambioLaVersion } from './lib/diferida';
+/* Antes que los propios, que los corrigen: si viajaran con el mapa, llegarían después y ganarían. */
+import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles/base.css';
 import './styles/dashboard.css';
 import './styles/mobile.css';
@@ -20,6 +24,7 @@ import './styles/geocercas.css';
 import './styles/motion.css';
 import './styles/dark.css';
 
+recargarSiCambioLaVersion();
 iniciarTema();
 iniciarModalidad();
 

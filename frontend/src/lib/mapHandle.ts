@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type { Map as LeafletMap } from 'leaflet';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 
@@ -10,9 +11,23 @@ import type { Map as MaplibreMap } from 'maplibre-gl';
  * limpia la referencia.
  */
 let actual: LeafletMap | null = null;
+const oyentes = new Set<() => void>();
 
 export function registrarMapa(map: LeafletMap | null): void {
   actual = map;
+  oyentes.forEach((oyente) => oyente());
+}
+
+function suscribirMapa(oyente: () => void): () => void {
+  oyentes.add(oyente);
+  return () => {
+    oyentes.delete(oyente);
+  };
+}
+
+/** El mapa como estado: se carga aparte y puede aparecer después que la sección. */
+export function useMapa(): LeafletMap | null {
+  return useSyncExternalStore(suscribirMapa, mapaActual);
 }
 
 export function mapaActual(): LeafletMap | null {

@@ -1,24 +1,41 @@
+import { Suspense, useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { DashboardLayout } from './components/DashboardLayout';
-import { MobileLayout } from './mobile/MobileLayout';
 import { useBarraSistema } from './mobile/useBarraSistema';
 import { useMediaQuery } from './mobile/useMediaQuery';
-import LoginPage from './pages/LoginPage';
-import AutorizarPage from './pages/AutorizarPage';
-import RegisterPage from './pages/RegisterPage';
-import MapPage from './pages/MapPage';
-import FleetPage from './pages/FleetPage';
-import TripsPage from './pages/TripsPage';
-import GeofencesPage from './pages/GeofencesPage';
-import ReportsPage from './pages/ReportsPage';
-import SettingsPage from './pages/SettingsPage';
-import MobileMapPage from './mobile/MobileMapPage';
-import MobileFleetPage from './mobile/MobileFleetPage';
-import MobileTripsPage from './mobile/MobileTripsPage';
-import MobileGeofencesPage from './mobile/MobileGeofencesPage';
-import MobileReportsPage from './mobile/MobileReportsPage';
-import MobileSettingsPage from './mobile/MobileSettingsPage';
 import { useAtajoLogo } from './lib/logoVariante';
+import { adelantar, diferida } from './lib/diferida';
+import LoginPage from './pages/LoginPage';
+
+/*
+ * Cada pantalla es un archivo aparte: el ingreso no espera al mapa ni a los
+ * reportes. Las de este dispositivo se adelantan cuando el navegador queda libre.
+ */
+const RegisterPage = diferida(() => import('./pages/RegisterPage'));
+const AutorizarPage = diferida(() => import('./pages/AutorizarPage'));
+
+const escritorio = {
+  Layout: diferida(() =>
+    import('./components/DashboardLayout').then((m) => ({ default: m.DashboardLayout })),
+  ),
+  Mapa: diferida(() => import('./pages/MapPage')),
+  Camiones: diferida(() => import('./pages/FleetPage')),
+  Rutas: diferida(() => import('./pages/TripsPage')),
+  Geocercas: diferida(() => import('./pages/GeofencesPage')),
+  Reportes: diferida(() => import('./pages/ReportsPage')),
+  Ajustes: diferida(() => import('./pages/SettingsPage')),
+};
+
+const movil = {
+  Layout: diferida(() =>
+    import('./mobile/MobileLayout').then((m) => ({ default: m.MobileLayout })),
+  ),
+  Mapa: diferida(() => import('./mobile/MobileMapPage')),
+  Camiones: diferida(() => import('./mobile/MobileFleetPage')),
+  Rutas: diferida(() => import('./mobile/MobileTripsPage')),
+  Geocercas: diferida(() => import('./mobile/MobileGeofencesPage')),
+  Reportes: diferida(() => import('./mobile/MobileReportsPage')),
+  Ajustes: diferida(() => import('./mobile/MobileSettingsPage')),
+};
 
 /*
  * Rutas espejo de los handlers de FastAPI (`source/main.py`): cada una
@@ -39,32 +56,35 @@ export default function App() {
   const mobile = useMediaQuery(MOBILE_DEVICE);
   useAtajoLogo();
   useBarraSistema(mobile);
+  useEffect(() => adelantar(Object.values(mobile ? movil : escritorio)), [mobile]);
 
   return (
+    <Suspense fallback={null}>
     <Routes>
       <Route path="/" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       {/* Permiso para una aplicación MCP: sin shell, igual en los dos diseños. */}
       <Route path="/autorizar" element={<AutorizarPage />} />
       {mobile ? (
-        <Route element={<MobileLayout />}>
-          <Route path="/map" element={<MobileMapPage />} />
-          <Route path="/fleet" element={<MobileFleetPage />} />
-          <Route path="/viajes" element={<MobileTripsPage />} />
-          <Route path="/geocercas" element={<MobileGeofencesPage />} />
-          <Route path="/reportes" element={<MobileReportsPage />} />
-          <Route path="/ajustes" element={<MobileSettingsPage />} />
+        <Route element={<movil.Layout />}>
+          <Route path="/map" element={<movil.Mapa />} />
+          <Route path="/fleet" element={<movil.Camiones />} />
+          <Route path="/viajes" element={<movil.Rutas />} />
+          <Route path="/geocercas" element={<movil.Geocercas />} />
+          <Route path="/reportes" element={<movil.Reportes />} />
+          <Route path="/ajustes" element={<movil.Ajustes />} />
         </Route>
       ) : (
-        <Route element={<DashboardLayout />}>
-          <Route path="/map" element={<MapPage />} />
-          <Route path="/fleet" element={<FleetPage />} />
-          <Route path="/viajes" element={<TripsPage />} />
-          <Route path="/geocercas" element={<GeofencesPage />} />
-          <Route path="/reportes" element={<ReportsPage />} />
-          <Route path="/ajustes" element={<SettingsPage />} />
+        <Route element={<escritorio.Layout />}>
+          <Route path="/map" element={<escritorio.Mapa />} />
+          <Route path="/fleet" element={<escritorio.Camiones />} />
+          <Route path="/viajes" element={<escritorio.Rutas />} />
+          <Route path="/geocercas" element={<escritorio.Geocercas />} />
+          <Route path="/reportes" element={<escritorio.Reportes />} />
+          <Route path="/ajustes" element={<escritorio.Ajustes />} />
         </Route>
       )}
     </Routes>
+    </Suspense>
   );
 }

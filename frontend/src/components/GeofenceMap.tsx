@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import type { Geofence } from '../api/types';
 import { redondearRadio } from '../lib/geocercas';
-import { mapaActual } from '../lib/mapHandle';
+import { mapaActual, useMapa } from '../lib/mapHandle';
 import { useTema } from '../lib/tema';
 import type { Borrador } from '../state/useGeofences';
 import { useDashboard } from '../state/useDashboard';
@@ -34,6 +34,7 @@ const manija = (clase: string) =>
 export function GeofenceMap({ zonas, borrador, onCambiar, onElegir, margen }: Props) {
   const { tema } = useTema();
   const { ready } = useDashboard();
+  const mapa = useMapa();
   const color = tema === 'dark' ? '#93afff' : '#2a52c4';
   const editando = borrador !== null;
   const idEditado = borrador?.id ?? null;
@@ -60,7 +61,7 @@ export function GeofenceMap({ zonas, borrador, onCambiar, onElegir, margen }: Pr
 
   /* Las zonas guardadas. Mientras se edita una, las demás quedan de referencia. */
   useEffect(() => {
-    const map = mapaActual();
+    const map = mapa;
     if (!map || !zonas) return;
     const capa = L.layerGroup().addTo(map);
     for (const zona of zonas) {
@@ -86,25 +87,25 @@ export function GeofenceMap({ zonas, borrador, onCambiar, onElegir, margen }: Pr
     return () => {
       capa.remove();
     };
-  }, [zonas, idEditado, editando, color]);
+  }, [mapa, zonas, idEditado, editando, color]);
 
   /* Primer encuadre de la sección: todas las zonas. Espera a `ready` porque
      `MapView` encuadra la flota cuando llega y ganaría el último. */
   const encuadrado = useRef(false);
   useEffect(() => {
-    if (!ready || !zonas || encuadrado.current || editando) return;
+    if (!mapa || !ready || !zonas || encuadrado.current || editando) return;
     encuadrado.current = true;
     if (!zonas.length) return;
     const limites = L.latLngBounds([]);
     for (const z of zonas) limites.extend(L.latLng(z.lat, z.lng).toBounds(z.radius_m * 2));
     encuadrar(limites, 14);
-  }, [ready, zonas, editando]);
+  }, [mapa, ready, zonas, editando]);
 
   /* La zona en edición: círculo y dos manijas, centro y borde. */
   const piezas = useRef<{ circulo: L.Circle; centro: L.Marker; radio: L.Marker } | null>(null);
   const arrastrandoRadio = useRef(false);
   useEffect(() => {
-    const map = mapaActual();
+    const map = mapa;
     const inicial = ultimo.current.borrador;
     if (!map || !editando || !ready || !inicial) return;
     encuadrado.current = true;
@@ -159,7 +160,7 @@ export function GeofenceMap({ zonas, borrador, onCambiar, onElegir, margen }: Pr
       piezas.current = null;
       arrastrandoRadio.current = false;
     };
-  }, [editando, idEditado, ready, color]);
+  }, [mapa, editando, idEditado, ready, color]);
 
   useEffect(() => {
     const p = piezas.current;

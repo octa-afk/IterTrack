@@ -53,6 +53,8 @@ def test_built_js_asset_is_served(client):
     response = client.get(f"/assets/{asset}")
     assert response.status_code == 200
     assert "javascript" in response.headers["content-type"]
+    assert "immutable" in response.headers["cache-control"]
+    assert client.get("/").headers["cache-control"] == "no-cache"
 
 
 def test_missing_build_returns_503(client, monkeypatch, tmp_path):

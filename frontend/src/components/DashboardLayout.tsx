@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { clearToken } from '../api/client';
 import { DashboardProvider } from '../state/DashboardProvider';
 import { Sidebar } from './Sidebar';
-import MapView from './MapView';
+import { LimiteError } from './LimiteError';
 import { FondoMapa } from './FondoMapa';
 import { capturarFondoMapa } from '../lib/fondoMapa';
+
+/* Leaflet y MapLibre son más de la mitad de la app: se piden recién al ver un mapa. */
+const MapView = lazy(() => import('./MapView'));
 
 const NAV_KEY = 'itertrack-nav';
 
@@ -28,6 +31,10 @@ export function DashboardLayout() {
   const [navOpen, setNavOpen] = useState(() => localStorage.getItem(NAV_KEY) !== '0');
   /* Panel y Geocercas trabajan sobre el mapa; las demás secciones lo tapan. */
   const conMapa = pathname === '/map' || pathname === '/geocercas';
+
+  /* El mapa se monta la primera vez que hace falta y después queda montado. */
+  const [mapaVisto, setMapaVisto] = useState(conMapa);
+  if (conMapa && !mapaVisto) setMapaVisto(true);
 
   /* Al dejar el mapa se toma la captura que se desenfoca de fondo. */
   const veniaDelMapa = useRef(conMapa);
@@ -78,10 +85,22 @@ export function DashboardLayout() {
         </button>
         <div className="content">
           <div className={conMapa ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!conMapa}>
-            <MapView />
+            <Suspense fallback={null}>{mapaVisto && <MapView />}</Suspense>
           </div>
           {!conMapa && <FondoMapa />}
-          <Outlet />
+          <LimiteError key={pathname}>
+            <Suspense
+              fallback={
+                conMapa ? null : (
+                  <div className="section-page solo" aria-busy="true">
+                    <div className="card hoja" />
+                  </div>
+                )
+              }
+            >
+              <Outlet />
+            </Suspense>
+          </LimiteError>
         </div>
       </div>
     </DashboardProvider>

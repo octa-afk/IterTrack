@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Map as LeafletMap } from 'leaflet';
 import { clearToken } from '../api/client';
-import MapView from '../components/MapView';
 import { DashboardProvider } from '../state/DashboardProvider';
 import { MobileDrawer } from './MobileDrawer';
 import type { MobileOutletContext } from './context';
+
+const MapView = lazy(() => import('../components/MapView'));
 
 const TITULOS: Record<string, string> = {
   '/map': 'Panel',
@@ -61,7 +62,9 @@ export function MobileLayout() {
     <DashboardProvider>
       <div className="m-app">
         <div className={conMapa ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!conMapa} inert={drawerOpen}>
-          <MapView onReady={handleReady} showZoomControl={false} fitSelection />
+          <Suspense fallback={null}>
+            <MapView onReady={handleReady} showZoomControl={false} fitSelection />
+          </Suspense>
         </div>
 
         <div className="m-content" inert={drawerOpen}>
