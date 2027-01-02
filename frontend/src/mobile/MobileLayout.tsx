@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Map as LeafletMap } from 'leaflet';
 import { clearToken } from '../api/client';
+import { AvisosAlertas } from '../components/AvisosAlertas';
 import { DashboardProvider } from '../state/DashboardProvider';
 import { MobileDrawer } from './MobileDrawer';
 import type { MobileOutletContext } from './context';
@@ -60,6 +61,7 @@ export function MobileLayout() {
 
   return (
     <DashboardProvider>
+      <AvisosAlertas />
       <div className="m-app">
         <div className={conMapa ? 'mapbox' : 'mapbox mapbox-off'} aria-hidden={!conMapa} inert={drawerOpen}>
           <Suspense fallback={null}>

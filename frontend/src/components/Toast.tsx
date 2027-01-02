@@ -18,9 +18,12 @@ interface Props {
   /** Texto a mostrar; vacío = sin aviso. */
   mensaje: string;
   onCerrar: () => void;
+  /** Milisegundos a la vista; por defecto, según el tipo. */
+  duracion?: number;
+  accion?: { etiqueta: string; onElegir: () => void };
 }
 
-export function Toast({ kind, mensaje, onCerrar }: Props) {
+export function Toast({ kind, mensaje, onCerrar, duracion = DURACION_MS[kind], accion }: Props) {
   const [saliendo, setSaliendo] = useState(false);
   // `onCerrar` suele ser una función nueva en cada render: si fuera dependencia
   // del efecto, cualquier cambio de la página reiniciaría el tiempo del aviso.
@@ -35,13 +38,13 @@ export function Toast({ kind, mensaje, onCerrar }: Props) {
     const espera = window.setTimeout(() => {
       setSaliendo(true);
       retiro = window.setTimeout(() => cerrar.current(), SALIDA_MS);
-    }, DURACION_MS[kind]);
+    }, duracion);
     return () => {
       window.clearTimeout(espera);
       window.clearTimeout(retiro);
       setSaliendo(false);
     };
-  }, [mensaje, kind]);
+  }, [mensaje, duracion]);
 
   if (!mensaje) return null;
 
@@ -55,6 +58,18 @@ export function Toast({ kind, mensaje, onCerrar }: Props) {
       >
         <StateIcon kind={kind === 'error' ? 'alert' : 'ok'} />
         <span>{mensaje}</span>
+        {accion && (
+          <button
+            type="button"
+            className="toast-accion"
+            onClick={(e) => {
+              e.stopPropagation();
+              accion.onElegir();
+            }}
+          >
+            {accion.etiqueta}
+          </button>
+        )}
       </div>
     </div>,
     document.body,

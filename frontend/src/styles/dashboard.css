@@ -565,6 +565,14 @@
     animation:toast-entra .24s cubic-bezier(.2,.8,.2,1);
   }
   @media (prefers-reduced-transparency:reduce){.toast{background:#f6f8fd;-webkit-backdrop-filter:none;backdrop-filter:none}}
+  /* Un aviso de alerta y el de una acción propia pueden coincidir: el segundo va debajo. */
+  .toast-zona ~ .toast-zona{transform:translateY(60px)}
+  .toast-accion{
+    flex:none;margin:-4px -6px -4px 0;padding:7px 12px;border:0;border-radius:12px;cursor:pointer;
+    background:var(--g-fill);color:inherit;font:600 13px Poppins,system-ui,sans-serif;
+  }
+  .toast-accion:hover{background:var(--g-fill2)}
+  .toast-accion:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
   .toast--sale{animation:toast-sale .22s ease-in forwards}
   @keyframes toast-entra{from{opacity:0;transform:translateY(-16px) scale(.98)}to{opacity:1;transform:none}}
   @keyframes toast-sale{to{opacity:0;transform:translateY(-12px)}}

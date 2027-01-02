@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { clearToken } from '../api/client';
 import { DashboardProvider } from '../state/DashboardProvider';
 import { Sidebar } from './Sidebar';
+import { AvisosAlertas } from './AvisosAlertas';
 import { LimiteError } from './LimiteError';
 import { FondoMapa } from './FondoMapa';
 import { capturarFondoMapa } from '../lib/fondoMapa';
@@ -62,6 +63,7 @@ export function DashboardLayout() {
 
   return (
     <DashboardProvider>
+      <AvisosAlertas />
       <div className={`app${navOpen ? '' : ' nav-off'}${conMapa ? '' : ' app-section'}`}>
         <Sidebar navOpen={navOpen} onToggleNav={toggleNav} onLogout={handleLogout} />
         {/*
