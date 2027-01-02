@@ -21,6 +21,7 @@ import './styles/reports.css';
 import './styles/hoja.css';
 import './styles/ajustes.css';
 import './styles/geocercas.css';
+import './styles/movil.css';
 import './styles/motion.css';
 import './styles/dark.css';
 

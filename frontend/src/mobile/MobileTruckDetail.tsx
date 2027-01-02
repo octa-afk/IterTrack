@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { StopTimeline } from '../components/StopTimeline';
 import { StateIcon } from '../components/StateIcon';
 import { STATUS, ago, formatDistance, formatMinutes, rumboCardinal } from '../lib/trucks';
@@ -7,7 +7,7 @@ import { useSeguimientoViaje } from '../state/seguimientoViaje';
 import { useDashboard } from '../state/useDashboard';
 import { useNextStop } from '../state/useNextStop';
 import { Sparkline } from '../components/Sparkline';
-import { Icon } from './icons';
+import { CabeceraDetalle, Grupo, Pie } from './Piezas';
 
 /*
  * Detalle del camión (`/fleet?truck=<id>`). Se reusa el mismo contexto que el
@@ -17,6 +17,8 @@ import { Icon } from './icons';
 export default function MobileTruckDetail({ id }: { id: number }) {
   const { trucks, ready, fleetError, role, select } = useDashboard();
   const navigate = useNavigate();
+  /* Desde un viaje se vuelve al viaje; desde cualquier otro lado, a la lista. */
+  const desdeViaje = (useLocation().state as { desdeViaje?: boolean } | null)?.desdeViaje;
   const truck = trucks.find((item) => item.id === id) ?? null;
   const nextStop = useNextStop(truck?.id ?? null, truck?.lat ?? null, truck?.lng ?? null);
 
@@ -47,120 +49,100 @@ export default function MobileTruckDetail({ id }: { id: number }) {
 
   return (
     <section className="m-screen">
-      <header className="m-appbar">
-        <button
-          className="m-btn-round"
-          type="button"
-          onClick={() => navigate('/fleet')}
-          aria-label="Volver a camiones"
-        >
-          <Icon name="back" />
-        </button>
-        <div className="m-appbar__text">
-          <h1>
-            {truck?.plate ?? (!ready ? 'Cargando…' : fleetError ? 'Sin datos' : 'No encontrado')}
-          </h1>
-          {truck && estado && (
-            <div className="m-appbar__sub">
+      <CabeceraDetalle
+        titulo={truck?.plate ?? (!ready ? 'Cargando…' : fleetError ? 'Sin datos' : 'No encontrado')}
+        sub={
+          truck &&
+          estado && (
+            <>
               <StateIcon kind={truck.active ? truck.status : 'stop'} />
-              {estado.label} · {truck.updated ? ago(truck.updated) : 'Sin señal'}
-            </div>
-          )}
-        </div>
-      </header>
+              {estado.label} · {truck.updated ? ago(truck.updated) : 'sin señal'}
+            </>
+          )
+        }
+        volver={() => (desdeViaje ? navigate(-1) : navigate('/fleet'))}
+        etiquetaVolver={desdeViaje ? 'Volver al viaje' : 'Volver a camiones'}
+      />
 
       {truck ? (
         <>
-          <div className="m-stats">
-            <div className="m-stat">
-              <div className="m-label">Velocidad (km/h)</div>
-              <div className="m-stat__value m-stat__value--big">
-                {truck.active && truck.status !== 'stop' ? truck.speed : '—'}
-              </div>
-            </div>
-            <div className="m-stat">
-              <div className="m-label">Combustible</div>
-              <div className="m-stat__value">
-                {truck.fuel != null ? `${truck.fuel}%` : '—'}
-              </div>
-            </div>
-            <div className="m-stat">
-              <div className="m-label">Chofer</div>
-              <div className="m-stat__value">{truck.driver || '—'}</div>
-            </div>
-            <div className="m-stat">
-              <div className="m-label">Rumbo</div>
-              <div className="m-stat__value">
+          <div className="m-grupo">
+            <div className="m-grupo__caja">
+              <div className="m-veloc">
+                <b>{truck.active && truck.status !== 'stop' ? truck.speed : '—'}</b>
+                <span>km/h</span>
                 {truck.updated ? (
-                  <>
+                  <span className="m-veloc__rumbo">
                     <svg
-                      width="16"
-                      height="16"
+                      width="14"
+                      height="14"
                       viewBox="0 0 24 24"
-                      fill="var(--m-accent)"
+                      fill="var(--m-primary)"
                       style={{ transform: `rotate(${truck.heading}deg)` }}
                       aria-hidden="true"
                     >
                       <path d="M12 2.5l7.5 19-7.5-4.4-7.5 4.4z" />
                     </svg>
                     {Math.round(truck.heading)}° {rumboCardinal(truck.heading)}
-                  </>
-                ) : (
-                  '—'
-                )}
+                  </span>
+                ) : null}
               </div>
+              {truck.history.length > 1 && (
+                <div className="m-veloc__grafico">
+                  <Sparkline data={truck.history} />
+                </div>
+              )}
+              <dl className="m-datos">
+                <div>
+                  <dt>Chofer</dt>
+                  <dd>{truck.driver || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Combustible</dt>
+                  <dd>{truck.fuel != null ? `${truck.fuel}%` : '—'}</dd>
+                </div>
+              </dl>
             </div>
           </div>
 
-          <div className="m-row-card">
-            <span>Próxima parada</span>
-            <span>
-              {nextStop?.state === 'ok'
-                ? `${formatDistance(nextStop.distanceM)} · ${formatMinutes(nextStop.durationS)}`
-                : nextStop?.state === 'no-route'
-                  ? 'Sin ruta disponible'
-                  : 'Sin viaje abierto'}
-            </span>
-          </div>
-
-          {sinViaje && puedeAsignar && (
-            <button
-              className="m-btn-soft m-detalle__ruta"
-              type="button"
-              onClick={() => navigate(`/viajes?camion=${truck.id}`)}
-            >
-              <Icon name="plus" size={18} />
-              Agregar ruta
-            </button>
-          )}
           {paradas.length > 0 && (
-            <section className="m-rutas m-detalle__paradas" aria-label="Paradas del viaje">
-              <div className="m-card m-rutas-stops">
-                <StopTimeline key={truck.id} stops={paradas} truck={truck} movil />
-              </div>
-            </section>
+            <div className="m-rutas">
+              <Grupo>
+                <div className="m-paradas">
+                  <StopTimeline key={truck.id} stops={paradas} truck={truck} movil />
+                </div>
+                {nextStop?.state === 'ok' && (
+                  <p className="m-proxima">
+                    Próxima parada a {formatDistance(nextStop.distanceM)} ·{' '}
+                    {formatMinutes(nextStop.durationS)}
+                  </p>
+                )}
+              </Grupo>
+            </div>
           )}
+          {sinViaje && <p className="m-empty">Sin viaje abierto.</p>}
 
-          <div className="m-chart">
-            <p>Velocidad reciente</p>
-            {truck.history.length > 1 ? (
-              <Sparkline data={truck.history} />
-            ) : (
-              <p className="m-empty">Todavía no hay suficientes reportes.</p>
+          <Pie>
+            {sinViaje && puedeAsignar && (
+              <button
+                className="m-pie__sec"
+                type="button"
+                onClick={() => navigate(`/viajes?camion=${truck.id}`)}
+              >
+                Agregar ruta
+              </button>
             )}
-          </div>
-
-          <button
-            className="m-btn-dark m-cta"
-            type="button"
-            onClick={() => {
-              select(id);
-              navigate('/map');
-            }}
-          >
-            <Icon name="pin" size={20} />
-            Ver en el mapa
-          </button>
+            <button
+              className="m-pie__btn"
+              type="button"
+              onClick={() => {
+                select(id);
+                navigate('/map');
+              }}
+            >
+              Ver en el mapa
+            </button>
+          </Pie>
         </>
       ) : (
         <p className="m-empty" role="status">

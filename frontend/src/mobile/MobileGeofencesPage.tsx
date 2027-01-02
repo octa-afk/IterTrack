@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GeofenceMap } from '../components/GeofenceMap';
 import { GeofenceForm, GeofenceTabs, type Pestana } from '../components/Geofences';
 import { Toast } from '../components/Toast';
 import { mapaActual } from '../lib/mapHandle';
 import { borradorDe, borradorNuevo, useGeofences } from '../state/useGeofences';
-import type { MobileOutletContext } from './context';
 import { Icon } from './icons';
+import { Cabecera, Pie } from './Piezas';
 
 /* Alto de la hoja de edición: el mismo 56% de `.geo-hoja`. */
 const ALTO_HOJA = 0.56;
@@ -20,7 +20,6 @@ const ALTO_HOJA = 0.56;
 export default function MobileGeofencesPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { openDrawer } = useOutletContext<MobileOutletContext>();
   const geo = useGeofences();
   const { borrador, setBorrador, zonas, puedeEditar } = geo;
   const [pestana, setPestana] = useState<Pestana>('zonas');
@@ -52,34 +51,27 @@ export default function MobileGeofencesPage() {
       <Toast kind="ok" mensaje={geo.aviso} onCerrar={() => geo.setAviso('')} />
       {zona === null ? (
         <>
-          <header className="m-appbar">
-            <button
-              className="m-btn-round"
-              type="button"
-              onClick={openDrawer}
-              aria-label="Abrir menú"
-            >
-              <Icon name="menu" />
-            </button>
-            <h1>Geocercas</h1>
-            {zonas && <span className="m-count">{zonas.length}</span>}
-            {puedeEditar && (
-              <button
-                className="m-btn-round"
-                type="button"
-                onClick={() => navigate('/geocercas?zona=nueva')}
-                aria-label="Nueva geocerca"
-              >
-                <Icon name="plus" />
-              </button>
-            )}
-          </header>
+          <Cabecera
+            titulo="Geocercas"
+            cuenta={zonas ? `${zonas.length} ${zonas.length === 1 ? 'zona' : 'zonas'}` : undefined}
+          />
           <GeofenceTabs
             geo={geo}
             pestana={pestana}
             onPestana={setPestana}
             onElegir={puedeEditar ? (z) => navigate(`/geocercas?zona=${z.id}`) : undefined}
           />
+          {puedeEditar && pestana === 'zonas' && (
+            <Pie>
+              <button
+                className="m-pie__btn"
+                type="button"
+                onClick={() => navigate('/geocercas?zona=nueva')}
+              >
+                Nueva geocerca
+              </button>
+            </Pie>
+          )}
         </>
       ) : (
         <>

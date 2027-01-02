@@ -227,7 +227,7 @@ export function StopTimeline({
                     {esProxima ? (
                       <>
                         <span className="m-tl-badge m-tl-badge--proxima">
-                          {tramo ? `PRÓXIMA · ${formatMinutes(tramo.durationS)}` : 'PRÓXIMA'}
+                          {tramo ? `Próxima · ${formatMinutes(tramo.durationS)}` : 'PRÓXIMA'}
                         </span>
                         {tramo && (
                           <span className="m-tl-badge m-tl-badge--gris">

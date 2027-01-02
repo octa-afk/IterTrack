@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
-import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { DestinationInput } from '../components/DestinationInput';
+import { RowMenu } from '../components/RowMenu';
 import { Select } from '../components/Select';
 import { StateIcon } from '../components/StateIcon';
 import { StopTimeline } from '../components/StopTimeline';
@@ -15,8 +16,50 @@ import {
   useTrips,
   valorLocalPorDefecto,
 } from '../state/useTrips';
-import type { MobileOutletContext } from './context';
+import { STATUS } from '../lib/trucks';
+import type { Trip } from '../api/types';
 import { Icon } from './icons';
+import { Buscador, Cabecera, CabeceraDetalle, Fila, FilasEspera, Grupo, Pie } from './Piezas';
+import { Segmentos } from './Segmentos';
+
+const FILTROS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'in_progress', label: 'En curso' },
+  { value: 'planned', label: 'Planificados' },
+  { value: 'done', label: 'Terminados' },
+  { value: 'cancelled', label: 'Cancelados' },
+] as const;
+
+const HORA = (iso: string) =>
+  new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** «Hoy», «Ayer», «Mañana» o la fecha, según la salida. */
+function diaDeSalida(iso: string): string {
+  const dia = new Date(iso);
+  const hoy = new Date();
+  const dias = Math.round(
+    (new Date(dia.getFullYear(), dia.getMonth(), dia.getDate()).getTime() -
+      new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) /
+      86_400_000,
+  );
+  if (dias === 0) return 'Hoy';
+  if (dias === -1) return 'Ayer';
+  if (dias === 1) return 'Mañana';
+  const texto = dia.toLocaleDateString('es-AR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: dia.getFullYear() === hoy.getFullYear() ? undefined : 'numeric',
+  });
+  return texto[0].toUpperCase() + texto.slice(1);
+}
+
+function avance(trip: Trip): string {
+  const total = trip.stops.length;
+  const destinos = `${total} ${total === 1 ? 'destino' : 'destinos'}`;
+  if (trip.status !== 'in_progress') return destinos;
+  return `${trip.stops.filter((s) => s.status === 'delivered').length} de ${destinos}`;
+}
 
 /*
  * Rutas en móvil: misma lógica que escritorio (`useTrips`), con detalle en
@@ -36,7 +79,6 @@ export default function MobileTripsPage() {
 
   const viajes = useTrips();
   const { ready } = viajes;
-  const { openDrawer } = useOutletContext<MobileOutletContext>();
 
   useEffect(() => {
     if (!ready || !viajes.puedeEditar || !altaAbierta) return;
@@ -48,20 +90,8 @@ export default function MobileTripsPage() {
   if (!ready) {
     return (
       <section className="m-screen m-rutas">
-        <header className="m-appbar">
-          <button
-            className="m-btn-round"
-            type="button"
-            onClick={openDrawer}
-            aria-label="Abrir menú"
-          >
-            <Icon name="menu" />
-          </button>
-          <h1>{viajeId !== null ? 'Viaje' : 'Rutas'}</h1>
-        </header>
-        <p className="m-empty" role="status">
-          Cargando…
-        </p>
+        <Cabecera titulo={viajeId !== null ? 'Viaje' : 'Rutas'} />
+        <FilasEspera />
       </section>
     );
   }
@@ -90,99 +120,120 @@ function ListaViajes({ viajes }: { viajes: TripsState }) {
     nombreDador,
     patente,
   } = viajes;
-  const { openDrawer } = useOutletContext<MobileOutletContext>();
   const navigate = useNavigate();
+  const [busqueda, setBusqueda] = useState('');
+  const [estado, setEstado] = useState<(typeof FILTROS)[number]['value']>('all');
+
+  const texto = busqueda.trim().toLowerCase();
+  const visibles = trips.filter(
+    (trip) =>
+      (estado === 'all' || trip.status === estado) &&
+      (!texto ||
+        `${nombreDador(trip.charger_id)} ${patente(trip.truck_id)}`.toLowerCase().includes(texto)),
+  );
+  const dias = new Map<string, Trip[]>();
+  for (const trip of visibles) {
+    const dia = diaDeSalida(trip.departure_at);
+    dias.set(dia, [...(dias.get(dia) ?? []), trip]);
+  }
 
   return (
     <section className="m-screen m-rutas">
-      <header className="m-appbar">
-        <button
-          className="m-btn-round"
-          type="button"
-          onClick={openDrawer}
-          aria-label="Abrir menú"
-        >
-          <Icon name="menu" />
-        </button>
-        <h1>Rutas</h1>
-        <span className="m-count">{trips.length}</span>
-        {puedeEditar && (
-          <button
-            className="m-btn-round"
-            type="button"
-            onClick={() => navigate('/viajes?nuevo=1')}
-            aria-label="Nuevo viaje"
-          >
-            <Icon name="plus" />
-          </button>
-        )}
-      </header>
+      <Cabecera
+        titulo="Rutas"
+        cuenta={
+          cargando
+            ? undefined
+            : visibles.length === trips.length
+              ? `${trips.length} ${trips.length === 1 ? 'viaje' : 'viajes'}`
+              : `${visibles.length} de ${trips.length}`
+        }
+      />
 
       <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
       <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
 
-      <div className="m-list">
-        {cargando && (
-          <p className="m-empty" role="status">
-            Cargando viajes…
-          </p>
-        )}
+      <Buscador valor={busqueda} onCambiar={setBusqueda} texto="Dador o patente" />
+      <Segmentos label="Filtrar por estado" activa={estado}>
+        {FILTROS.map((f) => (
+          <button
+            key={f.value}
+            className="m-chip"
+            type="button"
+            aria-pressed={estado === f.value}
+            onClick={() => setEstado(f.value)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </Segmentos>
 
-        {!cargando && !trips.length && (
-          <p className="m-empty">
-            {cargaFallida ? 'No se pudieron cargar los viajes.' : 'Todavía no hay viajes cargados.'}
-          </p>
-        )}
+      {cargando && <FilasEspera />}
+      {!cargando && !visibles.length && (
+        <p className="m-empty">
+          {cargaFallida
+            ? 'No se pudieron cargar los viajes.'
+            : trips.length
+              ? 'Ningún viaje coincide con los filtros.'
+              : 'Todavía no hay viajes cargados.'}
+        </p>
+      )}
 
-        {trips.map((trip) => {
-          const estado = ESTADOS[trip.status] ?? trip.status;
-          const icono = ICONO_ESTADO[trip.status] ?? 'stop';
-          return (
-            <button
-              className="m-card"
-              type="button"
-              key={trip.id}
-              onClick={() => navigate(`/viajes?viaje=${trip.id}`)}
-            >
-              <div className="m-card__head">
-                <StateIcon kind={icono} title={estado} />
-                <span className="m-card__title">{nombreDador(trip.charger_id)}</span>
-                <span className="m-card__meta">{HORA_LOCAL(trip.departure_at)}</span>
-                <Icon name="chevronRight" size={18} />
-              </div>
-              <div className="m-card__grid">
-                <div>
-                  <div className="m-label">Camión</div>
-                  <div className="m-value">{patente(trip.truck_id)}</div>
-                </div>
-                <div>
-                  <div className="m-label">Destinos</div>
-                  <div className="m-value">{trip.stops.length}</div>
-                </div>
-                <div className="m-card__heading">
-                  <div className="m-label">Estado</div>
-                  <div className="m-value">{estado}</div>
-                </div>
-              </div>
-            </button>
-          );
-        })}
+      {[...dias].map(([dia, lista]) => (
+        <Grupo key={dia} titulo={dia}>
+          {lista.map((trip) => {
+            const sinUbicar = trip.stops.filter((s) => s.needs_review).length;
+            return (
+              <Fila
+                key={trip.id}
+                icono={
+                  <StateIcon
+                    kind={ICONO_ESTADO[trip.status] ?? 'stop'}
+                    title={ESTADOS[trip.status] ?? trip.status}
+                  />
+                }
+                titulo={nombreDador(trip.charger_id)}
+                sub={[
+                  patente(trip.truck_id),
+                  avance(trip),
+                  sinUbicar > 0 && `${sinUbicar} sin ubicar`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                valor={<span className="m-fila__hora">{HORA(trip.departure_at)}</span>}
+                onClick={() => navigate(`/viajes?viaje=${trip.id}`)}
+              />
+            );
+          })}
+        </Grupo>
+      ))}
 
-        {!cargando && !puedeEditar && (
-          <div className="m-notice">
-            <span className="m-notice__icon">
-              <Icon name="lock" size={20} />
-            </span>
-            <div>
-              <h2>Nuevo viaje</h2>
-              <p>
-                Tu cuenta es de solo lectura. Para crear viajes necesitás una
-                cuenta administradora de la organización.
-              </p>
-            </div>
+      {!cargando && !puedeEditar && (
+        <div className="m-notice">
+          <span className="m-notice__icon">
+            <Icon name="lock" size={20} />
+          </span>
+          <div>
+            <h2>Nuevo viaje</h2>
+            <p>
+              Tu cuenta es de solo lectura. Para crear viajes necesitás una cuenta administradora de
+              la organización.
+            </p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {puedeEditar && (
+        <Pie>
+          <button
+            className="m-pie__btn"
+            type="button"
+            onClick={() => navigate('/viajes?nuevo=1')}
+          >
+            Nuevo viaje
+          </button>
+        </Pie>
+      )}
     </section>
   );
 }
@@ -215,6 +266,7 @@ function DetalleViaje({ id, viajes }: { id: number; viajes: TripsState }) {
   const viaje = trips.find((t) => t.id === id);
   const estado = viaje ? (ESTADOS[viaje.status] ?? viaje.status) : '';
   const icono = viaje ? (ICONO_ESTADO[viaje.status] ?? 'stop') : 'stop';
+  const enFlota = viaje && flota.find((t) => t.id === viaje.truck_id);
   const camionDelViaje =
     viaje &&
     viaje.truck_id !== null &&
@@ -235,52 +287,57 @@ function DetalleViaje({ id, viajes }: { id: number; viajes: TripsState }) {
 
   return (
     <section className="m-screen m-rutas">
-      <header className="m-appbar">
-        <button
-          className="m-btn-round"
-          type="button"
-          onClick={() => navigate('/viajes')}
-          aria-label="Volver a rutas"
-        >
-          <Icon name="back" />
-        </button>
-        <div className="m-appbar__text">
-          <h1>
-            {viaje
-              ? nombreDador(viaje.charger_id)
-              : cargando
-                ? 'Cargando…'
-                : 'No encontrado'}
-          </h1>
-          {viaje && (
-            <div className="m-appbar__sub">
+      <CabeceraDetalle
+        titulo={viaje ? nombreDador(viaje.charger_id) : cargando ? 'Cargando…' : 'No encontrado'}
+        sub={
+          viaje && (
+            <>
               <StateIcon kind={icono} />
               {estado} · {HORA_LOCAL(viaje.departure_at)}
-            </div>
-          )}
-        </div>
-      </header>
+            </>
+          )
+        }
+        volver={() => navigate('/viajes')}
+        etiquetaVolver="Volver a rutas"
+        acciones={
+          viaje &&
+          puedeEditar && (
+            <RowMenu
+              etiqueta="Más opciones del viaje"
+              opciones={[
+                { etiqueta: 'Borrar ruta', peligro: true, onElegir: () => setABorrar(viaje.id) },
+              ]}
+            />
+          )
+        }
+      />
 
       <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
       <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
 
       {viaje ? (
         <>
-          <div className="m-list">
-            <div className="m-card">
-              <div className="m-card__grid m-rutas-meta">
-                <div>
-                  <div className="m-label">Camión</div>
-                  <div className="m-value">{patente(viaje.truck_id)}</div>
-                </div>
-                <div>
-                  <div className="m-label">Destinos</div>
-                  <div className="m-value">{viaje.stops.length}</div>
-                </div>
-              </div>
-            </div>
+          {viaje.truck_id !== null && (
+            <Grupo>
+              <Fila
+                icono={<Icon name="truck" size={20} />}
+                titulo={patente(viaje.truck_id)}
+                sub={
+                  enFlota
+                    ? enFlota.active && enFlota.status !== 'stop'
+                      ? `${STATUS[enFlota.status].label} · ${enFlota.speed} km/h`
+                      : STATUS.stop.label
+                    : 'Camión del viaje'
+                }
+                onClick={() =>
+                  navigate(`/fleet?truck=${viaje.truck_id}`, { state: { desdeViaje: true } })
+                }
+              />
+            </Grupo>
+          )}
 
-            <div className="m-card m-rutas-stops">
+          <Grupo>
+            <div className="m-paradas">
               {viaje.stops.length ? (
                 <StopTimeline
                   key={viaje.id}
@@ -306,42 +363,32 @@ function DetalleViaje({ id, viajes }: { id: number; viajes: TripsState }) {
                 <p className="m-empty">Este viaje todavía no tiene destinos.</p>
               )}
             </div>
+          </Grupo>
 
-            {puedeSumarParada && (
-              <button
-                className="m-btn-soft"
-                type="button"
-                onClick={() =>
-                  navigate(`/viajes?camion=${viaje.truck_id}`, { state: { desdeViaje: viaje.id } })
-                }
-              >
-                <Icon name="plus" size={18} />
-                Agregar parada
-              </button>
-            )}
-
-            {viaje.truck_id !== null && (
-              <button
-                className="m-btn-dark"
-                type="button"
-                onClick={() => verRecorridoDelViaje(viaje.truck_id as number)}
-              >
-                <Icon name="route" size={20} />
-                Ver recorrido
-              </button>
-            )}
-
-            {puedeEditar && (
-              <button
-                className="m-btn-soft m-rutas-danger"
-                type="button"
-                onClick={() => setABorrar(viaje.id)}
-              >
-                <Icon name="close" size={18} />
-                Borrar ruta
-              </button>
-            )}
-          </div>
+          {(puedeSumarParada || viaje.truck_id !== null) && (
+            <Pie>
+              {puedeSumarParada && (
+                <button
+                  className="m-pie__sec"
+                  type="button"
+                  onClick={() =>
+                    navigate(`/viajes?camion=${viaje.truck_id}`, { state: { desdeViaje: viaje.id } })
+                  }
+                >
+                  Agregar parada
+                </button>
+              )}
+              {viaje.truck_id !== null && (
+                <button
+                  className="m-pie__btn"
+                  type="button"
+                  onClick={() => verRecorridoDelViaje(viaje.truck_id as number)}
+                >
+                  Ver recorrido
+                </button>
+              )}
+            </Pie>
+          )}
         </>
       ) : (
         <p className="m-empty">
@@ -421,22 +468,16 @@ function AltaViaje({ viajes }: { viajes: TripsState }) {
 
   return (
     <section className="m-screen m-rutas">
-      <header className="m-appbar">
-        <button
-          className="m-btn-round"
-          type="button"
-          onClick={() => (desdeViaje === undefined ? navigate('/viajes') : navigate(-1))}
-          aria-label={desdeViaje === undefined ? 'Volver a rutas' : 'Volver al viaje'}
-        >
-          <Icon name="back" />
-        </button>
-        <h1>{viajeAbiertoDelCamion ? 'Agregar parada' : 'Nuevo viaje'}</h1>
-      </header>
+      <CabeceraDetalle
+        titulo={viajeAbiertoDelCamion ? 'Agregar parada' : 'Nuevo viaje'}
+        volver={() => (desdeViaje === undefined ? navigate('/viajes') : navigate(-1))}
+        etiquetaVolver={desdeViaje === undefined ? 'Volver a rutas' : 'Volver al viaje'}
+      />
 
       <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
       <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
 
-      <form className="m-card m-rutas-form" onSubmit={(e) => void alEnviar(e)}>
+      <form id="alta-viaje" className="m-card m-rutas-form" onSubmit={(e) => void alEnviar(e)}>
         {!viajeAbiertoDelCamion && (
           <div className="field">
             <span>Dador de carga</span>
@@ -545,9 +586,18 @@ function AltaViaje({ viajes }: { viajes: TripsState }) {
           </div>
         )}
 
+        <p className="hint">
+          {viajeAbiertoDelCamion
+            ? 'Si la dirección no se puede ubicar, la parada se agrega igual y queda pendiente de revisión. Desde el detalle del viaje se ubica, se quita o se cambia el orden.'
+            : 'Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda pendiente de revisión: se ubica desde el detalle del viaje.'}
+        </p>
+      </form>
+
+      <Pie>
         <button
-          className="btn-primary"
+          className="m-pie__btn"
           type="submit"
+          form="alta-viaje"
           disabled={enviando || cargando || (!viajeAbiertoDelCamion && !chargers.length)}
         >
           {viajeAbiertoDelCamion
@@ -558,12 +608,7 @@ function AltaViaje({ viajes }: { viajes: TripsState }) {
               ? 'Creando…'
               : 'Crear viaje'}
         </button>
-        <p className="hint">
-          {viajeAbiertoDelCamion
-            ? 'Si la dirección no se puede ubicar, la parada se agrega igual y queda pendiente de revisión. Desde el detalle del viaje se ubica, se quita o se cambia el orden.'
-            : 'Si la dirección no se puede ubicar, el viaje se crea igual y el destino queda pendiente de revisión: se ubica desde el detalle del viaje.'}
-        </p>
-      </form>
+      </Pie>
     </section>
   );
 }

@@ -1,0 +1,551 @@
+/* ===== Pantallas móviles sin mapa =====
+   Camiones, Rutas, Geocercas, Reportes y Ajustes: cabecera liviana, filas en un
+   solo bloque y la acción principal abajo. El mapa y el menú siguen en `mobile.css`.
+   Las piezas están en `mobile/Piezas.tsx`. */
+.m-app {
+  --m-tope: #e8eef9; /* arranque de `--m-wash`: tapa lo que pasa por detrás de la cabecera */
+}
+:root[data-theme='dark'] .m-app {
+  --m-tope: #0b1120;
+}
+
+.m-screen:not(.m-screen--map) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.m-screen:not(.m-screen--map) > * {
+  flex: none;
+}
+/* Con pie, el margen de abajo lo pone el pie. */
+.m-screen:has(> .m-pie) {
+  padding-bottom: 0;
+}
+
+/* Cabecera: los botones quedan siempre a mano. */
+.m-cab {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.m-cab::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--m-top)) -16px -10px;
+  background: linear-gradient(to bottom, var(--m-tope) 80%, transparent);
+  pointer-events: none;
+}
+.m-cab :is(.m-btn-round, .row-menu-btn) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--m-tap);
+  height: var(--m-tap);
+  border-radius: var(--m-r-pill);
+  background: var(--m-plano);
+  color: var(--m-ink);
+}
+.m-cab .m-btn-round > svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.m-cab .m-btn-round:disabled {
+  opacity: 0.45;
+}
+.m-cab__acciones {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.m-cab__texto {
+  flex: 1;
+  min-width: 0;
+}
+.m-cab__texto h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 19px;
+  line-height: 25px;
+  font-weight: 600;
+}
+.m-cab__texto p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--m-muted);
+}
+.m-cab__texto .st-ico {
+  width: 15px;
+  height: 15px;
+}
+.m-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: -4px;
+  padding: 0 4px;
+}
+.m-titulo h1 {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+.m-titulo span {
+  font-size: 14px;
+  color: var(--m-muted);
+}
+
+/* Buscador y orden */
+.m-buscar {
+  display: flex;
+  gap: 8px;
+}
+.m-buscar label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--m-r-pill);
+  background: var(--m-plano);
+  color: var(--m-muted);
+}
+.m-buscar label:focus-within {
+  border-color: var(--m-primary);
+}
+.m-buscar input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--m-ink);
+  font-size: 16px;
+}
+.m-buscar input::placeholder {
+  color: var(--m-muted);
+  opacity: 1;
+}
+.m-orden {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--m-r-pill);
+  background: var(--m-plano);
+}
+.m-orden svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.m-orden select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+}
+.m-orden:has(:focus-visible) {
+  outline: 3px solid var(--m-accent);
+}
+.m-screen:not(.m-screen--map) > .m-chips {
+  margin-bottom: 0;
+}
+
+/* Grupos de filas */
+.m-grupo h2 {
+  padding: 0 4px 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--m-muted);
+}
+.m-grupo__caja {
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--m-plano);
+}
+.m-fila {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 66px;
+  padding: 10px 12px 10px 16px;
+  color: var(--m-ink);
+  text-align: left;
+}
+.m-fila + .m-fila,
+.m-reporte + .m-reporte {
+  border-top: 1px solid var(--m-line);
+}
+.m-fila > .st-ico {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.m-fila > svg:last-child {
+  flex: none;
+  color: var(--m-muted);
+  opacity: 0.7;
+}
+.m-app button.m-fila:active {
+  background: var(--m-fill);
+}
+.m-fila__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.m-fila__texto b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  line-height: 23px;
+  font-weight: 600;
+}
+.m-fila__texto > span:not(.hueso) {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--m-muted);
+}
+.m-fila__texto .hueso + .hueso {
+  height: 10px;
+  margin-top: 9px;
+}
+.m-fila__valor {
+  flex: none;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.m-fila__valor small {
+  margin-left: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--m-muted);
+}
+.m-fila__hora {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--m-muted);
+}
+
+/* Pie: pegado abajo, con la zona segura del teléfono. */
+.m-pie {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  gap: 10px;
+  margin: auto -16px 0;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--m-line);
+  background: var(--m-plano);
+}
+.m-app :is(.m-pie__btn, .m-pie__sec) {
+  flex: 1;
+  height: 52px;
+  border-radius: 16px;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.m-app .m-pie__btn {
+  background: var(--m-primary);
+  color: #fff;
+}
+.m-app .m-pie__sec {
+  background: var(--m-fill);
+  color: var(--m-ink);
+}
+.m-app .m-pie__btn:disabled {
+  opacity: 0.45;
+}
+
+/* Detalle del camión */
+.m-veloc {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 14px 16px 6px;
+  color: var(--m-muted);
+  font-size: 15px;
+}
+.m-veloc b {
+  font-size: 46px;
+  line-height: 52px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-ink);
+}
+.m-veloc__rumbo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 14px;
+}
+.m-veloc__grafico .spark {
+  display: block;
+  width: 100%;
+  height: 64px;
+  margin: 0;
+}
+.m-datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  border-top: 1px solid var(--m-line);
+}
+.m-datos div {
+  min-width: 0;
+  padding: 11px 16px 13px;
+}
+.m-datos dt {
+  font-size: 13px;
+  color: var(--m-muted);
+}
+.m-datos dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+}
+.m-paradas {
+  padding: 16px;
+}
+.m-proxima {
+  padding: 11px 16px;
+  border-top: 1px solid var(--m-line);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Línea de paradas: el azul de la app y estados en texto, sin píldoras teñidas. */
+.m-app .m-tl-lista li[data-e='done']:not(:last-child)::after {
+  border-left-color: var(--m-primary);
+}
+.m-app .m-tl-lista li[data-e='done'] .tl-mk::before {
+  background: var(--m-primary);
+}
+.m-app .m-tl-lista li[data-e='next'] .tl-mk::before {
+  border-color: var(--m-primary);
+  background: var(--m-plano);
+}
+.m-app .m-tl-lista li[data-e='next'] .tl-mk::after {
+  background: var(--m-primary);
+}
+.m-app .m-tl-badge {
+  padding: 0;
+  background: none;
+  color: var(--m-muted);
+}
+
+/* Formularios: el envío vive en el pie. */
+.m-screen > .m-card.m-rutas-form {
+  border: 0;
+  border-radius: 22px;
+  box-shadow: none;
+}
+
+/* Geocercas: las zonas y los movimientos, como un grupo de filas. */
+.m-screen > .geo-seg {
+  margin-bottom: 0;
+}
+.m-screen > .geo-lista {
+  gap: 0;
+}
+.m-screen .geo-dia {
+  gap: 0;
+}
+.m-screen .geo-dia h4 {
+  margin: 14px 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.m-screen .geo-item {
+  min-height: 66px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--m-plano);
+  box-shadow: none;
+}
+.m-screen .geo-item + .geo-item {
+  border-top: 1px solid var(--m-line);
+}
+.m-screen .geo-item:first-of-type {
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+}
+.m-screen .geo-item:last-of-type {
+  border-bottom-left-radius: 22px;
+  border-bottom-right-radius: 22px;
+}
+.m-screen .geo-item b {
+  font-size: 16px;
+}
+.m-screen .geo-item small {
+  font-size: 13px;
+}
+.m-screen .geo-mas {
+  margin-top: 14px;
+}
+
+/* Reportes */
+.m-filtros {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--m-plano);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.m-filtros span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-filtros b {
+  font-weight: 600;
+  color: var(--m-accent-ink);
+}
+.m-ayuda {
+  margin: -4px 4px 0;
+  font-size: 13px;
+  color: var(--m-muted);
+}
+.m-reporte {
+  padding: 14px 16px;
+}
+.m-reporte > b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.m-reporte > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+.m-reporte > summary::-webkit-details-marker {
+  display: none;
+}
+.m-reporte > summary b {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+.m-reporte > summary span {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.m-reporte > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: -4px 4px 0 2px;
+  border: solid var(--m-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.m-reporte[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+.m-reporte .m-reportes__datos {
+  margin-top: 10px;
+}
+
+/* Ajustes */
+.m-persona {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+}
+.m-persona .m-avatar {
+  width: 50px;
+  height: 50px;
+  background: var(--m-primary);
+}
+.m-persona div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.m-persona b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.m-persona div span {
+  font-size: 13px;
+  color: var(--m-muted);
+}
+.m-ajustes .m-card {
+  border: 0;
+  border-radius: 22px;
+  box-shadow: none;
+}
+.m-ajustes:empty::after {
+  content: 'Este servidor no tiene conexiones disponibles.';
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--m-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .m-app :is(.m-fila, .m-pie__btn, .m-pie__sec, .m-filtros) {
+    transition:
+      transform 0.15s ease-out,
+      background-color 0.12s ease-out;
+  }
+  .m-app :is(.m-pie__btn, .m-pie__sec, .m-filtros):active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .m-cab [aria-busy='true'] svg {
+    animation: dest-giro 0.8s linear infinite;
+  }
+}
+@media (prefers-contrast: more) {
+  .m-app :is(.m-grupo__caja, .m-buscar label, .m-orden, .m-filtros) {
+    border: 1px solid var(--m-muted);
+  }
+}

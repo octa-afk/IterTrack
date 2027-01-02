@@ -4,7 +4,7 @@
    terminar: `sticky`, `fixed` y el mapa quedan como estaban. */
 @media (prefers-reduced-motion: no-preference) {
   /* Cambio de pantalla y lista ↔ detalle: entra el contenido, la barra queda. */
-  .m-app .m-screen:not(.m-screen--map) > :not(.m-appbar) {
+  .m-app .m-screen:not(.m-screen--map) > :not(.m-appbar, .m-cab, .m-pie) {
     animation: m-entra 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
   }
 

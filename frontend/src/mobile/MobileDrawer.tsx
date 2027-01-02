@@ -22,11 +22,11 @@ const NAV = [
 
 /*
  * Drawer del diseño móvil: navegación principal, alertas y sesión. Reusa el
- * mismo `userInitials` del contexto que el topbar de escritorio y `setFilter`
- * para que "Alertas" abra la flota ya filtrada por estado de alerta.
+ * mismo `userInitials` del contexto que el topbar de escritorio. «Alertas» abre
+ * la flota ya filtrada (`/fleet?ver=alertas`).
  */
 export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
-  const { trucks, userInitials, setFilter } = useDashboard();
+  const { trucks, userInitials } = useDashboard();
   const navigate = useNavigate();
   const alerts = trucks.filter((truck) => truck.status === 'alert').length;
 
@@ -58,9 +58,8 @@ export function MobileDrawer({ open, onClose, onLogout }: MobileDrawerProps) {
   };
 
   const verAlertas = () => {
-    setFilter({ view: 'alert', status: 'all' });
     onClose();
-    navigate('/fleet');
+    navigate('/fleet?ver=alertas');
   };
 
   return (

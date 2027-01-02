@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
 import { DateTimePicker } from '../components/DateTimePicker';
-import { IconoActualizar, IconoCompartir, IconoDescargar } from '../components/ReportIcons';
+import { IconoActualizar, IconoCompartir } from '../components/ReportIcons';
 import { Select } from '../components/Select';
 import { PERIODOS, type Periodo } from '../lib/reportes';
 import { REPORTES, useReports } from '../state/useReports';
-import type { MobileOutletContext } from './context';
-import { Icon } from './icons';
+import { Cabecera, FilasEspera, Grupo, Pie } from './Piezas';
 import { Segmentos } from './Segmentos';
 
 /* Tarjetas que se dibujan de entrada: un reporte puede traer miles de filas. */
@@ -17,7 +15,6 @@ const TANDA = 100;
  * tarjeta por fila en lugar de la tabla. La primera columna hace de título.
  */
 export default function MobileReportsPage() {
-  const { openDrawer } = useOutletContext<MobileOutletContext>();
   const {
     kind,
     setKind,
@@ -48,17 +45,47 @@ export default function MobileReportsPage() {
   const [tope, setTope] = useState({ clave, n: TANDA });
   const visibles = tope.clave === clave ? tope.n : TANDA;
 
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const resumenFiltros = [
+    camiones.find((t) => String(t.id) === truckId)?.plate ?? 'Todos los camiones',
+    PERIODOS.find((p) => p.value === periodo)?.label,
+  ].join(' · ');
+  /* El resumen muestra lo principal y guarda el resto; los demás, todo a la vista. */
+  const plegable = kind === 'summary';
+
   return (
     <section className="m-screen m-reportes">
-      <header className="m-appbar">
-        <button className="m-btn-round" type="button" onClick={openDrawer} aria-label="Abrir menú">
-          <Icon name="menu" />
-        </button>
-        <h1>Reportes</h1>
-        {tabla && <span className="m-count">
-            {tabla.filas.length} {tabla.filas.length === 1 ? 'fila' : 'filas'}
-          </span>}
-      </header>
+      <Cabecera
+        titulo="Reportes"
+        cuenta={
+          tabla
+            ? `${tabla.filas.length} ${tabla.filas.length === 1 ? 'fila' : 'filas'}`
+            : undefined
+        }
+        acciones={
+          <>
+            <button
+              className="m-btn-round"
+              type="button"
+              onClick={actualizar}
+              aria-label="Actualizar"
+              aria-busy={cargando}
+            >
+              <IconoActualizar />
+            </button>
+            <button
+              className="m-btn-round"
+              type="button"
+              onClick={compartir}
+              disabled={!puedeCompartir}
+              aria-label={compartiendo ? 'Preparando para compartir…' : 'Compartir'}
+              aria-busy={compartiendo}
+            >
+              <IconoCompartir />
+            </button>
+          </>
+        }
+      />
 
       <Segmentos label="Tipo de reporte" activa={kind}>
         {REPORTES.map((r) => (
@@ -74,9 +101,18 @@ export default function MobileReportsPage() {
         ))}
       </Segmentos>
 
-      <div className="m-list">
-        <div className="m-card m-rutas-form">
-          <p className="hint">{actual?.ayuda}</p>
+      <button
+        className="m-filtros"
+        type="button"
+        aria-expanded={filtrosAbiertos}
+        aria-controls="m-filtros"
+        onClick={() => setFiltrosAbiertos((v) => !v)}
+      >
+        <span>{resumenFiltros}</span>
+        <b>{filtrosAbiertos ? 'Listo' : 'Cambiar'}</b>
+      </button>
+      {filtrosAbiertos && (
+        <div className="m-card m-rutas-form" id="m-filtros">
           <div className="field">
             <span>Camión</span>
             <Select
@@ -111,100 +147,96 @@ export default function MobileReportsPage() {
               </div>
             </>
           )}
-          <div className="m-reportes__acciones">
-            <button
-              className="m-btn-soft"
-              type="button"
-              onClick={actualizar}
-              title="Actualizar"
-              aria-label="Actualizar"
-              aria-busy={cargando}
-            >
-              <IconoActualizar />
-            </button>
-            <button
-              className="m-btn-soft"
-              type="button"
-              onClick={compartir}
-              disabled={!puedeCompartir}
-              title="Compartir"
-              aria-label={compartiendo ? 'Preparando para compartir…' : 'Compartir'}
-              aria-busy={compartiendo}
-            >
-              <IconoCompartir />
-            </button>
-            <button
-              className="m-btn-dark"
-              type="button"
-              onClick={descargar}
-              disabled={!puedeDescargar}
-              title={bajando ? 'Descargando…' : 'Descargar CSV'}
-              aria-label={bajando ? 'Descargando…' : 'Descargar CSV'}
-              aria-busy={bajando}
-            >
-              <IconoDescargar />
-            </button>
-          </div>
         </div>
+      )}
+      <p className="m-ayuda">{actual?.ayuda}</p>
 
         {aviso && (
-          <p className="m-aviso" role="status">
-            {aviso}
-          </p>
-        )}
-        {error && (
-          <p className="m-aviso" role="alert">
-            {error}
-          </p>
-        )}
-        {tabla?.truncada && (
-          <p className="m-aviso">
-            Hay más filas de las que se muestran: acotá el período o el camión.
-          </p>
-        )}
-        {cargando && (
-          <p className="m-empty" role="status">
-            Cargando…
-          </p>
-        )}
-        {tabla && !tabla.filas.length && !cargando && (
-          <p className="m-empty">No hay datos en este período.</p>
-        )}
+        <p className="m-aviso" role="status">
+          {aviso}
+        </p>
+      )}
+      {error && (
+        <p className="m-aviso" role="alert">
+          {error}
+        </p>
+      )}
+      {tabla?.truncada && (
+        <p className="m-aviso">
+          Hay más filas de las que se muestran: acotá el período o el camión.
+        </p>
+      )}
 
-        {tabla?.filas.slice(0, visibles).map((fila) => (
-          <article className="m-card" key={fila.key}>
-            <div className="m-reportes__titulo">{fila.celdas[0]}</div>
-            <dl className="m-reportes__datos">
-              {tabla.cabecera.slice(1).map((c, i) =>
-                c.crudo ? null : (
-                  <div key={c.label} className={c.ancho ? 'm-reportes__ancho' : undefined}>
-                    <dt className="m-label">{c.label}</dt>
-                    <dd>{fila.celdas[i + 1]}</dd>
-                  </div>
-                ),
-              )}
-            </dl>
-            {tabla.cabecera.map((c, i) =>
-              c.crudo ? (
-                <details className="m-reportes__crudo" key={c.label}>
-                  <summary>Ver datos</summary>
-                  {fila.celdas[i]}
-                </details>
-              ) : null,
-            )}
-          </article>
-        ))}
+      {cargando && <FilasEspera />}
+      {tabla && !tabla.filas.length && !cargando && (
+        <p className="m-empty">No hay datos en este período.</p>
+      )}
 
-        {tabla && tabla.filas.length > visibles && (
-          <button
-            className="m-btn-soft"
-            type="button"
-            onClick={() => setTope({ clave, n: visibles + TANDA })}
-          >
-            Mostrar más ({tabla.filas.length - visibles})
-          </button>
-        )}
-      </div>
+      {tabla && tabla.filas.length > 0 && (
+        <Grupo>
+          {tabla.filas.slice(0, visibles).map((fila) => {
+            const datos = (
+              <>
+                <dl className="m-reportes__datos">
+                  {tabla.cabecera.slice(1).map((c, i) =>
+                    /* La distancia ya está en la fila plegada. */
+                    c.crudo || (plegable && i === 0) ? null : (
+                      <div key={c.label} className={c.ancho ? 'm-reportes__ancho' : undefined}>
+                        <dt className="m-label">{c.label}</dt>
+                        <dd>{fila.celdas[i + 1]}</dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+                {tabla.cabecera.map((c, i) =>
+                  c.crudo ? (
+                    <details className="m-reportes__crudo" key={c.label}>
+                      <summary>Ver datos</summary>
+                      {fila.celdas[i]}
+                    </details>
+                  ) : null,
+                )}
+              </>
+            );
+            return plegable ? (
+              <details className="m-reporte" key={fila.key}>
+                <summary>
+                  <b>{fila.celdas[0]}</b>
+                  <span>{fila.celdas[1]}</span>
+                </summary>
+                {datos}
+              </details>
+            ) : (
+              <article className="m-reporte" key={fila.key}>
+                <b>{fila.celdas[0]}</b>
+                {datos}
+              </article>
+            );
+          })}
+        </Grupo>
+      )}
+
+      {tabla && tabla.filas.length > visibles && (
+        <button
+          className="m-btn-soft"
+          type="button"
+          onClick={() => setTope({ clave, n: visibles + TANDA })}
+        >
+          Mostrar más ({tabla.filas.length - visibles})
+        </button>
+      )}
+
+      <Pie>
+        <button
+          className="m-pie__btn"
+          type="button"
+          onClick={descargar}
+          disabled={!puedeDescargar}
+          aria-busy={bajando}
+        >
+          {bajando ? 'Descargando…' : 'Descargar CSV'}
+        </button>
+      </Pie>
     </section>
   );
 }
