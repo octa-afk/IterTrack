@@ -18,7 +18,7 @@ from uuid import uuid4
 
 # Orden en que `mixto` reparte (o rota) los escenarios.
 ROTACION = ("exceso", "detencion", "sin-senal", "datos-invalidos")
-ESCENARIOS = ("normal", *ROTACION, "mixto")
+ESCENARIOS = ("normal", *ROTACION, "mixto", "alertas")
 
 # Duraciones en segundos con `--scenario-scale 1`.
 PRIMER_TRAMO_NORMAL_S = 30.0  # se ve andar bien antes de que pase algo
@@ -33,6 +33,16 @@ DETENCION_S = 180.0
 MARGEN_SIN_SENAL_S = 120.0
 DATOS_INVALIDOS_S = 60.0
 CADA_INVALIDO_S = 15.0
+
+# `alertas`: excesos cortos y seguidos, corridos entre camiones para que el contador
+# suba y baje en vez de saltar todo junto.
+ALERTAS_PRIMER_TRAMO_S = 5.0
+ALERTAS_DESFASE_S = 15.0
+ALERTAS_EXCESO_S = 40.0
+ALERTAS_NORMAL_S = 25.0
+# La zona de prueba se vuelve a centrar en el camión para que salga otra vez.
+CADA_ZONA_S = 45.0
+RADIO_ZONA_M = 150  # el mínimo que acepta una geocerca
 
 FACTOR_EXCESO = 1.25
 # En exceso la cadencia mínima de `--interval` dejaría los tramos cortos muy por
@@ -76,11 +86,22 @@ def tipos_por_camion(escenario: str, indice: int, total: int) -> tuple[str, ...]
     """
     if escenario == "normal":
         return ()
+    if escenario == "alertas":
+        return ("exceso",)
     if escenario != "mixto":
         return (escenario,)
     if total >= len(ROTACION):
         return (ROTACION[indice % len(ROTACION)],)
     return ROTACION[indice::total]
+
+
+def fases_de_alertas(indice: int) -> list[tuple[str | None, float]]:
+    """Las fases de un camión con `alertas`: un tramo inicial y excesos seguidos."""
+    return [
+        (None, ALERTAS_PRIMER_TRAMO_S + ALERTAS_DESFASE_S * indice),
+        ("exceso", ALERTAS_EXCESO_S),
+        (None, ALERTAS_NORMAL_S),
+    ]
 
 
 def _duracion(tipo: str, ajustes: Ajustes) -> float:
@@ -121,6 +142,7 @@ class Escenario:
         ajustes: Ajustes | None = None,
         escala: float = 1.0,
         reloj: Callable[[], float] = monotonic,
+        fases: Sequence[tuple[str | None, float]] | None = None,
     ) -> None:
         if not tipos:
             raise ValueError("un escenario necesita al menos un tipo")
@@ -135,6 +157,8 @@ class Escenario:
         for tipo in self.tipos:
             normal = TRAMO_TRAS_CORTE_S if tipo == "sin-senal" else TRAMO_NORMAL_S
             self._fases += [(tipo, _duracion(tipo, self.ajustes)), (None, normal)]
+        if fases is not None:
+            self._fases = list(fases)
         self._fase = 0
         self._inicio: float | None = None
         self._pendientes: list[Punto] = []

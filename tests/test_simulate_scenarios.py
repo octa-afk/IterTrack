@@ -19,6 +19,7 @@ from source.gateway.server import GatewayLimits, serve
 from source.main import app
 from source.models.alert import Alert
 from source.models.destination import Charger, Depot, Trip, TripStop
+from source.models.geofence import Geofence, GeofenceEvent
 from source.models.ingestion import IngestedPoint, RejectedIngestPoint
 from source.models.truck import TrackingPoint
 from source.services.devices import provision_device
@@ -446,6 +447,46 @@ def test_datos_invalidos_dejan_alertas_sin_frenar_los_buenos(db_session, api):
     alerta = db_session.query(Alert).one()
     assert len(alerta.occurrences) == 4
     assert db_session.query(IngestedPoint).count() > 10
+
+
+def test_alertas_corre_los_excesos_entre_camiones():
+    assert esc.tipos_por_camion("alertas", 1, 3) == ("exceso",)
+    inicios = [esc.fases_de_alertas(i)[0][1] for i in range(3)]
+    assert inicios == [5.0, 20.0, 35.0]
+
+
+def test_alertas_genera_excesos_y_salidas_de_geocerca(
+    db_session, test_truck, admin_client, api, monkeypatch
+):
+    _, token, _ = api
+    for metodo in ("patch", "delete"):
+        monkeypatch.setattr(
+            f"scripts.simulate_trucks.requests.{metodo}",
+            lambda url, headers=None, timeout=None, _m=metodo, **kw: getattr(admin_client, _m)(
+                urlsplit(url).path, headers=headers, **kw
+            ),
+        )
+    reloj = Reloj(hasta=200.0)
+    zona = sim.ZonaDePrueba(
+        sim.constructor_de_sender(token), test_truck.id, "TEST123", {"x": "y"}, reloj=reloj
+    )
+    escenario = esc.Escenario(
+        zona, ("exceso",), esc.Ajustes(90, 10), reloj=reloj, fases=esc.fases_de_alertas(0)
+    )
+
+    sim.simular_ruta(1, "TEST123", 2.0, stop_event=reloj, sender=escenario, admin_headers={"x": "y"})
+
+    db_session.expire_all()
+    assert db_session.query(TrackingPoint).filter(TrackingPoint.speed > 90).count() > 0
+    eventos = db_session.query(GeofenceEvent).all()
+    assert len(eventos) >= 2
+    assert all(e.kind == "exit" and e.is_alert for e in eventos)
+    assert db_session.query(Geofence).one().name == "Prueba de alertas · TEST123"
+
+    zona.borrar()
+    db_session.expire_all()
+    assert db_session.query(Geofence).count() == 0
+    assert db_session.query(GeofenceEvent).count() == len(eventos)
 
 
 def test_leer_ajustes_usa_los_de_la_organizacion(db_session, test_org, api):

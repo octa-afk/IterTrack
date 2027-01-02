@@ -68,6 +68,10 @@ demo-completa: SEED_ARGS += --history-days 7
 demo-completa: SIMULATION_ARGS += --scenario mixto --keep-history
 demo-completa: demo
 
+# Alertas a los pocos segundos: excesos de velocidad y salidas de una geocerca de prueba.
+demo-alertas: SIMULATION_ARGS += --scenario alertas
+demo-alertas: demo
+
 # One-time platform owner and internal organization. Never touched by the demo reset.
 bootstrap:
 	env/bin/python -m scripts.bootstrap_platform

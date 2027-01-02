@@ -25,11 +25,14 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.simulation_scenarios import (
+    CADA_ZONA_S,
     ESCENARIOS,
+    RADIO_ZONA_M,
     Ajustes,
     Escenario,
     Punto,
     avisos_de_escala,
+    fases_de_alertas,
     tipos_por_camion,
 )
 
@@ -1411,10 +1414,113 @@ def simular_ruta(
         )
 
 
+class ZonaDePrueba:
+    """Sender que mueve una geocerca con el camión para que salga de ella seguido.
+
+    Crea una zona con alerta de salida sobre el camión y la vuelve a centrar cada
+    `cada_s`: moverla borra su estado, así que el próximo tramo es otra salida. Un
+    fallo de la API sólo deja sin zona a esa vuelta, la telemetría sigue.
+    """
+
+    PREFIJO = "Prueba de alertas"
+
+    def __init__(
+        self,
+        sender: Any,
+        truck_id: int,
+        plate: str,
+        headers: dict,
+        cada_s: float = CADA_ZONA_S,
+        reloj: Callable[[], float] = monotonic,
+    ) -> None:
+        self._sender = sender
+        self._truck_id = truck_id
+        self._nombre = f"{self.PREFIJO} · {plate}"
+        self._headers = headers
+        self._cada_s = cada_s
+        self._reloj = reloj
+        self._url = f"{_api_root(BASE_URL)}/geofences"
+        self._id: int | None = None
+        self._movida: float | None = None
+
+    def __call__(
+        self, lat: float, lon: float, velocidad: float, rumbo: float, medido_en: datetime
+    ) -> bool:
+        ok = self._sender(lat, lon, velocidad, rumbo, medido_en)
+        ahora = self._reloj()
+        if ok and (self._movida is None or ahora - self._movida >= self._cada_s):
+            self._movida = ahora
+            self._centrar(lat, lon)
+        return ok
+
+    def enviar_lote(self, puntos: Sequence[Any], batch_id: str) -> bool:
+        return self._sender.enviar_lote(puntos, batch_id)
+
+    def _centrar(self, lat: float, lon: float) -> None:
+        try:
+            if self._id is None:
+                self._id = self._existente()
+            if self._id is not None:
+                respuesta = _pedir_como_admin(
+                    "patch",
+                    f"{self._url}/{self._id}",
+                    self._headers,
+                    json={"lat": lat, "lng": lon},
+                    timeout=5,
+                )
+                if respuesta.status_code == 404:
+                    self._id = None  # la borraron desde la app: se crea en la próxima vuelta
+                return
+            respuesta = _pedir_como_admin(
+                "post",
+                self._url,
+                self._headers,
+                json={
+                    "name": self._nombre,
+                    "lat": lat,
+                    "lng": lon,
+                    "radius_m": RADIO_ZONA_M,
+                    "alert_on_exit": True,
+                    "alert_on_enter": False,
+                    "truck_ids": [self._truck_id],
+                },
+                timeout=5,
+            )
+            if respuesta.status_code == 201:
+                self._id = respuesta.json()["id"]
+            else:
+                print(f"⚠️ No se pudo crear la zona de prueba ({respuesta.status_code}).")
+        except (requests.RequestException, KeyError, ValueError) as error:
+            print(f"⚠️ No se pudo mover la zona de prueba: {error}")
+
+    def _existente(self) -> int | None:
+        """La zona que dejó una corrida cortada de golpe."""
+        respuesta = _pedir_como_admin("get", self._url, self._headers, timeout=5)
+        if respuesta.status_code != 200:
+            return None
+        return next((z["id"] for z in respuesta.json() if z["name"] == self._nombre), None)
+
+    def borrar(self) -> None:
+        """Saca la zona al terminar; los movimientos que generó quedan."""
+        if self._id is None:
+            return
+        try:
+            _pedir_como_admin("delete", f"{self._url}/{self._id}", self._headers, timeout=5)
+        except requests.RequestException as error:
+            print(f"⚠️ No se pudo borrar la zona «{self._nombre}»: {error}")
+
+
 def _con_escenarios(
-    trabajos: list, scenario: str, escala: float, admin_headers: dict
+    trabajos: list,
+    scenario: str,
+    escala: float,
+    admin_headers: dict,
+    zonas: list[ZonaDePrueba],
 ) -> list:
-    """Envuelve el sender de cada camión disponible con los escenarios que le tocan."""
+    """Envuelve el sender de cada camión disponible con los escenarios que le tocan.
+
+    Las zonas que crea `alertas` se agregan a `zonas`, para borrarlas al terminar.
+    """
     ajustes = leer_ajustes(admin_headers)
     envueltos = []
     usados: set[str] = set()
@@ -1422,7 +1528,14 @@ def _con_escenarios(
         tipos = tipos_por_camion(scenario, indice, len(trabajos))
         usados.update(tipos)
         print(f"🎬 Camión #{config.truck_id} ({config.plate}): {', '.join(tipos)}")
-        envueltos.append((config, Escenario(sender, tipos, ajustes, escala)))
+        fases = None
+        if scenario == "alertas":
+            fases = fases_de_alertas(indice)
+            sender = ZonaDePrueba(
+                sender, config.truck_id, config.plate, admin_headers, CADA_ZONA_S * escala
+            )
+            zonas.append(sender)
+        envueltos.append((config, Escenario(sender, tipos, ajustes, escala, fases=fases)))
     for aviso in avisos_de_escala(sorted(usados), ajustes, escala):
         print(f"⚠️ Con --scenario-scale {escala}: {aviso}.")
     return envueltos
@@ -1498,8 +1611,9 @@ def ejecutar_simulaciones(
         print("⛔ Ningún camión quedó disponible para simular. Abortando.")
         return False
 
+    zonas: list[ZonaDePrueba] = []
     if scenario != "normal":
-        trabajos = _con_escenarios(trabajos, scenario, scenario_scale, admin_headers)
+        trabajos = _con_escenarios(trabajos, scenario, scenario_scale, admin_headers, zonas)
 
     stop_event = Event()
     executor = ThreadPoolExecutor(max_workers=max(len(trabajos), 1))
@@ -1527,6 +1641,8 @@ def ejecutar_simulaciones(
     finally:
         stop_event.set()
         executor.shutdown(wait=True, cancel_futures=True)
+        for zona in zonas:
+            zona.borrar()
     return True
 
 def _positivo(texto: str) -> float:
@@ -1597,8 +1713,9 @@ if __name__ == "__main__":
         help=(
             "Qué probar además de andar: `exceso` (supera la velocidad máxima), "
             "`detencion` (para 3 min), `sin-senal` (deja de enviar y después manda lo "
-            "guardado), `datos-invalidos` (intercala puntos que la ingesta rechaza) o "
-            "`mixto` (los reparte entre los camiones; default: normal)."
+            "guardado), `datos-invalidos` (intercala puntos que la ingesta rechaza), "
+            "`mixto` (los reparte entre los camiones) o `alertas` (excesos seguidos y "
+            "salidas de una geocerca de prueba; default: normal)."
         ),
     )
     parser.add_argument(
