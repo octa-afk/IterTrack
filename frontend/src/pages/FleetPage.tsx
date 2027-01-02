@@ -38,8 +38,8 @@ export default function FleetPage() {
 
   return (
     <div className="section-page solo">
-      <div className="card fleet-split">
-      <div className="fleet-surface">
+      <div className="card fleet-split marco">
+      <div className="fleet-surface marco-hoja">
       <div className="fleetcard">
         <div className="card-h">
           <h3>Camiones</h3>

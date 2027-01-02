@@ -87,8 +87,10 @@ export default function TripsPage() {
   }, [viajeAbierto]);
 
   return (
-    <div className={puedeEditar || viajeSel ? 'section-page' : 'section-page solo'}>
-      <div className="card trips-card">
+    <div className="section-page solo">
+      <div className="card marco">
+      <div className="marco-hoja">
+      <div className="trips-card">
         <div className="card-h">
           <h3>Viajes</h3>
           <span className="tag">{trips.length}</span>
@@ -203,7 +205,7 @@ export default function TripsPage() {
       </div>
 
       {viajeSel && (
-        <aside className="card trip-detail" aria-label="Recorrido del viaje">
+        <aside className="trip-detail" aria-label="Recorrido del viaje">
           <header className="trip-detail-h">
             <div>
               <span className="trip-detail-cap">Recorrido</span>
@@ -271,7 +273,7 @@ export default function TripsPage() {
       )}
 
       {!viajeSel && !puedeEditar && (
-        <div className="card form-card">
+        <div className="form-card">
           <div className="card-h">
             <h3>Nuevo viaje</h3>
           </div>
@@ -283,7 +285,7 @@ export default function TripsPage() {
       )}
 
       {!viajeSel && puedeEditar && (
-        <div className="card form-card">
+        <div className="form-card">
           <div className="card-h">
             <h3>{viajeAbiertoDelCamion ? 'Agregar parada' : 'Nuevo viaje'}</h3>
           </div>
@@ -414,6 +416,8 @@ export default function TripsPage() {
           </form>
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }

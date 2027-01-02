@@ -33,7 +33,9 @@ export default function ReportsPage() {
 
   return (
     <div className="section-page reports-page">
-      <div className="card fleetcard">
+      <div className="card marco">
+      <div className="marco-hoja">
+      <div className="fleetcard">
         <div className="card-h">
           <h3>Reportes</h3>
           {tabla && <span className="tag">{tabla.filas.length} filas</span>}
@@ -165,6 +167,8 @@ export default function ReportsPage() {
             </tbody>
           </table>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   );
