@@ -834,9 +834,9 @@
 .sel-op[data-activa]{background:#dfe8fd;color:#2a52c4}
 .sel-op[aria-selected='true']{font-weight:600}
 
-/* ===== Cristal de «Mapa en vivo» en Rutas: contador de viajes y campos del formulario =====
+/* ===== Cristal de «Mapa en vivo» en Rutas (contador y campos) y Camiones (contador, buscador y filtro elegido) =====
    El panel lateral y las tarjetas no cambian. Para revertir, borrar este bloque y su par de `dark.css`. */
-.app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger){
+.app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger,.fleetcard .card-h .tag,.fleetcard .fleet-search,.fleet-bar .seg button[aria-pressed='true']){
   border:1px solid rgba(11,23,51,.10);border-top-color:rgba(255,255,255,.9);border-radius:14px;
   background:rgba(255,255,255,.56);
   -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
@@ -847,12 +847,17 @@
 }
 .app .form-card .dtp-trigger[aria-invalid='true']{border-color:#c22b26;box-shadow:0 0 0 1px #c22b26}
 @media (prefers-reduced-transparency:reduce){
-  .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger){
+  .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger,.fleetcard .card-h .tag,.fleetcard .fleet-search,.fleet-bar .seg button[aria-pressed='true']){
     background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;
   }
 }
 @media (prefers-contrast:more){
-  .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger){
+  .app :is(.trips-card .card-h .tag,.form-card .field input,.form-card .sel-campo,.form-card .dtp-trigger,.fleetcard .card-h .tag,.fleetcard .fleet-search,.fleet-bar .seg button[aria-pressed='true']){
     background:#fff;border-color:#667391;-webkit-backdrop-filter:none;backdrop-filter:none;
   }
 }
+/* Camiones: el riel de filtros acompaña el radio de la pieza elegida. */
+.app .fleet-bar .seg{border-radius:17px}
+.app .fleet-bar .seg button{border-radius:14px}
+.app .fleetcard .fleet-search:focus-within{border-color:#2a52c4;box-shadow:0 0 0 1px #2a52c4,0 8px 24px rgba(25,45,95,.14)}
+:root[data-theme='dark'] .app .fleetcard .fleet-search:focus-within{border-color:#93afff;box-shadow:0 0 0 1px #93afff}
