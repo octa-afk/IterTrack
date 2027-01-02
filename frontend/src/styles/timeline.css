@@ -1,13 +1,13 @@
 /* ===== Línea de paradas de un viaje (Camiones y Rutas) =====
-   Marcador a la izquierda y un hilo que une cada parada con la siguiente: sólido y verde hasta
+   Marcador a la izquierda y un hilo que une cada parada con la siguiente: sólido y azul hasta
    la próxima, punteado y gris después. La próxima lleva un pin, una etiqueta y lo que falta. */
-.tl-lista{list-style:none;margin:0;padding:0}
+.tl-lista{--tl:#2a52c4;list-style:none;margin:0;padding:0}
 .tl-lista li{position:relative;display:grid;grid-template-columns:29px minmax(0,1fr);column-gap:13px;padding-bottom:21px}
 .tl-lista li:last-child{padding-bottom:3px}
 .tl-lista li:not(:last-child)::after{
   content:'';position:absolute;left:14px;top:32px;bottom:0;width:0;border-left:2px solid #d3d9e6;
 }
-.tl-lista li[data-e='done']:not(:last-child)::after{border-left-color:#02ad11}
+.tl-lista li[data-e='done']:not(:last-child)::after{border-left-color:var(--tl)}
 .tl-lista li[data-e='next']:not(:last-child)::after{border-left-style:dashed}
 
 .tl-mk{position:relative;z-index:1;display:grid;place-items:center;width:29px;height:32px}
@@ -16,29 +16,29 @@
 .tl-lista li[data-e='todo'] .tl-mk::before{
   content:'';position:absolute;left:0;top:2px;width:29px;height:29px;box-sizing:border-box;border-radius:50%;
 }
-.tl-lista li[data-e='done'] .tl-mk::before{background:#02ad11}
-.tl-lista li[data-e='next'] .tl-mk::before{border:2px solid #02ad11;background:var(--surface,#fff)}
-/* Próxima: aro verde con un punto al centro. */
-.tl-lista li[data-e='next'] .tl-mk::after{content:'';position:absolute;left:9px;top:11px;width:11px;height:11px;border-radius:50%;background:#02ad11}
+.tl-lista li[data-e='done'] .tl-mk::before{background:var(--tl)}
+.tl-lista li[data-e='next'] .tl-mk::before{border:2px solid var(--tl);background:var(--surface,#fff)}
+/* Próxima: aro azul con un punto al centro. */
+.tl-lista li[data-e='next'] .tl-mk::after{content:'';position:absolute;left:9px;top:11px;width:11px;height:11px;border-radius:50%;background:var(--tl)}
 .tl-lista li[data-e='todo'] .tl-mk::before{border:2px solid #cfd5e3;background:var(--surface,#fff)}
 .tl-mk svg{position:relative}
 .tl-lista li[data-e='done'] .tl-mk svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
 .tl-st{display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:2px}
 .tl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:3px}
-.tl-chip{font-size:11.5px;font-weight:600;color:var(--muted)}
-.tl-min{font-size:13px;font-weight:700;color:#02ad11;white-space:nowrap}
+.tl-chip{font-size:12px;font-weight:600;color:var(--muted)}
+.tl-min{font-size:13px;font-weight:700;color:var(--tl);white-space:nowrap}
 .tl-dir{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
   overflow-wrap:anywhere;font-size:13.5px;line-height:20px;font-weight:500;color:var(--ink);
 }
 .tl-lista li[data-e='next'] .tl-dir{font-weight:700}
-.tl-rec{font-size:10.5px;color:var(--muted)}
-.tl-sub{font-size:11px;color:var(--muted)}
+.tl-rec{font-size:12px;color:var(--muted)}
+.tl-sub{font-size:12px;color:var(--muted)}
 .tl-estado{display:inline-flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;color:var(--muted)}
 .tl-estado i{width:7px;height:7px;border-radius:50%;background:#cfd5e3;box-shadow:inset 0 0 0 2px #fff,0 0 0 1px #cfd5e3}
-.tl-lista li[data-e='done'] .tl-estado{color:#02ad11}
-.tl-lista li[data-e='done'] .tl-estado i{background:#02ad11;box-shadow:0 0 0 2px #c0ebc4}
+.tl-lista li[data-e='done'] .tl-estado{color:var(--tl)}
+.tl-lista li[data-e='done'] .tl-estado i{background:var(--tl);box-shadow:none}
 
 /* Subir y bajar una parada pendiente: tercera columna, sólo con el viaje editable. */
 .tl-lista li.tl-movible{grid-template-columns:29px minmax(0,1fr) auto}

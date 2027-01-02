@@ -1,4 +1,13 @@
-import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
+import { useState } from 'react';
+import {
+  DEFAULT_FILTERS,
+  STATUS,
+  ago,
+  filterAndSortTrucks,
+  type Filters,
+  type SortKey,
+  type TruckStatus,
+} from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import { UnitPanel } from '../components/UnitPanel';
 import { FilasCarga } from '../components/FilasCarga';
@@ -8,8 +17,8 @@ import { FleetSearch } from '../components/FleetSearch';
 import { StateIcon } from '../components/StateIcon';
 
 /*
- * Camiones: la flota completa en tabla. Reusa el store y los filtros del
- * panel (búsqueda, estado, orden) en lugar de crear otro estado.
+ * Camiones: la flota completa en tabla. Los filtros son propios: compartidos con
+ * el panel, filtrar acá escondía camiones del mapa sin que se viera por qué.
  * Usa `.section-page` y no `.grid`: el layout del panel es `display:contents`
  * para el mapa full-screen y dejaría esta tarjeta en la columna del sidebar.
  */
@@ -29,7 +38,10 @@ const COLUMNS: { key: SortKey | null; label: string; numeric?: boolean }[] = [
 ];
 
 export default function FleetPage() {
-  const { trucks, visibleTrucks, selectedId, filters, select, setFilter, ready } = useDashboard();
+  const { trucks, selectedId, select, ready } = useDashboard();
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const setFilter = (cambios: Partial<Filters>) => setFilters((f) => ({ ...f, ...cambios }));
+  const visibleTrucks = filterAndSortTrucks(trucks, filters);
 
   const ordenar = (key: SortKey) => {
     if (filters.sort === key) {
@@ -45,7 +57,7 @@ export default function FleetPage() {
       cuenta={`${visibleTrucks.length} de ${trucks.length}`}
       barra={
         <>
-          <FleetSearch />
+          <FleetSearch valor={filters.q} onCambiar={(q) => setFilter({ q })} />
           <Pildoras
             etiqueta="Filtrar por estado"
             opciones={CHIP_OPTIONS}

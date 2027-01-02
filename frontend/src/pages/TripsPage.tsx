@@ -24,6 +24,7 @@ const FILTROS = [
   { value: 'in_progress', label: 'En curso' },
   { value: 'planned', label: 'Planificados' },
   { value: 'done', label: 'Terminados' },
+  { value: 'cancelled', label: 'Cancelados' },
 ] as const;
 
 /*

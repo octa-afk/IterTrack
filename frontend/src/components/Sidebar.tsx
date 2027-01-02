@@ -1,4 +1,4 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useDashboard } from '../state/useDashboard';
 import { Mark } from './Mark';
 import { ThemeToggle } from './ThemeToggle';
@@ -78,6 +78,7 @@ interface SidebarProps {
  * alto de mapa; acá no ocupan superficie del mapa.
  */
 export function Sidebar({ navOpen, onToggleNav, onLogout }: SidebarProps) {
+  const navigate = useNavigate();
   const { trucks, setFilter, userInitials } = useDashboard();
   const alertCount = trucks.filter((t) => t.status === 'alert').length;
   const toggleLabel = navOpen ? 'Ocultar panel lateral' : 'Mostrar panel lateral';
@@ -137,7 +138,10 @@ export function Sidebar({ navOpen, onToggleNav, onLogout }: SidebarProps) {
             className="al"
             id="alertBtn"
             type="button"
-            onClick={() => setFilter({ view: 'alert' })}
+            onClick={() => {
+              setFilter({ view: 'alert' });
+              navigate('/map');
+            }}
             title="Ver sólo los camiones en alerta"
           >
             {alertCount} alertas

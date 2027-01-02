@@ -6,7 +6,7 @@
 .hoja-h{display:flex;align-items:center;gap:10px;flex:none;min-height:40px;padding:0 4px}
 .app .hoja-h h3{margin:0;font-size:22px;font-weight:700;color:var(--ink)}
 .hoja-cuenta{font-size:13px;font-weight:400;color:var(--muted)}
-.hoja-accion{margin-left:auto}
+.hoja-accion{display:flex;gap:8px;margin-left:auto}
 .app .listcard .hoja-h{margin-bottom:10px}
 
 .hoja-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:none}
@@ -61,11 +61,10 @@
 .app .pildoras.geo-seg button{background:none;box-shadow:none}
 .m-app .pildoras-relleno{display:none}
 
-/* Reportes: los filtros, apilados en la columna. */
-.reports-page .hoja-lado .rep-filtros{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;margin:0;padding:0 8px}
-.reports-page .hoja-lado .rep-filtros .field{min-width:0}
-.reports-page .hoja .rep-periodos{align-self:stretch;grid-auto-columns:auto;justify-content:space-between}
-.reports-page .hoja .rep-periodos button{padding:0 10px;font-size:12px}
+/* Reportes: filtros en una fila propia, para que la tabla use todo el ancho. */
+.reports-page .hoja .rep-filtros{flex-basis:100%;gap:10px 16px;margin:0}
+.reports-page .hoja .rep-periodos button{min-height:36px}
+.reports-page .hoja :is(.rep-filtros .sel-campo,.rep-filtros .dtp-trigger){height:44px}
 .reports-page .hoja .rep-help{margin:0 4px 10px}
 
 /* Ajustes: secciones dentro del mismo panel, separadas por líneas. */
@@ -124,3 +123,4 @@
 @keyframes hoja-lado{from{opacity:0;transform:translateX(10px)}}
 @keyframes hueso{from{opacity:.5}}
 :root[data-theme='dark'] .app .hoja-principal th{background:#101e3e}
+:root:not([data-theme='dark']) .app .dc-tile b.big{color:#2a52c4}

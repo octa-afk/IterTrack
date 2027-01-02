@@ -38,15 +38,30 @@ export default function ReportsPage() {
       clase="reports-page"
       titulo="Reportes"
       cuenta={tabla ? `${tabla.filas.length} filas` : undefined}
+      accion={
+        <>
+          <button type="button" className="hoja-secundario" onClick={actualizar}>
+            Actualizar
+          </button>
+          <button
+            type="button"
+            className="hoja-primario"
+            onClick={descargar}
+            disabled={!puedeDescargar}
+            aria-busy={bajando}
+          >
+            {bajando ? 'Descargando…' : 'Descargar CSV'}
+          </button>
+        </>
+      }
       barra={
+        <>
         <Pildoras
           etiqueta="Tipo de reporte"
           opciones={REPORTES.map((r) => ({ value: r.kind, label: r.label }))}
           valor={kind}
           onElegir={setKind}
         />
-      }
-      lado={
         <div className="rep-filtros">
           <div className="field">
             <span>Camión</span>
@@ -83,19 +98,8 @@ export default function ReportsPage() {
               </div>
             </>
           )}
-          <button type="button" className="hoja-secundario" onClick={actualizar}>
-            Actualizar
-          </button>
-          <button
-            type="button"
-            className="hoja-primario"
-            onClick={descargar}
-            disabled={!puedeDescargar}
-            aria-busy={bajando}
-          >
-            {bajando ? 'Descargando…' : 'Descargar CSV'}
-          </button>
         </div>
+        </>
       }
     >
         <p className="hint rep-help">{actual?.ayuda}</p>

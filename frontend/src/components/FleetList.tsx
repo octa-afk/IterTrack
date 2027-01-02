@@ -59,7 +59,7 @@ export function FleetList() {
         </span>
       </div>
       <div className="fleet-head">
-        <FleetSearch />
+        <FleetSearch valor={filters.q} onCambiar={(q) => setFilter({ q })} />
         <button
           className="fleet-collapse"
           type="button"
