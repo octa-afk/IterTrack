@@ -66,13 +66,7 @@ export default function GeofencesPage() {
                 </svg>
               </button>
             ) : (
-              puedeEditar && (
-                <button type="button" aria-label="Nueva geocerca" onClick={crear}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </button>
-              )
+              <span className="hoja-cuenta">{geo.zonas ? `${geo.zonas.length} zonas` : ''}</span>
             )}
           </div>
           {borrador ? (
@@ -84,6 +78,11 @@ export default function GeofencesPage() {
             />
           ) : (
             <GeofenceTabs geo={geo} pestana={pestana} onPestana={setPestana} onElegir={elegir} />
+          )}
+          {!borrador && puedeEditar && (
+            <button type="button" className="hoja-primario geo-nueva" onClick={crear}>
+              + Nueva geocerca
+            </button>
           )}
         </div>
       </div>

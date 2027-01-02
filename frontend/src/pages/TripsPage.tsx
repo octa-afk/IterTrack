@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { DestinationInput } from '../components/DestinationInput';
+import { Hoja } from '../components/Hoja';
+import { Pildoras } from '../components/Pildoras';
 import { RowMenu } from '../components/RowMenu';
 import { Select } from '../components/Select';
 import { Toast } from '../components/Toast';
@@ -14,6 +17,13 @@ import {
   useTrips,
   valorLocalPorDefecto,
 } from '../state/useTrips';
+
+const FILTROS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'in_progress', label: 'En curso' },
+  { value: 'planned', label: 'Planificados' },
+  { value: 'done', label: 'Terminados' },
+] as const;
 
 /*
  * Rutas: viajes con destinos. El formulario sólo existe para `org_admin`
@@ -77,6 +87,20 @@ export default function TripsPage() {
     viajeSel.truck_id !== null &&
     viajeAbiertoDe(viajeSel.truck_id)?.id === viajeSel.id;
 
+  /* El formulario se abre a pedido; «Agregar ruta» desde un camión llega con `?camion=`. */
+  const [params] = useSearchParams();
+  const [formAbierto, setFormAbierto] = useState(() => params.has('camion'));
+
+  const [busqueda, setBusqueda] = useState('');
+  const [estado, setEstado] = useState<(typeof FILTROS)[number]['value']>('all');
+  const texto = busqueda.trim().toLowerCase();
+  const visibles = trips.filter(
+    (trip) =>
+      (estado === 'all' || trip.status === estado) &&
+      (!texto ||
+        `${nombreDador(trip.charger_id)} ${patente(trip.truck_id)}`.toLowerCase().includes(texto)),
+  );
+
   /* «Agregar parada» cierra el detalle: el foco sigue en el destino del formulario. */
   const formRef = useRef<HTMLFormElement>(null);
   const irAlDestino = useRef(false);
@@ -84,126 +108,42 @@ export default function TripsPage() {
     if (!irAlDestino.current || !formRef.current) return;
     irAlDestino.current = false;
     formRef.current.querySelector<HTMLInputElement>('.dest input')?.focus();
-  }, [viajeAbierto]);
+  }, [viajeAbierto, formAbierto]);
 
   return (
-    <div className="section-page solo">
-      <div className="card marco">
-      <div className="marco-hoja">
-      <div className="trips-card">
-        <div className="card-h">
-          <h3>Viajes</h3>
-          <span className="tag">{trips.length}</span>
-        </div>
-
-        <ConfirmDialog
-          abierto={viajeABorrar !== undefined}
-          titulo="¿Borrar esta ruta?"
-          accion="Borrar ruta"
-          ocupado={borrando}
-          onCancelar={() => setABorrar(null)}
-          onConfirmar={() => viajeABorrar && void borrar(viajeABorrar.id)}
-        >
-          {viajeABorrar && (
-            <>
-              Se eliminan el viaje de <b>{nombreDador(viajeABorrar.charger_id)}</b> (camión{' '}
-              <b>{patente(viajeABorrar.truck_id)}</b>, {HORA_LOCAL(viajeABorrar.departure_at)}) y{' '}
-              {viajeABorrar.stops.length === 1 ? 'su destino' : `sus ${viajeABorrar.stops.length} destinos`}.
-              No se puede deshacer.
-            </>
-          )}
-        </ConfirmDialog>
-        <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
-        <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
-
-        <div className="trips-wrap">
-          <table className="trips-table">
-            <thead>
-              <tr>
-                <th>Salida</th>
-                <th>Dador de carga</th>
-                <th>Camión</th>
-                <th>Destinos</th>
-                <th className="trip-actions-h" aria-label="Más opciones"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {!trips.length && (
-                <tr>
-                  <td className="empty" colSpan={5}>
-                    {puedeEditar
-                      ? 'Todavía no hay viajes. Creá el primero desde el formulario.'
-                      : 'Todavía no hay viajes cargados.'}
-                  </td>
-                </tr>
-              )}
-              {trips.map((trip) => {
-                const pendientes = trip.stops.filter((s) => s.needs_review).length;
-                const truckId = trip.truck_id;
-                return (
-                  <tr
-                    key={trip.id}
-                    className={trip.id === viajeAbierto ? 'sel' : undefined}
-                    tabIndex={0}
-                    aria-selected={trip.id === viajeAbierto}
-                    onClick={() => setViajeAbierto(trip.id === viajeAbierto ? null : trip.id)}
-                    onKeyDown={(e) => {
-                      if (e.target !== e.currentTarget) return;
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setViajeAbierto(trip.id === viajeAbierto ? null : trip.id);
-                      }
-                    }}
-                  >
-                    <td>{HORA_LOCAL(trip.departure_at)}</td>
-                    <td className="plate" title={nombreDador(trip.charger_id)}>
-                      <span className="estado">
-                        <StateIcon
-                          kind={ICONO_ESTADO[trip.status] ?? 'stop'}
-                          title={ESTADOS[trip.status] ?? trip.status}
-                        />
-                        {nombreDador(trip.charger_id)}
-                      </span>
-                    </td>
-                    <td>{patente(truckId)}</td>
-                    <td>
-                      {trip.stops.length}
-                      {pendientes > 0 && (
-                        <span className="badge-off">{pendientes} sin ubicar</span>
-                      )}
-                    </td>
-                    <td className="trip-actions" onClick={(e) => e.stopPropagation()}>
-                        <RowMenu
-                          etiqueta={`Más opciones del viaje ${trip.id}`}
-                          opciones={[
-                            ...(truckId !== null
-                              ? [
-                                  {
-                                    etiqueta: 'Ver recorrido',
-                                    onElegir: () => verRecorridoDelViaje(truckId),
-                                  },
-                                ]
-                              : []),
-                            ...(puedeEditar
-                              ? [
-                                  {
-                                    etiqueta: 'Borrar ruta',
-                                    peligro: true,
-                                    onElegir: () => setABorrar(trip.id),
-                                  },
-                                ]
-                              : []),
-                          ]}
-                        />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
+    <Hoja
+      titulo="Rutas"
+      cuenta={`${visibles.length} de ${trips.length} viajes`}
+      accion={
+        puedeEditar && (
+          <button
+            type="button"
+            className="hoja-primario"
+            onClick={() => {
+              setViajeAbierto(null);
+              setFormAbierto(true);
+            }}
+          >
+            + Nuevo viaje
+          </button>
+        )
+      }
+      barra={
+        <>
+          <label className="hoja-buscar">
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar dador o patente"
+              aria-label="Buscar dador o patente"
+            />
+          </label>
+          <Pildoras etiqueta="Filtrar por estado" opciones={FILTROS} valor={estado} onElegir={setEstado} />
+        </>
+      }
+      lado={
+        <>
       {viajeSel && (
         <aside className="trip-detail" aria-label="Recorrido del viaje">
           <header className="trip-detail-h">
@@ -262,6 +202,7 @@ export default function TripsPage() {
                 onClick={() => {
                   setTruckId(String(viajeSel.truck_id));
                   irAlDestino.current = true;
+                  setFormAbierto(true);
                   setViajeAbierto(null);
                 }}
               >
@@ -272,22 +213,25 @@ export default function TripsPage() {
         </aside>
       )}
 
-      {!viajeSel && !puedeEditar && (
-        <div className="form-card">
-          <div className="card-h">
-            <h3>Nuevo viaje</h3>
-          </div>
-          <p className="noSel">
-            Tu cuenta es de solo lectura. Para crear viajes necesitás una cuenta
-            administradora de la organización.
-          </p>
-        </div>
+      {!viajeSel && !(puedeEditar && formAbierto) && (
+        <p className="hoja-vacio">Elegí un viaje de la tabla para ver su recorrido.</p>
       )}
 
-      {!viajeSel && puedeEditar && (
+      {!viajeSel && puedeEditar && formAbierto && (
         <div className="form-card">
           <div className="card-h">
             <h3>{viajeAbiertoDelCamion ? 'Agregar parada' : 'Nuevo viaje'}</h3>
+            <button
+              type="button"
+              className="trip-detail-x"
+              aria-label="Cerrar el formulario"
+              title="Cerrar"
+              onClick={() => setFormAbierto(false)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
           </div>
           <form ref={formRef} className="trip-form" onSubmit={(e) => void enviar(e)}>
             {!viajeAbiertoDelCamion && (
@@ -416,8 +360,117 @@ export default function TripsPage() {
           </form>
         </div>
       )}
-      </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+        <ConfirmDialog
+          abierto={viajeABorrar !== undefined}
+          titulo="¿Borrar esta ruta?"
+          accion="Borrar ruta"
+          ocupado={borrando}
+          onCancelar={() => setABorrar(null)}
+          onConfirmar={() => viajeABorrar && void borrar(viajeABorrar.id)}
+        >
+          {viajeABorrar && (
+            <>
+              Se eliminan el viaje de <b>{nombreDador(viajeABorrar.charger_id)}</b> (camión{' '}
+              <b>{patente(viajeABorrar.truck_id)}</b>, {HORA_LOCAL(viajeABorrar.departure_at)}) y{' '}
+              {viajeABorrar.stops.length === 1 ? 'su destino' : `sus ${viajeABorrar.stops.length} destinos`}.
+              No se puede deshacer.
+            </>
+          )}
+        </ConfirmDialog>
+        <Toast kind="error" mensaje={error} onCerrar={() => setError('')} />
+        <Toast kind="ok" mensaje={aviso} onCerrar={() => setAviso('')} />
+
+        <div className="trips-wrap">
+          <table className="trips-table">
+            <thead>
+              <tr>
+                <th>Salida</th>
+                <th>Dador de carga</th>
+                <th>Camión</th>
+                <th>Destinos</th>
+                <th className="trip-actions-h" aria-label="Más opciones"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {!visibles.length && (
+                <tr>
+                  <td className="empty" colSpan={5}>
+                    {trips.length
+                      ? 'Ningún viaje coincide con los filtros.'
+                      : puedeEditar
+                        ? 'Todavía no hay viajes. Creá el primero con «Nuevo viaje».'
+                        : 'Todavía no hay viajes cargados.'}
+                  </td>
+                </tr>
+              )}
+              {visibles.map((trip) => {
+                const pendientes = trip.stops.filter((s) => s.needs_review).length;
+                const truckId = trip.truck_id;
+                return (
+                  <tr
+                    key={trip.id}
+                    className={trip.id === viajeAbierto ? 'sel' : undefined}
+                    tabIndex={0}
+                    aria-selected={trip.id === viajeAbierto}
+                    onClick={() => setViajeAbierto(trip.id === viajeAbierto ? null : trip.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setViajeAbierto(trip.id === viajeAbierto ? null : trip.id);
+                      }
+                    }}
+                  >
+                    <td>{HORA_LOCAL(trip.departure_at)}</td>
+                    <td className="plate" title={nombreDador(trip.charger_id)}>
+                      <span className="estado">
+                        <StateIcon
+                          kind={ICONO_ESTADO[trip.status] ?? 'stop'}
+                          title={ESTADOS[trip.status] ?? trip.status}
+                        />
+                        {nombreDador(trip.charger_id)}
+                      </span>
+                    </td>
+                    <td>{patente(truckId)}</td>
+                    <td>
+                      {trip.stops.length}
+                      {pendientes > 0 && (
+                        <span className="badge-off">{pendientes} sin ubicar</span>
+                      )}
+                    </td>
+                    <td className="trip-actions" onClick={(e) => e.stopPropagation()}>
+                        <RowMenu
+                          etiqueta={`Más opciones del viaje ${trip.id}`}
+                          opciones={[
+                            ...(truckId !== null
+                              ? [
+                                  {
+                                    etiqueta: 'Ver recorrido',
+                                    onElegir: () => verRecorridoDelViaje(truckId),
+                                  },
+                                ]
+                              : []),
+                            ...(puedeEditar
+                              ? [
+                                  {
+                                    etiqueta: 'Borrar ruta',
+                                    peligro: true,
+                                    onElegir: () => setABorrar(trip.id),
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+    </Hoja>
   );
 }

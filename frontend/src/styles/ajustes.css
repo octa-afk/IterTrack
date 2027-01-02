@@ -1,10 +1,3 @@
-/* Ajustes: dos tarjetas lado a lado, cada una con el alto de su contenido. */
-.section-page.ajustes-page{
-  grid-template-columns:repeat(auto-fit,minmax(300px,420px));
-  /* Filas del alto de su contenido: con cuatro tarjetas y alto fijo, las filas
-     `auto` se aplastarían en vez de dejar que la sección haga scroll. */
-  grid-auto-rows:max-content;align-content:start;overflow:auto;
-}
 .side-foot a.avatar{text-decoration:none}
 .perfil-cuenta{margin:-6px 0 14px;font-size:13px;color:var(--muted)}
 

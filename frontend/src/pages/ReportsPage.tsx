@@ -1,5 +1,6 @@
 import { DateTimePicker } from '../components/DateTimePicker';
-import { IconoActualizar, IconoDescargar } from '../components/ReportIcons';
+import { Hoja } from '../components/Hoja';
+import { Pildoras } from '../components/Pildoras';
 import { Select } from '../components/Select';
 import { PERIODOS } from '../lib/reportes';
 import { REPORTES, useReports } from '../state/useReports';
@@ -32,31 +33,19 @@ export default function ReportsPage() {
   } = useReports();
 
   return (
-    <div className="section-page reports-page">
-      <div className="card marco">
-      <div className="marco-hoja">
-      <div className="fleetcard">
-        <div className="card-h">
-          <h3>Reportes</h3>
-          {tabla && <span className="tag">{tabla.filas.length} filas</span>}
-        </div>
-
-        <div className="pildoras rep-tipos" role="tablist" aria-label="Tipo de reporte">
-          {REPORTES.map((r) => (
-            <button
-              key={r.kind}
-              role="tab"
-              type="button"
-              aria-pressed={kind === r.kind}
-              aria-selected={kind === r.kind}
-              onClick={() => setKind(r.kind)}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-        <p className="hint rep-help">{actual?.ayuda}</p>
-
+    <Hoja
+      clase="reports-page"
+      titulo="Reportes"
+      cuenta={tabla ? `${tabla.filas.length} filas` : undefined}
+      barra={
+        <Pildoras
+          etiqueta="Tipo de reporte"
+          opciones={REPORTES.map((r) => ({ value: r.kind, label: r.label }))}
+          valor={kind}
+          onElegir={setKind}
+        />
+      }
+      lado={
         <div className="rep-filtros">
           <div className="field">
             <span>Camión</span>
@@ -73,18 +62,13 @@ export default function ReportsPage() {
           </div>
           <div className="field">
             <span>Período</span>
-            <div className="pildoras rep-periodos">
-              {PERIODOS.map((p) => (
-                <button
-                  key={p.value}
-                  type="button"
-                  aria-pressed={periodo === p.value}
-                  onClick={() => setPeriodo(p.value)}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            <Pildoras
+              etiqueta="Período"
+              clase="rep-periodos"
+              opciones={PERIODOS}
+              valor={periodo}
+              onElegir={setPeriodo}
+            />
           </div>
           {periodo === 'custom' && (
             <>
@@ -98,29 +82,22 @@ export default function ReportsPage() {
               </div>
             </>
           )}
-          <div className="rep-acciones">
-            <button
-              type="button"
-              className="btn-secondary btn-icono"
-              onClick={actualizar}
-              title="Actualizar"
-              aria-label="Actualizar"
-            >
-              <IconoActualizar />
-            </button>
-            <button
-              type="button"
-              className="btn-primary btn-icono"
-              onClick={descargar}
-              disabled={!puedeDescargar}
-              title={bajando ? 'Descargando…' : 'Descargar CSV'}
-              aria-label={bajando ? 'Descargando…' : 'Descargar CSV'}
-              aria-busy={bajando}
-            >
-              <IconoDescargar />
-            </button>
-          </div>
+          <button type="button" className="hoja-secundario" onClick={actualizar}>
+            Actualizar
+          </button>
+          <button
+            type="button"
+            className="hoja-primario"
+            onClick={descargar}
+            disabled={!puedeDescargar}
+            aria-busy={bajando}
+          >
+            {bajando ? 'Descargando…' : 'Descargar CSV'}
+          </button>
         </div>
+      }
+    >
+        <p className="hint rep-help">{actual?.ayuda}</p>
 
         {error && (
           <p className="rep-error" role="alert">
@@ -167,9 +144,6 @@ export default function ReportsPage() {
             </tbody>
           </table>
         </div>
-      </div>
-      </div>
-      </div>
-    </div>
+    </Hoja>
   );
 }

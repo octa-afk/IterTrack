@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import { FleetSearch } from './FleetSearch';
+import { Pildoras } from './Pildoras';
 import { StateIcon } from './StateIcon';
 
 /*
@@ -17,7 +18,7 @@ const SEG_OPTIONS = [
 
 const CHIP_OPTIONS = [
   { value: 'all', label: 'Todos' },
-  { value: 'move', label: 'En movimiento' },
+  { value: 'move', label: 'Movimiento' },
   { value: 'idle', label: 'Detenidos' },
   { value: 'stop', label: 'Apagados' },
 ] as const;
@@ -51,6 +52,10 @@ export function FleetList() {
        * sólo esta fila; al desplegar, el cuerpo crece hacia abajo desde acá
        * porque el panel está anclado arriba.
        */}
+      <div className="hoja-h">
+        <h3>Mapa en vivo</h3>
+        <span className="hoja-cuenta">{trucks.length} camiones</span>
+      </div>
       <div className="fleet-head">
         <FleetSearch />
         <button
@@ -69,33 +74,21 @@ export function FleetList() {
       </div>
 
       <div className="listcard-body" id="fleet-body" hidden={comprimido}>
-      <div className="seg" id="seg">
-        {SEG_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            data-v={opt.value}
-            aria-pressed={filters.view === opt.value}
-            onClick={() => setFilter({ view: opt.value })}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      <Pildoras
+        etiqueta="Ver"
+        clase="pildoras--ancho"
+        opciones={SEG_OPTIONS}
+        valor={filters.view}
+        onElegir={(view) => setFilter({ view })}
+      />
 
-      <div className="chips" id="chips">
-        {CHIP_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            className="chip"
-            data-s={opt.value}
-            aria-pressed={filters.status === opt.value}
-            onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      <Pildoras
+        etiqueta="Filtrar por estado"
+        clase="pildoras--ancho pildoras--chico"
+        opciones={CHIP_OPTIONS}
+        valor={filters.status}
+        onElegir={(status) => setFilter({ status: status as 'all' | TruckStatus })}
+      />
 
       <div className="sorts">
         <select

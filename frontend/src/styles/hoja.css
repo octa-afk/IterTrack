@@ -1,0 +1,76 @@
+/* ===== Panel único de las secciones de escritorio =====
+   Un solo fondo por panel (el de `.card`): sin marcos ni bandejas adentro.
+   Lo que se separa, se separa con una línea fina. */
+.app .card.hoja{display:flex;flex-direction:column;gap:14px;min-height:0;padding:20px 18px 16px;overflow:hidden}
+
+.hoja-h{display:flex;align-items:center;gap:10px;flex:none;min-height:40px;padding:0 4px}
+.app .hoja-h h3{margin:0;font-size:22px;font-weight:700;color:var(--ink)}
+.hoja-cuenta{font-size:13px;font-weight:400;color:var(--muted)}
+.hoja-accion{margin-left:auto}
+.app .listcard .hoja-h{margin-bottom:10px}
+
+.hoja-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:none}
+.hoja-barra .fleet-search,.hoja-buscar{flex:1;min-width:180px;max-width:320px;margin:0}
+.hoja-buscar input{
+  box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid var(--surface-line);border-radius:12px;
+  background:var(--surface);color:var(--ink);font:400 13px Poppins,system-ui,sans-serif;
+}
+
+.hoja-cuerpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px}
+.hoja-cuerpo.con-lado{grid-template-columns:minmax(0,1fr) var(--rp)}
+.hoja-principal{display:flex;flex-direction:column;min-width:0;min-height:0}
+.hoja-lado{display:flex;flex-direction:column;min-width:0;min-height:0;overflow-y:auto;padding-left:12px;border-left:1px solid var(--surface-line)}
+.hoja-lado .unit{flex:1}
+.hoja-lado :is(.unit-h,.unit-datos,.unit-stops,.unit-f,.trip-detail-h,.trip-detail-body){padding-left:8px;padding-right:8px}
+.hoja-lado .trip-detail{flex:1;min-height:0}
+.hoja-vacio{margin:0;padding:28px 12px;text-align:center;font-size:14px;color:var(--muted)}
+.app .hoja-lado .form-card{padding:0 4px 4px;border:0;border-radius:0;background:none;box-shadow:none}
+.hoja-lado .form-card .card-h{justify-content:space-between}
+
+/* Botones y campos: mismo alto y radio en todas las secciones. */
+.hoja-primario,.hoja-secundario{
+  flex:none;height:40px;padding:0 18px;border-radius:12px;cursor:pointer;font:600 13px Poppins,system-ui,sans-serif;
+}
+.hoja-primario{border:0;background:#2a52c4;color:#fff}
+.hoja-primario:hover{background:#21429f}
+.hoja-secundario{border:1px solid var(--surface-line);background:var(--surface);color:var(--ink);font-weight:500}
+.hoja-primario:disabled{opacity:.45;cursor:default}
+.hoja-primario:focus-visible,.hoja-secundario:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.app .hoja :is(.unit-mapa,.btn-primary,.btn-secondary){border-radius:12px}
+.app .hoja :is(.field input,.sel-campo,.dtp-trigger){border-radius:12px}
+
+/* Píldoras: una sola forma de elegir. */
+.pildoras{
+  display:inline-grid;grid-auto-flow:column;grid-auto-columns:auto;flex:none;align-self:flex-start;
+  padding:4px;border-radius:999px;background:var(--g-fill);
+}
+.pildoras button{
+  min-height:34px;padding:0 16px;border:0;border-radius:999px;background:none;white-space:nowrap;
+  font:500 13px Poppins,system-ui,sans-serif;color:var(--ink);cursor:pointer;
+}
+.pildoras button[aria-pressed='true']{background:#fff;font-weight:600;box-shadow:0 2px 6px rgba(25,45,95,.1)}
+.pildoras button:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
+.pildoras--ancho{display:grid;grid-auto-columns:1fr;align-self:stretch;margin-bottom:10px}
+.pildoras--chico{grid-auto-columns:auto;justify-content:space-between}
+.pildoras--chico button{padding:0 9px;font-size:12px}
+:root[data-theme='dark'] .pildoras button[aria-pressed='true']{background:rgba(147,175,255,.18);box-shadow:none}
+
+/* Reportes: los filtros, apilados en la columna. */
+.reports-page .hoja-lado .rep-filtros{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;margin:0;padding:0 8px}
+.reports-page .hoja-lado .rep-filtros .field{min-width:0}
+.reports-page .hoja .rep-periodos{align-self:stretch;grid-auto-columns:auto;justify-content:space-between}
+.reports-page .hoja .rep-periodos button{padding:0 10px;font-size:12px}
+.reports-page .hoja .rep-help{margin:0 4px 10px}
+
+/* Ajustes: secciones dentro del mismo panel, separadas por líneas. */
+.ajustes-page .hoja-principal{overflow:auto}
+.hoja-grupo{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 28px;align-content:start}
+.hoja-grupo[hidden]{display:none}
+.app .hoja-grupo .hoja-sec{padding:16px 6px 20px;border:0;border-top:1px solid var(--surface-line);border-radius:0;background:none;box-shadow:none}
+
+/* Geocercas: título, píldoras, zonas y el alta abajo. */
+.app .geo-panel .geo-h h3{font-size:22px;font-weight:700}
+.geo-nueva{margin-top:auto}
+
+/* Con el lateral a la vista, el título va dentro del panel; plegado, vuelve la pastilla con el logo. */
+.app:not(.nav-off) .mapcard .card-h{display:none}

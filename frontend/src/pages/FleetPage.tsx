@@ -1,6 +1,8 @@
 import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import { UnitPanel } from '../components/UnitPanel';
+import { Hoja } from '../components/Hoja';
+import { Pildoras } from '../components/Pildoras';
 import { FleetSearch } from '../components/FleetSearch';
 import { StateIcon } from '../components/StateIcon';
 
@@ -37,33 +39,22 @@ export default function FleetPage() {
   };
 
   return (
-    <div className="section-page solo">
-      <div className="card fleet-split marco">
-      <div className="fleet-surface marco-hoja">
-      <div className="fleetcard">
-        <div className="card-h">
-          <h3>Camiones</h3>
-          <span className="tag">
-            {visibleTrucks.length} de {trucks.length}
-          </span>
-        </div>
-
-        <div className="fleet-bar">
+    <Hoja
+      titulo="Camiones"
+      cuenta={`${visibleTrucks.length} de ${trucks.length}`}
+      barra={
+        <>
           <FleetSearch />
-          <div className="pildoras" role="group" aria-label="Filtrar por estado">
-            {CHIP_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={filters.status === opt.value}
-                onClick={() => setFilter({ status: opt.value as 'all' | TruckStatus })}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
+          <Pildoras
+            etiqueta="Filtrar por estado"
+            opciones={CHIP_OPTIONS}
+            valor={filters.status}
+            onElegir={(status) => setFilter({ status: status as 'all' | TruckStatus })}
+          />
+        </>
+      }
+      lado={<UnitPanel />}
+    >
         <div className="fleet-wrap">
           <table className="fleet-table">
             <thead>
@@ -131,11 +122,6 @@ export default function FleetPage() {
             </tbody>
           </table>
         </div>
-      </div>
-
-      <UnitPanel />
-      </div>
-      </div>
-    </div>
+    </Hoja>
   );
 }

@@ -14,7 +14,7 @@ import './styles/fleet.css';
 import './styles/timeline.css';
 import './styles/scroll.css';
 import './styles/reports.css';
-import './styles/marco.css';
+import './styles/hoja.css';
 import './styles/ajustes.css';
 import './styles/geocercas.css';
 import './styles/motion.css';
