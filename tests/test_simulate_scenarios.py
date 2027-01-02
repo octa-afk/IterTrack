@@ -479,8 +479,9 @@ def test_alertas_genera_excesos_y_salidas_de_geocerca(
     db_session.expire_all()
     assert db_session.query(TrackingPoint).filter(TrackingPoint.speed > 90).count() > 0
     eventos = db_session.query(GeofenceEvent).all()
-    assert len(eventos) >= 2
-    assert all(e.kind == "exit" and e.is_alert for e in eventos)
+    # Si el camión pega la vuelta también entra, y eso no es alerta.
+    assert all(e.is_alert == (e.kind == "exit") for e in eventos)
+    assert sum(e.is_alert for e in eventos) >= 2
     assert db_session.query(Geofence).one().name == "Prueba de alertas · TEST123"
 
     zona.borrar()
