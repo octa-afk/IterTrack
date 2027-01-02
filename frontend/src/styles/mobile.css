@@ -1090,8 +1090,7 @@
 }
 
 .m-rutas .tl-chip {
-  background: var(--m-accent-soft);
-  color: var(--m-accent-ink);
+  color: var(--m-muted);
 }
 
 .m-rutas .tl-colapsa {

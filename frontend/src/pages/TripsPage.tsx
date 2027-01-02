@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { DestinationInput } from '../components/DestinationInput';
+import { FilasCarga } from '../components/FilasCarga';
 import { Hoja } from '../components/Hoja';
 import { Pildoras } from '../components/Pildoras';
 import { RowMenu } from '../components/RowMenu';
@@ -130,7 +131,7 @@ export default function TripsPage() {
       }
       barra={
         <>
-          <label className="hoja-buscar">
+          <label className="fleet-search">
             <input
               type="search"
               value={busqueda}
@@ -138,6 +139,10 @@ export default function TripsPage() {
               placeholder="Buscar dador o patente"
               aria-label="Buscar dador o patente"
             />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M21 21l-4.3-4.3" />
+            </svg>
           </label>
           <Pildoras etiqueta="Filtrar por estado" opciones={FILTROS} valor={estado} onElegir={setEstado} />
         </>
@@ -145,7 +150,7 @@ export default function TripsPage() {
       lado={
         <>
       {viajeSel && (
-        <aside className="trip-detail" aria-label="Recorrido del viaje">
+        <aside key={viajeSel.id} className="trip-detail" aria-label="Recorrido del viaje">
           <header className="trip-detail-h">
             <div>
               <span className="trip-detail-cap">Recorrido</span>
@@ -395,7 +400,8 @@ export default function TripsPage() {
               </tr>
             </thead>
             <tbody>
-              {!visibles.length && (
+              {cargando && <FilasCarga columnas={5} />}
+              {!cargando && !visibles.length && (
                 <tr>
                   <td className="empty" colSpan={5}>
                     {trips.length

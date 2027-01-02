@@ -1,3 +1,4 @@
+import { Pildoras } from './Pildoras';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { listDepots } from '../api/destinations';
 import type { Depot, Geofence, GeofenceEvent } from '../api/types';
@@ -37,18 +38,13 @@ function Opciones<T extends string>({
   onElegir: (valor: T) => void;
 }) {
   return (
-    <div className="geo-seg" role="group" aria-label={etiqueta}>
-      {opciones.map(([clave, texto]) => (
-        <button
-          key={clave}
-          type="button"
-          aria-pressed={valor === clave}
-          onClick={() => onElegir(clave)}
-        >
-          {texto}
-        </button>
-      ))}
-    </div>
+    <Pildoras
+      clase="geo-seg"
+      etiqueta={etiqueta}
+      opciones={opciones.map(([value, label]) => ({ value, label }))}
+      valor={valor}
+      onElegir={onElegir}
+    />
   );
 }
 

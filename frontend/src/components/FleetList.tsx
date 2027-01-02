@@ -32,7 +32,7 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 ];
 
 export function FleetList() {
-  const { trucks, visibleTrucks, selectedId, filters, select, setFilter } = useDashboard();
+  const { trucks, visibleTrucks, selectedId, filters, select, setFilter, ready } = useDashboard();
   const [comprimido, setComprimido] = useState(
     () => localStorage.getItem(COLLAPSED_KEY) === '1',
   );
@@ -54,7 +54,9 @@ export function FleetList() {
        */}
       <div className="hoja-h">
         <h3>Mapa en vivo</h3>
-        <span className="hoja-cuenta">{trucks.length} camiones</span>
+        <span className="hoja-cuenta" id="count">
+          {ready ? `${visibleTrucks.length} de ${trucks.length} camiones` : 'Cargando…'}
+        </span>
       </div>
       <div className="fleet-head">
         <FleetSearch />
@@ -103,24 +105,28 @@ export function FleetList() {
             </option>
           ))}
         </select>
-        <select
+        <button
           id="dir"
-          aria-label="Dirección del orden"
-          value={filters.dir}
-          onChange={(e) => setFilter({ dir: e.target.value as 'asc' | 'desc' })}
+          type="button"
+          className="fleet-collapse orden-dir"
+          data-dir={filters.dir}
+          aria-label={filters.dir === 'asc' ? 'Orden ascendente' : 'Orden descendente'}
+          title={filters.dir === 'asc' ? 'Orden ascendente' : 'Orden descendente'}
+          onClick={() => setFilter({ dir: filters.dir === 'asc' ? 'desc' : 'asc' })}
         >
-          <option value="asc">Ascendente</option>
-          <option value="desc">Descendente</option>
-        </select>
-      </div>
-
-      <div className="count" id="count">
-        {visibleTrucks.length} de {trucks.length} camiones
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 19V5M6 11l6-6 6 6" />
+          </svg>
+        </button>
       </div>
 
       <ul id="list">
-        {!visibleTrucks.length && (
-          <li className="empty">Ningún camión coincide con los filtros.</li>
+        {!ready &&
+          [0, 1, 2].map((i) => (
+            <li key={`carga-${i}`} className="hueso hueso--tarjeta" aria-hidden="true" />
+          ))}
+        {ready && !visibleTrucks.length && (
+          <li className="empty">{trucks.length ? 'Ningún camión coincide con los filtros.' : 'Todavía no hay camiones en la flota.'}</li>
         )}
         {visibleTrucks.map((truck) => (
           <li key={truck.id} className={truck.id === selectedId ? 'sel' : undefined}>

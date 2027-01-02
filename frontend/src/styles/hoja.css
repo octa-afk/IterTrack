@@ -10,11 +10,7 @@
 .app .listcard .hoja-h{margin-bottom:10px}
 
 .hoja-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:none}
-.hoja-barra .fleet-search,.hoja-buscar{flex:1;min-width:180px;max-width:320px;margin:0}
-.hoja-buscar input{
-  box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid var(--surface-line);border-radius:12px;
-  background:var(--surface);color:var(--ink);font:400 13px Poppins,system-ui,sans-serif;
-}
+.hoja-barra .fleet-search{flex:1;min-width:180px;max-width:320px;margin:0}
 
 .hoja-cuerpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px}
 .hoja-cuerpo.con-lado{grid-template-columns:minmax(0,1fr) var(--rp)}
@@ -48,12 +44,22 @@
   min-height:34px;padding:0 16px;border:0;border-radius:999px;background:none;white-space:nowrap;
   font:500 13px Poppins,system-ui,sans-serif;color:var(--ink);cursor:pointer;
 }
-.pildoras button[aria-pressed='true']{background:#fff;font-weight:600;box-shadow:0 2px 6px rgba(25,45,95,.1)}
+.pildoras{position:relative}
+.pildoras button{position:relative}
+.pildoras button[aria-pressed='true']{font-weight:600}
+.pildoras-relleno{
+  position:absolute;left:0;top:4px;bottom:4px;border-radius:999px;background:#fff;
+  box-shadow:0 2px 6px rgba(25,45,95,.1);
+}
+.pildoras-relleno[hidden]{display:none}
 .pildoras button:focus-visible{outline:2.3px solid #2a52c4;outline-offset:2px}
 .pildoras--ancho{display:grid;grid-auto-columns:1fr;align-self:stretch;margin-bottom:10px}
 .pildoras--chico{grid-auto-columns:auto;justify-content:space-between}
 .pildoras--chico button{padding:0 9px;font-size:12px}
-:root[data-theme='dark'] .pildoras button[aria-pressed='true']{background:rgba(147,175,255,.18);box-shadow:none}
+:root[data-theme='dark'] .pildoras-relleno{background:rgba(147,175,255,.18);box-shadow:none}
+.pildoras.geo-seg{align-self:stretch}
+.app .pildoras.geo-seg button{background:none;box-shadow:none}
+.m-app .pildoras-relleno{display:none}
 
 /* Reportes: los filtros, apilados en la columna. */
 .reports-page .hoja-lado .rep-filtros{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;margin:0;padding:0 8px}
@@ -74,3 +80,47 @@
 
 /* Con el lateral a la vista, el título va dentro del panel; plegado, vuelve la pastilla con el logo. */
 .app:not(.nav-off) .mapcard .card-h{display:none}
+
+/* ===== Carga, vacíos y respuesta ===== */
+.hoja-nada{margin:auto;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:14px;color:var(--muted)}
+.hoja-nada b{font-size:16px;font-weight:600;color:var(--ink)}
+.hueso{display:block;height:12px;border-radius:6px;background:var(--g-fill2)}
+.app .listcard .hueso--tarjeta{height:62px;border-radius:14px;background:var(--g-fill)}
+.app .fila-carga td{height:20px}
+.app .listcard .sorts{grid-template-columns:minmax(0,1fr) 36px}
+.orden-dir[data-dir='desc'] svg{transform:rotate(180deg)}
+.app .hoja-principal table :is(th,td):not(.num,.trip-actions,.empty){text-align:left}
+.app .hoja-principal table tbody tr[tabindex]:focus-visible{outline:2.3px solid #2a52c4;outline-offset:-2.3px}
+.app :is(.hoja,.listcard,.detailcard) :is(td,dd,b,.sp){font-variant-numeric:tabular-nums}
+
+/* El panel tapa casi todo el fondo, que ya viene desenfocado: difuminarlo otra vez sólo cuesta GPU. */
+.app .card.hoja{-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ===== Movimiento =====
+   Sólo `transform` y `opacity`, menos de 250 ms, y al montar: el refresco de la flota no lo repite. */
+@media (prefers-reduced-motion:no-preference){
+  .app{--sale:cubic-bezier(.2,0,0,1)}
+  .pildoras-relleno[data-listo]{transition:transform .24s var(--sale),width .24s var(--sale)}
+  .app .hoja>*{animation:hoja-sube .22s var(--sale) backwards}
+  .app .hoja>:nth-child(2){animation-delay:.03s}
+  .app .hoja>:nth-child(3){animation-delay:.06s}
+  .app .hoja-grupo{animation:hoja-sube .2s var(--sale) backwards}
+  .app :is(.hoja-lado .unit,.hoja-lado .trip-detail,.hoja-lado .form-card){animation:hoja-lado .22s var(--sale) backwards}
+  .app :is(.listcard,.geo-panel,.detailcard){animation:hoja-lado .24s var(--sale) backwards}
+  .app .hoja-principal tbody tr:nth-child(-n+12):not(.fila-carga),.app :is(#list li,.geo-item):nth-child(-n+12){animation:hoja-sube .2s var(--sale) backwards}
+  .app :is(#list li,.geo-item,tbody tr):nth-child(2){animation-delay:.025s}
+  .app :is(#list li,.geo-item,tbody tr):nth-child(3){animation-delay:.05s}
+  .app :is(#list li,.geo-item,tbody tr):nth-child(4){animation-delay:.075s}
+  .app :is(#list li,.geo-item,tbody tr):nth-child(n+5){animation-delay:.1s}
+  body:has(.app) :is(.sel-menu,.row-menu,.dtp-pop){animation:m-baja .16s var(--sale,ease-out) backwards}
+  .hueso{animation:hueso 1.1s ease-in-out infinite alternate}
+  .app .hoja-principal tbody tr,.app #list li button,.app .geo-item{transition:background-color .14s ease-out}
+  .app :is(.hoja-primario,.hoja-secundario,.unit-mapa,.btn-primary,.btn-secondary,.fleet-collapse,.trip-detail-x,.row-menu-btn){
+    transition:transform .14s ease-out,background-color .14s ease-out,opacity .14s ease-out;
+  }
+  .app :is(.hoja-primario,.hoja-secundario,.unit-mapa,.btn-primary,.btn-secondary,.fleet-collapse,.trip-detail-x,.row-menu-btn):active:not(:disabled){transform:scale(.97)}
+}
+@keyframes hoja-sube{from{opacity:0;transform:translateY(6px)}}
+@keyframes hoja-lado{from{opacity:0;transform:translateX(10px)}}
+@keyframes hueso{from{opacity:.5}}
+:root[data-theme='dark'] .app .hoja-principal th{background:#101e3e}

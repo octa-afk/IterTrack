@@ -1,4 +1,5 @@
 import { DateTimePicker } from '../components/DateTimePicker';
+import { FilasCarga } from '../components/FilasCarga';
 import { Hoja } from '../components/Hoja';
 import { Pildoras } from '../components/Pildoras';
 import { Select } from '../components/Select';
@@ -120,11 +121,7 @@ export default function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {cargando && (
-                <tr>
-                  <td className="empty">Cargando…</td>
-                </tr>
-              )}
+              {cargando && !tabla?.filas.length && <FilasCarga columnas={tabla?.cabecera.length || 6} />}
               {tabla && !tabla.filas.length && !cargando && (
                 <tr>
                   <td className="empty" colSpan={tabla.cabecera.length}>

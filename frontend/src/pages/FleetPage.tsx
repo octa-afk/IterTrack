@@ -1,6 +1,7 @@
 import { STATUS, ago, type SortKey, type TruckStatus } from '../lib/trucks';
 import { useDashboard } from '../state/useDashboard';
 import { UnitPanel } from '../components/UnitPanel';
+import { FilasCarga } from '../components/FilasCarga';
 import { Hoja } from '../components/Hoja';
 import { Pildoras } from '../components/Pildoras';
 import { FleetSearch } from '../components/FleetSearch';
@@ -28,7 +29,7 @@ const COLUMNS: { key: SortKey | null; label: string; numeric?: boolean }[] = [
 ];
 
 export default function FleetPage() {
-  const { trucks, visibleTrucks, selectedId, filters, select, setFilter } = useDashboard();
+  const { trucks, visibleTrucks, selectedId, filters, select, setFilter, ready } = useDashboard();
 
   const ordenar = (key: SortKey) => {
     if (filters.sort === key) {
@@ -53,7 +54,7 @@ export default function FleetPage() {
           />
         </>
       }
-      lado={<UnitPanel />}
+      lado={<UnitPanel key={selectedId ?? 'nada'} />}
     >
         <div className="fleet-wrap">
           <table className="fleet-table">
@@ -89,10 +90,13 @@ export default function FleetPage() {
               </tr>
             </thead>
             <tbody>
-              {!visibleTrucks.length && (
+              {!ready && <FilasCarga columnas={COLUMNS.length} />}
+              {ready && !visibleTrucks.length && (
                 <tr>
                   <td className="empty" colSpan={COLUMNS.length}>
-                    Ningún camión coincide con los filtros.
+                    {trucks.length
+                      ? 'Ningún camión coincide con los filtros.'
+                      : 'Todavía no hay camiones en la flota.'}
                   </td>
                 </tr>
               )}
@@ -100,7 +104,14 @@ export default function FleetPage() {
                 <tr
                   key={truck.id}
                   className={truck.id === selectedId ? 'sel' : undefined}
+                  tabIndex={0}
+                  aria-selected={truck.id === selectedId}
                   onClick={() => select(truck.id)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    select(truck.id);
+                  }}
                 >
                   <td className="plate">
                     {truck.plate}

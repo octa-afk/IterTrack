@@ -145,7 +145,6 @@
 :root[data-theme='dark'] .tl-lista li:not(:last-child)::after { border-left-color: rgba(205, 220, 255, 0.25); }
 :root[data-theme='dark'] .tl-lista li[data-e='done']:not(:last-child)::after { border-left-color: #02ad11; }
 :root[data-theme='dark'] .tl-lista li[data-e='todo'] .tl-mk::before { border-color: rgba(205, 220, 255, 0.3); }
-:root[data-theme='dark'] .tl-chip { background: rgba(2, 173, 17, 0.2); color: #4ade5a; }
 :root[data-theme='dark'] .tl-estado i { box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 1px rgba(205, 220, 255, 0.3); background: rgba(205, 220, 255, 0.3); }
 :root[data-theme='dark'] .tl-lista li[data-e='done'] .tl-estado i { background: #02ad11; box-shadow: 0 0 0 2px rgba(2, 173, 17, 0.3); }
 
